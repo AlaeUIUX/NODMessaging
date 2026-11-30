@@ -28,9 +28,6 @@ export default function Logo() {
             <span className={d.logoNotes}><Note>{"// nod"}</Note><Note>{"// mark · pill, three dots"}</Note><Note>{"// outfit bold"}</Note></span>
           </div>
         </Card>
-        <div className={s.caution}>
-          <b>Before it ships.</b> The mark follows a published design by another designer (convo, by mehidy on Dribbble). As nod&apos;s real logo it needs one of two things first: redrawn so the details are nod&apos;s own, or licensed. Otherwise it&apos;s a trademark and copyright risk at launch.
-        </div>
       </Section>
 
       <Section title="Construction">

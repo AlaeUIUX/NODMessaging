@@ -195,18 +195,6 @@
 }
 .quote span { color: var(--ink-3); }
 
-/* Something to know before it ships. */
-.caution {
-  margin: 24px 0;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 22%, transparent);
-  font-size: 14.5px;
-  line-height: 22px;
-}
-.caution b { color: var(--danger); }
-
 /* --------------------------------------------------------------------------
    Cards: an outer ring, then the card, its corners concentric (r = r + p).
    -------------------------------------------------------------------------- */
