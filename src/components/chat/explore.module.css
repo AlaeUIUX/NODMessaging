@@ -326,14 +326,134 @@
    ========================================================================== */
 
 /* ---- home ---- */
-.topicChips { margin-bottom: 10px; }
+.topicChips { margin-bottom: 0; }
 .chipRule { flex-shrink: 0; align-self: center; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 .exToast { z-index: 60; }
 
-/* ---- the wall: two columns at their own heights, a collection across both ---- */
+/*
+ * The top, as in a chat: the wall scrolls under it and dissolves into the
+ * progressive blur (chat.module.css, .edgeTop). At rest: title (42), search
+ * (44), chips (46), 10 apart, under the status bar. Scrolled, the title folds
+ * away and the search bar stays as glass; the chips go on the way down and
+ * come back on the way up. Every height here comes from those numbers.
+ */
+.exHome { position: relative; flex: 1; min-height: 0; background: var(--bg); }
+.exScroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: calc(var(--inset-top) + 166px) 16px 130px;
+}
+.exScroller::-webkit-scrollbar { display: none; }
+.isSearching .exScroller { padding-top: calc(var(--inset-top) + 116px); }
+
+.exTop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: calc(var(--inset-top) + 8px) 16px 0;
+  pointer-events: none;
+}
+.exTop > * { pointer-events: auto; }
+.exTitle { flex-shrink: 0; transition: margin-top 340ms cubic-bezier(.2, .8, .2, 1), opacity 200ms ease; }
+.isFolded .exTitle { margin-top: -52px; opacity: 0; pointer-events: none; }
+/* Over the wall, the search bar turns to glass, like the chat's buttons. */
+.exSearch.exSearch { flex-shrink: 0; background: color-mix(in srgb, var(--ink) 5%, transparent); box-shadow: none; transition: background var(--t-mid), box-shadow var(--t-mid); }
+.isScrolled .exSearch.exSearch {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim), var(--glass-shadow), 0 0 0 .5px var(--glass-edge);
+}
+/* The row inside reaches the screen's edges on its own (chat.module.css .chips): only its height is clipped as it folds. */
+.chipBar { flex-shrink: 0; height: 46px; overflow-x: visible; overflow-y: clip; transition: height 300ms cubic-bezier(.2, .8, .2, 1), margin-top 300ms cubic-bezier(.2, .8, .2, 1), opacity 200ms ease; }
+.isChipsAway .chipBar { height: 0; margin-top: -10px; opacity: 0; pointer-events: none; }
+/* Chips over the wall: frosted, so a picture behind doesn't swallow them. The chosen one keeps its blue. */
+.isScrolled .chipBar button { background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
+
+/* The blur grows with what's above the wall: the search bar, and the chips when they're there. */
+.exEdge.exEdge { height: calc(var(--inset-top) + 188px); opacity: 0; transition: opacity 240ms ease, height 340ms cubic-bezier(.2, .8, .2, 1); }
+.isScrolled .exEdge.exEdge { opacity: 1; }
+.isFolded .exEdge.exEdge { height: calc(var(--inset-top) + 136px); }
+.isFolded.isChipsAway .exEdge.exEdge, .isFolded.isSearching .exEdge.exEdge { height: calc(var(--inset-top) + 80px); }
+.isSearching:not(.isFolded) .exEdge.exEdge { height: calc(var(--inset-top) + 132px); }
+
+/* ---- the feed: columns 8px from the screen's edge, 6px apart, rows across now and then ---- */
+.feedStack { display: flex; flex-direction: column; gap: 6px; margin: 0 -8px; }
+.fWall { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 6px; }
+/* On a page (12px sides), the same 8px from the edge. */
+.exScroll .feedStack, .exScroll .endless { margin-left: -4px; margin-right: -4px; }
+.fCol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fModuleSlot { padding: 14px 0 12px; }
+.fModule { display: flex; flex-direction: column; gap: 10px; }
+.fModuleHead { display: flex; flex-direction: column; gap: 1px; padding: 0 8px; }
+.fModuleHead b { font-size: 17px; line-height: 22px; font-weight: 650; letter-spacing: -.015em; color: var(--ink); }
+.fModuleHead small { font: var(--t-footnote); color: var(--ink-3); }
+.fTerms { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px; }
+.fModule .rail { margin: 0; padding: 2px 8px 6px; scroll-padding-inline: 8px; }
+
+/* A collection as a card in a row: three pictures, its name, who made it. */
+.clusterRow { display: flex; gap: 10px; padding: 0 8px 2px; overflow-x: auto; scrollbar-width: none; }
+.clusterRow::-webkit-scrollbar { display: none; }
+.cluster { flex: 0 0 156px; display: flex; flex-direction: column; gap: 3px; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform var(--t-fast); }
+.cluster:active { transform: scale(.97); }
+.clusterPics {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 5px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface));
+}
+.clusterPics > img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; }
+.clusterPics > img:first-child { grid-row: span 2; }
+.clusterFew { grid-template-columns: minmax(0, 1fr); }
+.clusterFew > img:not(:first-child) { display: none; }
+.clusterPics > .mosaicEmoji { grid-column: 1 / -1; grid-row: 1 / -1; }
+.cluster b { font: var(--t-subhead); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cluster small { display: inline-flex; align-items: center; gap: 3px; font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A topic or Following that's run out: say so, and offer the feed that doesn't. */
+.feedEnd { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px 8px; text-align: center; }
+.feedEnd p { margin: 0; font: var(--t-footnote); color: var(--ink-3); }
+
+/* The end of the wall, always a little further: tiles waiting to be filled. */
+.endless { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 6px -8px 0; }
+.endless > span { height: 150px; border-radius: 0; background: color-mix(in srgb, var(--ink) 6%, transparent); animation: endlessPulse 1.4s ease-in-out infinite; }
+.endless > span:nth-child(2) { height: 210px; animation-delay: .15s; }
+.endless > span:nth-child(3) { height: 190px; animation-delay: .3s; }
+.endless > span:nth-child(4) { height: 120px; animation-delay: .45s; }
+@keyframes endlessPulse { 50% { opacity: .5; } }
+
+/* Things that slid in after a tap arrive with a little lift; Not interested folds a tile away. */
+.tileGrown { animation: tileGrow 520ms cubic-bezier(.2, .8, .2, 1) both; }
+.tileGrown > .tileMain { animation: tileRing 1600ms ease-out both; }
+@keyframes tileGrow { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes tileRing { 0%, 30% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+.tileLeaving { animation: tileOut 260ms ease forwards; pointer-events: none; }
+@keyframes tileOut { to { opacity: 0; transform: scale(.88); } }
+@media (prefers-reduced-motion: reduce) {
+  .tileGrown, .tileGrown > .tileMain, .tileLeaving, .endless > span { animation: none; }
+  .exTitle, .chipBar, .exEdge, .tileMain > img { transition: none; }
+}
+
+/* Video on the wall: a small glyph in the corner, as on Cosmos, not a big play button over the picture. */
+.tilePlay.tileGlyph { left: auto; top: 8px; right: 8px; transform: none; width: 22px; height: 22px; }
+
+/* ---- the wall: columns at their own heights, tight like Pinterest and Cosmos ---- */
 .wallStack { display: flex; flex-direction: column; gap: 14px; }
-.wall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.wallCol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.wallCol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tile { display: block; min-width: 0; }
 .tileMain {
   position: relative;
@@ -342,8 +462,10 @@
   padding: 0;
   border: none;
   overflow: hidden;
-  border-radius: 16px;
-  background: var(--fill);
+  /* Square corners: the wall reads as one surface as it scrolls. */
+  border-radius: 0;
+  /* Until its picture is here, a tile shows its collection's colour: the wall never flashes grey. */
+  background: color-mix(in srgb, var(--tone, var(--ink)) 22%, var(--surface));
   color: inherit;
   font: inherit;
   text-align: left;
@@ -352,7 +474,8 @@
 }
 .tileMain:active { transform: scale(.97); }
 .tileMain:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tileMain > img { display: block; width: 100%; height: auto; }
+.tileMain > img { display: block; width: 100%; height: auto; transition: opacity 320ms ease; }
+.tileMain > img:not([data-loaded]) { opacity: 0; }
 .wordTile {
   display: flex;
   flex-direction: column;
@@ -471,6 +594,22 @@
 .saveBig:active { transform: scale(.97); }
 .saveBig.saveBigDone { background: var(--accent-soft); color: var(--accent-ink); font: var(--t-subhead); font-weight: var(--w-emph); }
 .thingOwn { flex: 1; text-align: center; font: var(--t-footnote); color: var(--ink-3); }
+/* Save into the suggested collection, and ⌄ beside it to pick another. */
+.saveSplit { flex: 1; min-width: 0; display: flex; gap: 2px; }
+.saveSplit > .saveBig { border-radius: var(--r-pill) 6px 6px var(--r-pill); }
+.saveMore { flex-shrink: 0; width: 46px; height: 48px; display: grid; place-items: center; border: none; border-radius: 6px var(--r-pill) var(--r-pill) 6px; background: var(--ink); color: var(--bg); cursor: pointer; }
+.saveMore > svg { rotate: 90deg; }
+.saveMore:active { transform: scale(.95); }
+.thingWhy { display: flex; flex-wrap: wrap; gap: 4px 12px; font: var(--t-caption1); color: var(--ink-3); }
+.thingWhy > span { display: inline-flex; align-items: center; gap: 4px; }
+/* Find similar: the thing it's like, small, above the wall. */
+.similarHead { display: flex; align-items: center; gap: 12px; margin: 0 4px 14px; }
+.similarThumb { width: 56px; height: 56px; flex-shrink: 0; overflow: hidden; border-radius: 12px; display: grid; place-items: center; font-size: 26px; background: color-mix(in srgb, var(--tone) 16%, var(--surface)); }
+.similarThumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.similarHead > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.similarHead small { font: var(--t-footnote); color: var(--ink-3); }
+.similarHead b { font-size: 20px; line-height: 24px; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sendGlyph { width: 56px; height: 56px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; font-size: 26px; background: color-mix(in srgb, var(--tone) 16%, var(--surface)); }
 .thingText { display: flex; flex-direction: column; gap: 6px; padding: 10px 4px 4px; }
 .thingText b { font-size: 19px; line-height: 24px; font-weight: 650; letter-spacing: -.015em; color: var(--ink); }
 .thingText p { margin: 0; font: var(--t-subhead); color: var(--ink-2); text-wrap: pretty; }
@@ -643,7 +782,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 14px 14px 52px;
-  border-radius: 16px;
+  border-radius: inherit;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   background: color-mix(in srgb, var(--tone) 12%, var(--surface));

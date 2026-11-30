@@ -4,6 +4,7 @@ import {
 } from "./mind";
 import { groupInfo } from "./groups";
 import { land } from "./landing";
+import { poolCollections } from "./explorePool";
 import type { AvatarTone, Chat } from "./types";
 
 /**
@@ -18,22 +19,36 @@ import type { AvatarTone, Chat } from "./types";
 export type Topic =
   | "film" | "editing" | "photography"
   | "german" | "language" | "travel" | "vienna" | "design" | "work" | "home" | "plants"
-  | "coffee" | "food" | "hiking" | "startups" | "reading";
+  | "coffee" | "food" | "hiking" | "startups" | "reading"
+  | "architecture" | "fashion" | "art" | "nature";
 
 export const TOPIC_LABEL: Record<Topic, string> = {
   film: "Cinematography", editing: "Video editing", photography: "Photography",
   german: "German", language: "Languages", travel: "Travel", vienna: "Vienna", design: "Design", work: "Work",
   home: "Home", plants: "Plants", coffee: "Coffee", food: "Food", hiking: "Hiking", startups: "Startups", reading: "Reading",
+  architecture: "Architecture", fashion: "Fashion", art: "Art", nature: "Nature",
 };
 
 /** The topics as the first visit offers them, in groups. */
 export const TOPIC_GROUPS: { title: string; topics: Topic[] }[] = [
   { title: "Film and video", topics: ["film", "editing", "photography"] },
-  { title: "Making things", topics: ["design", "home", "plants", "reading"] },
-  { title: "Going places", topics: ["travel", "hiking", "food", "coffee", "vienna"] },
-  { title: "Learning", topics: ["language", "german"] },
+  { title: "Making things", topics: ["design", "art", "architecture", "fashion"] },
+  { title: "Home and food", topics: ["home", "plants", "food", "coffee"] },
+  { title: "Going places", topics: ["travel", "nature", "hiking", "vienna"] },
+  { title: "Learning", topics: ["language", "german", "reading"] },
   { title: "Work", topics: ["work", "startups"] },
 ];
+
+/** Topics that sit next to each other, for showing you something new that's still close to what you like. */
+export const TOPIC_NEAR: Record<Topic, Topic[]> = {
+  film: ["photography", "editing", "art"], editing: ["film", "design"], photography: ["film", "travel", "nature", "architecture"],
+  german: ["language", "vienna", "reading"], language: ["german", "reading", "travel"], travel: ["nature", "food", "architecture", "vienna"],
+  vienna: ["travel", "coffee", "architecture"], design: ["art", "architecture", "fashion", "home"], work: ["startups", "design"],
+  home: ["plants", "design", "architecture"], plants: ["home", "nature"], coffee: ["food", "vienna", "home"],
+  food: ["coffee", "travel", "home"], hiking: ["nature", "travel", "photography"], startups: ["work", "design"],
+  reading: ["home", "language", "art"], architecture: ["design", "travel", "photography"], fashion: ["design", "art", "photography"],
+  art: ["design", "fashion", "photography"], nature: ["hiking", "travel", "plants", "photography"],
+};
 
 const TOPIC_WORDS: Record<Topic, string[]> = {
   film: ["film", "films", "cinema", "cinematic", "cinematography", "lighting", "shot", "shots", "scene", "lens", "lenses", "set", "director", "dop"],
@@ -52,6 +67,10 @@ const TOPIC_WORDS: Record<Topic, string[]> = {
   hiking: ["hike", "hiking", "alps", "mountain", "mountains", "trail"],
   startups: ["startup", "founder", "founders", "investor", "pitch", "launch", "pricing"],
   reading: ["book", "books", "read", "reading", "library"],
+  architecture: ["architecture", "building", "buildings", "concrete", "brutalist", "stairs", "facade", "façade", "tower"],
+  fashion: ["fashion", "style", "outfit", "outfits", "knit", "knitwear", "sweater", "wardrobe", "clothes"],
+  art: ["art", "painting", "paint", "ceramic", "ceramics", "pottery", "gallery", "sculpture", "illustration"],
+  nature: ["nature", "forest", "fog", "ocean", "sea", "waves", "lake", "wild", "outdoors"],
 };
 
 /** The topics a piece of text touches, by the words in it. */
@@ -73,6 +92,16 @@ export const STRANGERS: Stranger[] = [
   { id: "maya", name: "Maya Chen", username: "mayaframes", tone: "denim" },
   { id: "jonas", name: "Jonas Brandt", username: "jonasedits", tone: "graphite" },
   { id: "sofia", name: "Sofia Lima", username: "sofialima", tone: "clay" },
+  { id: "elif", name: "Elif Kaya", username: "elifmakes", tone: "plum" },
+  { id: "noah", name: "Noah Becker", username: "noahgrows", tone: "sage" },
+  { id: "ines", name: "Inès Morel", username: "inesmorel", tone: "ochre" },
+  { id: "kofi", name: "Kofi Mensah", username: "kofi", tone: "graphite" },
+  { id: "hana", name: "Hana Sato", username: "hanasato", tone: "denim" },
+  { id: "lucas", name: "Lucas Ferreira", username: "lucasf", tone: "clay" },
+  { id: "mira", name: "Mira Novak", username: "miranovak", tone: "sage" },
+  { id: "freya", name: "Freya Lund", username: "freyalund", tone: "denim" },
+  { id: "theo", name: "Theo Park", username: "theopark", tone: "graphite" },
+  { id: "yara", name: "Yara Saleh", username: "yarasaleh", tone: "ochre" },
 ];
 
 /* ---------------------------------------------------------------------------
@@ -82,7 +111,14 @@ export const STRANGERS: Stranger[] = [
 /** One thing in a public collection: a Mind item without its dates, its tags kept (they're how a collection is browsed). */
 /** Where a place is, for a link to somewhere you can go: a map shows it. */
 export interface Geo { lat: number; lng: number; zoom?: number; area?: string }
-export type PublicItem = Omit<Block, "createdAt" | "tags"> & { tags?: string[]; geo?: Geo };
+export type PublicItem = Omit<Block, "createdAt" | "tags"> & {
+  tags?: string[];
+  geo?: Geo;
+  /** A picture's height over its width, when the server knows it: the wall lays out before it loads. */
+  shape?: number;
+  /** Who took the photo, for a line under it. */
+  credit?: string;
+};
 export interface PublicCollection {
   id: string;
   name: string;
@@ -453,7 +489,7 @@ const AUTHORED: Authored[] = [
     ],
   },
 ];
-export const PUBLIC_COLLECTIONS: PublicCollection[] = AUTHORED.map(flat);
+export const PUBLIC_COLLECTIONS: PublicCollection[] = [...AUTHORED.map(flat), ...poolCollections(now)];
 
 /* ---------------------------------------------------------------------------
    What friends have been up to (people you share a chat with)
@@ -734,6 +770,7 @@ const jitter = (id: string) => {
 const pictureOf = (item: PublicItem) => item.image ?? item.attachment?.url ?? item.attachment?.dataUrl ?? null;
 /** A picture's height over its width, when it's known. */
 export function shapeOf(item: PublicItem): number | null {
+  if (item.shape) return item.shape;
   const src = item.image ?? "";
   const id = src.match(/photo-([0-9a-f]+-[0-9a-f]+)/)?.[1];
   if (id && SHAPES[id]) return SHAPES[id];
@@ -741,47 +778,6 @@ export function shapeOf(item: PublicItem): number | null {
   return a?.width && a.height ? a.height / a.width : null;
 }
 export const hasPicture = (item: PublicItem) => !!pictureOf(item) && (item.kind === "image" || item.kind === "book" || item.kind === "video");
-
-/**
- * What Explore shows: things from public collections, and every few rows one
- * of those collections whole. "For you" ranks by what you keep, the topics
- * you picked and the people you follow; a topic shows just that topic.
- */
-export function wallFor(mind: Mind | null, chats: Chat[], me: string, opts: { topic: Topic | null; picks: string[]; follows: string[] }): WallEntry[] {
-  const interests = interestsOf(mind, chats, me);
-  // What you picked leads: anything on a picked topic comes before anything guessed from your Mind.
-  const picked = new Set(opts.picks);
-  const follows = new Set(opts.follows);
-  const cols = allPublic()
-    .filter((c) => c.by !== me && (!opts.topic || c.topics.includes(opts.topic)))
-    .map((c) => ({ c, score: (c.topics.some((t) => picked.has(t)) ? 1000 : 0) + match(interests, c.topics) + (follows.has(c.by) ? 8 : 0) + Math.log10(c.saves + 1) + jitter(c.id) }))
-    .sort((a, b) => b.score - a.score);
-  // Things: up to four from each collection, mixed across collections. Pictures make the wall:
-  // words come one per collection (a few more on a topic that's mostly words).
-  const things = cols.flatMap(({ c, score }) => {
-    const pics = c.items.filter(hasPicture);
-    const words = c.items.filter((i) => !hasPicture(i) && i.kind !== "todo").slice(0, pics.length || !opts.topic ? 1 : 3);
-    return [...pics.slice(0, 4), ...words].map((item) => ({ item, collection: c, score: score + (hasPicture(item) ? 3 : 0) + jitter(item.id) * 2 }));
-  }).sort((a, b) => b.score - a.score);
-  const out: WallEntry[] = [];
-  let ci = 0;
-  // A collection shown whole isn't repeated thing by thing right around it: its things wait a run.
-  let shown: string | null = null;
-  // Collections shown whole: the ones with pictures first, so the wall opens on something to look at.
-  const covers = [...cols].sort((a, b) => Number(b.c.items.filter(hasPicture).length >= 2) - Number(a.c.items.filter(hasPicture).length >= 2));
-  const strip = () => { const c = covers[ci++]?.c; if (c) { out.push({ kind: "collection", collection: c }); shown = c.id; } };
-  strip();
-  const queue = [...things];
-  for (let i = 0; queue.length; i++) {
-    const next = covers[ci]?.c.id;
-    const at = queue.findIndex((t) => t.collection.id !== shown && t.collection.id !== next);
-    const [t] = queue.splice(at < 0 ? 0 : at, 1);
-    out.push({ kind: "thing", item: t.item, collection: t.collection });
-    if ((i + 1) % 6 === 0) strip();
-  }
-  while (covers[ci] && out.length < 4) out.push({ kind: "collection", collection: covers[ci++].c });
-  return out;
-}
 
 /** Topics that have something on Explore, the ones you picked first. */
 export function topicsOnExplore(picks: string[]): Topic[] {
@@ -799,18 +795,6 @@ export function relatedCollections(pc: Pick<PublicCollection, "id" | "topics">, 
     .sort((a, b) => b.overlap - a.overlap || b.c.saves - a.c.saves)
     .slice(0, limit)
     .map((x) => x.c);
-}
-
-/** More like a thing: the rest of its collection, then things from collections like it. */
-export function moreLike(item: PublicItem, from: PublicCollection, limit = 18): WallThing[] {
-  const same = from.items.filter((i) => i.id !== item.id && i.kind !== "todo");
-  const near = relatedCollections(from, 4).flatMap((c) => c.items.filter(hasPicture).slice(0, 4).map((i) => ({ i, c })));
-  const list: WallThing[] = [
-    ...same.filter(hasPicture).map((i) => ({ kind: "thing" as const, item: i, collection: from })),
-    ...near.map(({ i, c }) => ({ kind: "thing" as const, item: i, collection: c })),
-    ...same.filter((i) => !hasPicture(i)).map((i) => ({ kind: "thing" as const, item: i, collection: from })),
-  ];
-  return list.slice(0, limit);
 }
 
 /** Everything someone has made public. */

@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { initials } from "@/lib/chat/avatar";
 import { Emoji } from "@/lib/chat/emoji";
 import {
-  asBlock, collectionsBy, followersOf, hasPicture, moreLike, publicCollection, relatedCollections, savesOf, shapeOf,
+  asBlock, collectionsBy, followersOf, hasPicture, publicCollection, relatedCollections, savesOf, shapeOf,
   STRANGERS, TOPIC_GROUPS, TOPIC_LABEL, type Geo, type PublicCollection, type PublicItem, type Topic, type WallEntry, type WallThing,
 } from "@/lib/chat/explore";
+import type { FeedEntry, FeedModule, FeedThing, ModuleCard } from "@/lib/chat/feed";
 import { userById } from "@/lib/chat/store";
 import type { AvatarTone } from "@/lib/chat/types";
 import Avatar from "./Avatar";
@@ -43,7 +44,16 @@ const pictureOf = (item: PublicItem) => item.image ?? item.attachment?.url ?? it
 export interface ExploreNav {
   me: string;
   openCollection: (id: string) => void;
-  openThing: (item: PublicItem, from: PublicCollection) => void;
+  /** `why`: the reason the feed gave it, shown on its page. */
+  openThing: (item: PublicItem, from: PublicCollection, why?: string) => void;
+  /** A page of things like this one. */
+  findSimilar: (item: PublicItem, from: PublicCollection) => void;
+  /** Things like this one, none of `exclude`: for endless walls under a thing. */
+  related: (item: PublicItem, from: PublicCollection, n: number, exclude: Set<string>) => FeedThing[];
+  /** The Mind collection a thing from here would go into. */
+  suggest: (pc: PublicCollection) => { emoji: string; name: string } | null;
+  /** Send it to a chat. */
+  send: (item: PublicItem, from: PublicCollection) => void;
   openCreator: (id: string) => void;
   back: () => void;
   /** Saved this visit: the Mind collection it went into. */
@@ -189,9 +199,18 @@ export function ThingFace({ item, big }: { item: PublicItem; big?: boolean }) {
   const shape = shapeOf(item);
   if (src) return (
     <>
+      {/* Fades in once it's here; until then the tile shows its collection's colour. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={big ? item.title : ""} loading="lazy" draggable={false} style={shape && !big ? { aspectRatio: `1 / ${shape}` } : undefined} />
-      {item.kind === "video" && <span className={x.tilePlay}><IconPlay size={big ? 22 : 14} /></span>}
+      <img
+        src={src}
+        alt={big ? item.title : ""}
+        loading="lazy"
+        draggable={false}
+        style={shape && !big ? { aspectRatio: `1 / ${shape}` } : undefined}
+        ref={(el) => { if (el?.complete && el.naturalWidth) el.dataset.loaded = "1"; }}
+        onLoad={(e) => { e.currentTarget.dataset.loaded = "1"; }}
+      />
+      {item.kind === "video" && <span className={`${x.tilePlay} ${big ? "" : x.tileGlyph}`}><IconPlay size={big ? 22 : 11} /></span>}
     </>
   );
   if (item.kind === "image") return <BlockView block={asBlock(item)} shape="tile" />;
@@ -211,21 +230,28 @@ function heightOf(item: PublicItem) {
 /** Things that can stretch to end a run flush: plain pictures, which crop. Cards keep their own size. */
 const canGrow = (item: PublicItem) => hasPicture(item) && item.kind !== "book";
 
-/** One thing on the wall, as its kind looks; under it, the collection it's in and who made it. */
-export function ThingTile({ item, from, saved, showFrom = true, grow, onOpen, holdProps }: {
+/**
+ * One thing on the wall, as its kind looks. Pictures have nothing under them,
+ * as on Pinterest and Cosmos: who made it and why it's here are on its page.
+ */
+export function ThingTile({ item, from, saved, showFrom = false, grow, grown, leaving, onOpen, holdProps }: {
   item: PublicItem;
   from: PublicCollection;
   saved: boolean;
-  /** Under it, the collection it's from (not inside that collection). */
+  /** Under it, the collection it's from and who made it. Off on the wall. */
   showFrom?: boolean;
   /** Takes the room left at the end of its column (a picture, cropped to fit). */
   grow?: boolean;
+  /** Just slid in, because of something you did. */
+  grown?: boolean;
+  /** On its way out (Not interested). */
+  leaving?: boolean;
   onOpen: () => void;
   holdProps?: Record<string, unknown>;
 }) {
   const kind = item.kind === "book" ? x.tileBook : item.kind === "link" ? x.tileCard : !hasPicture(item) && item.kind !== "image" ? x.tileWords : "";
   return (
-    <div className={`${x.tile} ${grow ? x.tileGrow : ""}`} style={{ ["--tone" as string]: from.tone }}>
+    <div className={`${x.tile} ${grow ? x.tileGrow : ""} ${grown ? x.tileGrown : ""} ${leaving ? x.tileLeaving : ""}`} style={{ ["--tone" as string]: from.tone }}>
       <div role="button" tabIndex={0} className={`${x.tileMain} ${kind} ${x.holdable}`} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} aria-label={item.title || KIND_LABEL[item.kind]} {...holdProps}>
         <ThingFace item={item} />
         {saved && <span className={x.tileSaved} aria-label="Saved"><IconCheck size={12} /></span>}
@@ -323,7 +349,7 @@ function columns(list: WallThing[], showFrom: boolean): [WallThing[], WallThing[
 }
 
 /** The wall: things two by two at their own heights, a collection across the width every few rows. */
-export function Wall({ entries, nav, showFrom = true, holdThing, holdCollection }: {
+export function Wall({ entries, nav, showFrom = false, holdThing, holdCollection }: {
   entries: WallEntry[];
   /** Under each thing, the collection it's from: not inside that collection. */
   showFrom?: boolean;
@@ -361,6 +387,224 @@ export function Wall({ entries, nav, showFrom = true, holdThing, holdCollection 
 }
 
 /* ===========================================================================
+   The feed: a wall that goes on, with rows across it now and then
+   =========================================================================== */
+
+/**
+ * The feed as it's laid out: runs of columns, broken by modules. Each thing
+ * keeps the column it was first put in, so loading more never moves what's
+ * on screen, and things that slide in after a tap land right around it.
+ */
+export type FeedSeg =
+  | { kind: "wall"; key: string; cols: FeedThing[][]; h: number[] }
+  | { kind: "module"; key: string; module: FeedModule };
+export interface FeedSpot { seg: string; col: number; index: number }
+
+/** A 6px gap, in column widths. */
+const GAP = 0.035;
+const tall = (t: FeedThing) => heightOf(t.item) + GAP;
+const copy = (segs: FeedSeg[]): FeedSeg[] => segs.map((s) => (s.kind === "wall" ? { ...s, cols: s.cols.map((c) => [...c]), h: [...s.h] } : s));
+
+/** More of the feed at the end: each thing into the shortest column. */
+export function appendFeed(segs: FeedSeg[], entries: FeedEntry[], ncols: number): FeedSeg[] {
+  const out = copy(segs);
+  for (const e of entries) {
+    if (e.kind === "module") { out.push({ kind: "module", key: e.key, module: e }); continue; }
+    let last = out[out.length - 1];
+    if (!last || last.kind !== "wall") {
+      last = { kind: "wall", key: `w-${e.item.id}`, cols: Array.from({ length: ncols }, () => []), h: Array(ncols).fill(0) };
+      out.push(last);
+    }
+    const k = last.h.indexOf(Math.min(...last.h));
+    last.cols[k].push(e);
+    last.h[k] += tall(e);
+  }
+  return out;
+}
+
+/**
+ * Things slid in after one you tapped: the first right under it, the rest
+ * beside it in the other columns, at the same height, so they read as "more of that".
+ */
+export function insertAfterThing(segs: FeedSeg[], itemId: string, things: FeedThing[]): FeedSeg[] {
+  const out = copy(segs);
+  for (const s of out) {
+    if (s.kind !== "wall") continue;
+    const k = s.cols.findIndex((c) => c.some((t) => t.item.id === itemId));
+    if (k < 0) continue;
+    const i = s.cols[k].findIndex((t) => t.item.id === itemId);
+    const bottom = s.cols[k].slice(0, i + 1).reduce((sum, t) => sum + tall(t), 0);
+    const at = s.cols.map((col, c) => {
+      if (c === k) return i + 1;
+      let top = 0;
+      let n = 0;
+      for (const t of col) { if (top >= bottom - 0.3) break; top += tall(t); n++; }
+      return n;
+    });
+    const order = [k, ...s.cols.map((_, c) => c).filter((c) => c !== k)];
+    things.forEach((t, j) => {
+      const c = order[j % order.length];
+      s.cols[c].splice(at[c], 0, t);
+      at[c]++;
+      s.h[c] += tall(t);
+    });
+    return out;
+  }
+  return segs;
+}
+
+/** One thing out of the feed (Not interested), and where it was, for Undo. */
+export function removeThing(segs: FeedSeg[], itemId: string): { segs: FeedSeg[]; at: FeedSpot | null; thing: FeedThing | null } {
+  const out = copy(segs);
+  for (const s of out) {
+    if (s.kind !== "wall") continue;
+    for (let c = 0; c < s.cols.length; c++) {
+      const index = s.cols[c].findIndex((t) => t.item.id === itemId);
+      if (index < 0) continue;
+      const [thing] = s.cols[c].splice(index, 1);
+      s.h[c] -= tall(thing);
+      return { segs: out, at: { seg: s.key, col: c, index }, thing };
+    }
+  }
+  return { segs, at: null, thing: null };
+}
+
+/** Undo: the thing back where it was. */
+export function restoreThing(segs: FeedSeg[], at: FeedSpot, thing: FeedThing): FeedSeg[] {
+  const out = copy(segs);
+  const s = out.find((x) => x.key === at.seg);
+  if (!s || s.kind !== "wall") return segs;
+  s.cols[at.col].splice(Math.min(at.index, s.cols[at.col].length), 0, thing);
+  s.h[at.col] += tall(thing);
+  return out;
+}
+
+export const thingsIn = (segs: FeedSeg[]) => segs.reduce((n, s) => n + (s.kind === "wall" ? s.cols.reduce((m, c) => m + c.length, 0) : 0), 0);
+
+/**
+ * Asks for more as the end comes near: a screen and a half before it, so the
+ * wall never seems to stop. Watches inside whatever scrolls around it.
+ */
+export function Endless({ onMore, count, done }: { onMore: () => void; /** How much there is: it checks again when this changes. */ count: number; done?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const more = useRef(onMore);
+  useEffect(() => { more.current = onMore; }, [onMore]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || done) return;
+    const root = el.closest("[data-scroll-root]") as HTMLElement | null;
+    const io = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) more.current(); }, { root, rootMargin: "0px 0px 1400px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [count, done]);
+  return (
+    <div ref={ref} className={x.endless} aria-hidden="true">
+      {!done && <><span /><span /><span /><span /></>}
+    </div>
+  );
+}
+
+/** The feed's wall: runs of columns, and whatever goes across between them. */
+export function FeedWall({ segs, nav, leaving, onOpen, holdThing, renderModule }: {
+  segs: FeedSeg[];
+  nav: ExploreNav;
+  leaving?: Set<string>;
+  onOpen: (t: FeedThing) => void;
+  holdThing?: (t: FeedThing) => Record<string, unknown>;
+  renderModule?: (m: FeedModule) => React.ReactNode;
+}) {
+  return (
+    <div className={x.feedStack}>
+      {segs.map((s, si) => {
+        if (s.kind === "module") return <div key={s.key} className={x.fModuleSlot}>{renderModule?.(s.module)}</div>;
+        // A run that a row closes ends flush: the last picture in each column stretches.
+        const closed = segs[si + 1]?.kind === "module";
+        return (
+          <div key={s.key} className={x.fWall} style={{ ["--cols" as string]: s.cols.length }}>
+            {s.cols.map((col, k) => {
+              const last = closed ? col.map((t) => canGrow(t.item)).lastIndexOf(true) : -1;
+              return (
+                <div key={k} className={x.fCol}>
+                  {col.map((t, i) => (
+                    <ThingTile
+                      key={t.item.id}
+                      item={t.item}
+                      from={t.collection}
+                      saved={!!nav.savedTo(t.item.id)}
+                      grow={i === last}
+                      grown={t.grown}
+                      leaving={leaving?.has(t.item.id)}
+                      onOpen={() => onOpen(t)}
+                      holdProps={holdThing?.(t)}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A collection as a card in a row: three of its pictures, its name, who made it (or why it's here). */
+function ClusterCard({ card, added, onOpen, holdProps }: { card: ModuleCard; added: boolean; onOpen: () => void; holdProps?: Record<string, unknown> }) {
+  const { pc, note } = card;
+  const pics = pc.items.filter((i) => hasPicture(i) || (i.kind === "link" && !!i.image)).slice(0, 3);
+  return (
+    <button className={`${x.cluster} ${x.holdable}`} onClick={onOpen} style={{ ["--tone" as string]: pc.tone }} {...holdProps}>
+      <span className={`${x.clusterPics} ${pics.length < 3 ? x.clusterFew : ""}`} aria-hidden="true">
+        {pics.length
+          // eslint-disable-next-line @next/next/no-img-element
+          ? pics.map((i) => <img key={i.id} src={pictureOf(i)!} alt="" loading="lazy" draggable={false} />)
+          : <span className={x.mosaicEmoji}><Emoji char={pc.emoji} /></span>}
+      </span>
+      <b>{pc.name}</b>
+      <small>{added ? <><IconCheck size={11} /> In your Mind</> : note ?? `${creator(pc.by).name.split(" ")[0]} · ${things(pc.items.length)}`}</small>
+    </button>
+  );
+}
+
+/** Collections in a row across the wall, like Cosmos's clusters. */
+export function ClusterRow({ cards, nav, holdCollection }: { cards: ModuleCard[]; nav: ExploreNav; holdCollection?: (pc: PublicCollection) => Record<string, unknown> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGlide(ref, [cards.length]);
+  return (
+    <div ref={ref} className={x.clusterRow} role="list">
+      {cards.map((c) => (
+        <ClusterCard key={c.pc.id} card={c} added={nav.added(c.pc.id)} onOpen={() => nav.openCollection(c.pc.id)} holdProps={holdCollection?.(c.pc)} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * An endless wall of things like one thing: under a thing's page, and on its
+ * own as Find similar. Each page of 20 never repeats what's above it.
+ */
+export function MoreWall({ item, from, nav, holdThing }: { item: PublicItem; from: PublicCollection; nav: ExploreNav; holdThing?: (t: FeedThing) => Record<string, unknown> }) {
+  const [wall, setWall] = useState(() => {
+    const shown = new Set([item.id]);
+    const first = nav.related(item, from, 20, shown);
+    first.forEach((t) => shown.add(t.item.id));
+    return { segs: appendFeed([], first, 2), shown, done: false };
+  });
+  const more = () => {
+    const next = nav.related(item, from, 20, wall.shown);
+    if (!next.length) { setWall((w) => ({ ...w, done: true })); return; }
+    next.forEach((t) => wall.shown.add(t.item.id));
+    setWall((w) => ({ ...w, segs: appendFeed(w.segs, next, 2) }));
+  };
+  return (
+    <>
+      <FeedWall segs={wall.segs} nav={nav} onOpen={(t) => nav.openThing(t.item, t.collection, t.why)} holdThing={holdThing} />
+      <Endless onMore={more} count={thingsIn(wall.segs)} done={wall.done} />
+    </>
+  );
+}
+
+/* ===========================================================================
    Pages
    =========================================================================== */
 
@@ -381,7 +625,7 @@ function Page({ title, leaving, onBack, right, floating, children }: {
         <b aria-hidden={!scrolled}>{title}</b>
         <span className={x.exBarRight}>{right}</span>
       </header>
-      <div className={x.exScroll} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 90)}>
+      <div className={x.exScroll} data-scroll-root onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 90)}>
         {children}
       </div>
       {floating}
@@ -514,13 +758,15 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
 }
 
 /**
- * A thing up close: as big as it gets, who's saved it, its words, one big
- * Save, where it comes from, and more like it underneath, so one leads to many.
+ * A thing up close: as big as it gets, Save (into the collection Mind
+ * suggests, with ⌄ to pick another), Send, who's saved it, why it's here,
+ * where it comes from, then an endless wall of more like it, so one leads to many.
  */
-export function ThingPage({ item, from, nav, leaving, holdThing }: { item: PublicItem; from: PublicCollection; nav: ExploreNav; leaving: boolean; holdThing?: (t: WallThing) => Record<string, unknown> }) {
+export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: PublicItem; from: PublicCollection; why?: string; nav: ExploreNav; leaving: boolean; holdThing?: (t: WallThing) => Record<string, unknown> }) {
   const plain = !hasPicture(item) && item.kind !== "link";
   const saved = nav.savedTo(item.id);
   const own = from.by === nav.me;
+  const into = nav.suggest(from);
   const fans = STRANGERS.filter((s) => s.id !== from.by).slice(0, 3);
   const words = item.kind === "flashcard" ? item.back : item.body ?? item.note;
   return (
@@ -536,11 +782,18 @@ export function ThingPage({ item, from, nav, leaving, holdThing }: { item: Publi
       {item.geo && item.image && <div className={x.thingMap}><MapPreview geo={item.geo} /></div>}
 
       <div className={x.thingActions}>
-        <button className={`${styles.circleBtn} ${x.thingRound}`} onClick={() => nav.share(item.title || "This")} aria-label="Share"><IconShare size={18} /></button>
-        {own ? <span className={x.thingOwn}>From your collection</span> : (
-          <button className={`${x.saveBig} ${saved ? x.saveBigDone : ""}`} onClick={() => (saved ? nav.change(item, from) : nav.save(item, from))}>
-            {saved ? <><IconCheck size={17} /> Saved to <Emoji char={saved.colEmoji} /> {saved.colName}</> : <><IconPlus size={18} /> Save</>}
+        <button className={`${styles.circleBtn} ${x.thingRound}`} onClick={() => nav.send(item, from)} aria-label="Send to a chat"><IconShare size={18} /></button>
+        {own ? <span className={x.thingOwn}>From your collection</span> : saved ? (
+          <button className={`${x.saveBig} ${x.saveBigDone}`} onClick={() => nav.change(item, from)}>
+            <IconCheck size={17} /> Saved to <Emoji char={saved.colEmoji} /> {saved.colName}
           </button>
+        ) : (
+          <span className={x.saveSplit}>
+            <button className={x.saveBig} onClick={() => nav.save(item, from)}>
+              <IconPlus size={18} /> {into ? <>Save to <Emoji char={into.emoji} /> {into.name}</> : "Save"}
+            </button>
+            <button className={x.saveMore} onClick={() => nav.change(item, from)} aria-label="Save to another collection"><IconChevron size={16} /></button>
+          </span>
         )}
       </div>
 
@@ -562,6 +815,12 @@ export function ThingPage({ item, from, nav, leaving, holdThing }: { item: Publi
           <span className={x.faces}>{fans.map((f) => <Face key={f.id} id={f.id} size={22} />)}</span>
           Saved by {count(savesOf(item, from))} people
         </span>
+        {(why || item.credit) && (
+          <span className={x.thingWhy}>
+            {why && <span><IconSparkles size={12} /> {why}</span>}
+            {item.credit && <span>Photo by {item.credit}</span>}
+          </span>
+        )}
       </div>
 
       <button className={x.fromCard} onClick={() => nav.openCollection(from.id)}>
@@ -570,8 +829,25 @@ export function ThingPage({ item, from, nav, leaving, holdThing }: { item: Publi
         <IconChevron size={16} />
       </button>
 
-      <h2 className={x.moreTitle}>More like this</h2>
-      <Wall entries={moreLike(item, from)} nav={nav} holdThing={holdThing} />
+      <h2 className={x.moreTitle}>More to explore</h2>
+      <MoreWall key={item.id} item={item} from={from} nav={nav} holdThing={holdThing} />
+    </Page>
+  );
+}
+
+/** Find similar: things like one thing, on a page of their own, as far down as you like. */
+export function SimilarPage({ item, from, nav, leaving, holdThing }: { item: PublicItem; from: PublicCollection; nav: ExploreNav; leaving: boolean; holdThing?: (t: WallThing) => Record<string, unknown> }) {
+  const pic = hasPicture(item) ? pictureOf(item) : null;
+  return (
+    <Page title="Like this" leaving={leaving} onBack={nav.back}>
+      <div className={x.similarHead} style={{ ["--tone" as string]: from.tone }}>
+        <span className={x.similarThumb}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {pic ? <img src={pic} alt="" draggable={false} /> : <Emoji char={from.emoji} />}
+        </span>
+        <span><small>Like</small><b>{item.title || KIND_LABEL[item.kind]}</b></span>
+      </div>
+      <MoreWall key={item.id} item={item} from={from} nav={nav} holdThing={holdThing} />
     </Page>
   );
 }

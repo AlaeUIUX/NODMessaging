@@ -1,64 +1,59 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { netFailureText } from "@/lib/chat/api";
-import { initials, TONES } from "@/lib/chat/avatar";
+import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
 import { Emoji, emojify } from "@/lib/chat/emoji";
 import {
-  addCollection, addedFrom, allPublic, asBlock, friendActivity, friendsOf, hasPicture, peopleLine, publicCollection, publicItem, rankGroups,
-  saveItem, suggestCollection, TOPIC_LABEL, topicsOnExplore, wallFor, type Activity, type PublicCollection, type PublicItem, type Ranked, type Topic,
+  addCollection, addedFrom, allPublic, asBlock, friendsOf, hasPicture, peopleLine, publicCollection, publicItem, rankGroups,
+  saveItem, shapeOf, suggestCollection, TOPIC_LABEL, topicsOnExplore, type PublicCollection, type PublicItem, type Ranked, type Topic,
   type WallEntry, type WallThing,
 } from "@/lib/chat/explore";
 import { OPEN_EXPLORE, takePendingExplore, toggleFollow, updateExploreFlags, useExploreFlags } from "@/lib/chat/exploreFlags";
+import { engage, newSession, nextPage, record, relatedThings, type FeedCtx, type FeedModule, type FeedSession, type FeedThing } from "@/lib/chat/feed";
 import { addMember, groupInfo, landingChannel } from "@/lib/chat/groups";
 import { isUnassigned, makeCollection, MIND_FAILED, place, useMind } from "@/lib/chat/mind";
 import { useChat, userById } from "@/lib/chat/store";
-import type { Chat } from "@/lib/chat/types";
+import type { Attachment, Chat } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import { DragScroll } from "./Composer";
 import {
-  CollectionPage, CollectionStrip, creator, CreatorPage, InterestsSheet, ThingPage, Wall, type ExploreNav,
+  appendFeed, ClusterRow, CollectionPage, CollectionStrip, creator, CreatorPage, Endless, FeedWall, insertAfterThing, InterestsSheet,
+  removeThing, restoreThing, SimilarPage, thingsIn, ThingPage, Wall, type ExploreNav, type FeedSeg, type FeedSpot,
 } from "./ExplorePages";
 import { GroupBanner } from "./Groups";
-import { IconBookmark, IconCheck, IconClose, IconFolder, IconOpen, IconSparkles, IconUserGroup } from "./Icons";
+import { IconBookmark, IconCheck, IconClose, IconFolder, IconOpen, IconSearch, IconShare, IconSparkles, IconUserGroup } from "./Icons";
 import { ExploreSkeleton, LoadFailed, RowSkeleton, useFirstLoad, useSettled } from "./Loading";
 import Logo from "./Logo";
 import { BlockView, KIND_LABEL } from "./MindBlocks";
 import { HoldMenu, useHoldMenu, type HoldAction } from "./MindHold";
-import { Sheet, useNow } from "./ui";
+import { Sheet } from "./ui";
 import styles from "./chat.module.css";
 import x from "./explore.module.css";
 
 /**
- * Explore, after Pinterest and Cosmos: one wall of things from public
- * collections, with a collection across the width every few rows (see
- * lib/chat/explore.ts, wallFor). Topic chips narrow it; groups and what
- * friends have been saving have chips of their own, out of the wall.
- * Anything opens as a page (ExplorePages.tsx) without saving it; saving is
- * one tap, into the collection Mind suggests, with Change on the toast.
+ * Explore, after Pinterest and Cosmos: one wall of pictures that goes on as
+ * long as you scroll (lib/chat/feed.ts picks what comes next), with a row of
+ * collections, groups or topics across it now and then. It answers you: open
+ * something and come back, and things like it have slid in around it. Hold a
+ * thing to save, send, find similar or say you're not interested. Anything
+ * opens as a page (ExplorePages.tsx) without saving it; saving is one tap.
  */
 
-type Chip = "foryou" | Topic | "groups" | "friends";
-type PageRef = { key: number; kind: "collection" | "thing" | "creator"; id: string; from?: string; leaving?: boolean };
+type Chip = "foryou" | "following" | Topic;
+type PageRef = { key: number; kind: "collection" | "thing" | "creator" | "similar"; id: string; from?: string; why?: string; leaving?: boolean };
+/** One chip's feed for this visit: what's been shown, and how it's laid out. */
+interface FeedState { session: FeedSession; segs: FeedSeg[]; cols: number; grown: Set<string>; /** A topic or Following that's run out. */ done?: boolean }
 
-const KIND_ICON: Partial<Record<PublicItem["kind"], string>> = { link: "🔗", note: "📝", flashcard: "🃏", todo: "✅", book: "📚", video: "🎬", quote: "💬" };
 const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
-/** "just now", then minutes, hours and days, so something done a moment ago doesn't look an hour old. */
-function ago(ts: number, now: number) {
-  const m = Math.floor((now - ts) / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
-}
 const short = (id: string) => creator(id).name.split(" ")[0];
+const pictureOf = (item: PublicItem) => item.image ?? item.attachment?.url ?? item.attachment?.dataUrl ?? null;
 
 export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (chat: Chat) => void; onSettings: () => void }) {
   const { state, me, updateGroup } = useChat();
   const { mind, update } = useMind(me);
   const flags = useExploreFlags(me);
   const meUser = userById(me);
-  const now = useNow(60_000);
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<Chip>("foryou");
   const [sheet, setSheet] = useState<React.ReactNode>(null);
@@ -69,6 +64,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   /** The interests question, put off for this visit only. */
   const [notNow, setNotNow] = useState(false);
   const chats = state.data.chats;
+  const picks = flags.topics ?? [];
 
   const flash = useCallback((text: string, action?: { label: string; run: () => void }) => {
     const id = Date.now();
@@ -88,6 +84,74 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   }, [me, flash]);
   const closeSheet = () => setSheet(null);
 
+  /* ---- the feed: one per chip this visit, so what you've seen stays put ---- */
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [feeds, setFeeds] = useState<Partial<Record<Chip, FeedState>>>({});
+  const ctxFor = (scope: Chip): FeedCtx => ({ mind, chats, me, picks, follows: flags.follows, scope, nameOf: short });
+  /** A new feed for a chip: two pages to start, in as many columns as fit. */
+  const startFeed = (c: Chip) => {
+    const session = newSession();
+    const cols = (scrollRef.current?.clientWidth ?? 390) >= 620 ? 3 : 2;
+    const ctx = ctxFor(c);
+    const segs = appendFeed([], [...nextPage(ctx, session), ...nextPage(ctx, session)], cols);
+    const f: FeedState = { session, segs, cols, grown: new Set() };
+    setFeeds((m) => ({ ...m, [c]: f }));
+  };
+  const changeSegs = (c: Chip, fn: (segs: FeedSeg[]) => FeedSeg[]) =>
+    setFeeds((m) => { const cur = m[c]; return cur ? { ...m, [c]: { ...cur, segs: fn(cur.segs) } } : m; });
+  useEffect(() => {
+    if (load.state !== "ready" || feeds[chip]) return;
+    startFeed(chip);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chip, load.state]);
+  const feed = feeds[chip] ?? null;
+  const loadMore = () => {
+    if (!feed || feed.done) return;
+    const entries = nextPage(ctxFor(chip), feed.session);
+    if (!entries.some((e) => e.kind === "thing")) {
+      setFeeds((m) => { const cur = m[chip]; return cur ? { ...m, [chip]: { ...cur, done: true } } : m; });
+      return;
+    }
+    changeSegs(chip, (segs) => appendFeed(segs, entries, feed.cols));
+  };
+  /** More like a thing you just opened or saved, slid in right around it. */
+  const grow = (c: Chip, item: PublicItem, col: PublicCollection) => {
+    const f = feeds[c];
+    if (!f || f.grown.has(item.id)) return;
+    f.grown.add(item.id);
+    const n = item.id.length % 2 ? 4 : 3;
+    const more = relatedThings(ctxFor(c), item, col, n, f.session.seen, f.session.seed).map((t) => ({ ...t, grown: true }));
+    for (const t of more) { f.session.seen.add(t.item.id); f.session.order.push(t.item.id); }
+    changeSegs(c, (segs) => insertAfterThing(segs, item.id, more));
+  };
+  const selectChip = (c: Chip) => {
+    // The chip you're on, tapped again: back to the top, with a fresh feed.
+    if (c === chip) {
+      startFeed(c);
+      scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setChip(c);
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+
+  /*
+   * ---- the top, as in a chat: the wall scrolls under it and dissolves into a
+   * blur. Scrolled, the title folds away and the search bar stays, glass; the
+   * chips go on the way down and come back on the way up. ----
+   */
+  const [top, setTop] = useState({ scrolled: false, folded: false, chipsAway: false });
+  const lastY = useRef(0);
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const y = e.currentTarget.scrollTop;
+    const d = y - lastY.current;
+    lastY.current = y;
+    setTop((s) => {
+      const next = { scrolled: y > 4, folded: y > 56, chipsAway: y < 120 ? false : d > 10 ? true : d < -10 ? false : s.chipsAway };
+      return next.scrolled === s.scrolled && next.folded === s.folded && next.chipsAway === s.chipsAway ? s : next;
+    });
+  };
+
   /* ---- pages: a stack, each sliding in over the last ---- */
   const push = useCallback((p: Omit<PageRef, "key">) => setPages((s) => [...s.filter((q) => !q.leaving), { ...p, key: Date.now() + Math.random() }]), []);
   const back = () => {
@@ -101,24 +165,37 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     window.addEventListener(OPEN_EXPLORE, take);
     return () => window.removeEventListener(OPEN_EXPLORE, take);
   }, [push]);
+  // Back on the wall after opening something from it: more like it slides in.
+  const pendingGrow = useRef<{ chip: Chip; item: PublicItem; col: PublicCollection } | null>(null);
+  useEffect(() => {
+    if (pages.length || !pendingGrow.current) return;
+    const g = pendingGrow.current;
+    pendingGrow.current = null;
+    const t = setTimeout(() => grow(g.chip, g.item, g.col), 180);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages.length]);
 
   /* ---- saving ---- */
-  const saveTo = (item: PublicItem, colId: string, label: string) => {
+  const saveTo = (item: PublicItem, colId: string, from?: PublicCollection) => {
     let block = "";
     update((m) => { const r = saveItem(m, item, colId); block = r.id; return r.mind; });
     setSaved((s) => ({ ...s, [item.id]: { col: colId, block } }));
-    return label;
+    if (from) {
+      record(me, "save", from);
+      if (feed) engage(feed.session, item, from);
+    }
   };
   /** Into the collection that fits, at once; Change on the toast picks another. */
   const quickSave = (item: PublicItem, from: PublicCollection) => {
     const target = suggestCollection(mind, from.topics as Topic[]);
     if (target) {
-      saveTo(item, target.id, "");
+      saveTo(item, target.id, from);
       flash(`Saved to ${target.emoji} ${target.name}`, { label: "Change", run: () => change(item, from) });
     } else {
       const col = makeCollection(from.name, from.emoji, from.tone);
       update((m) => ({ ...m, collections: [...m.collections, col] }));
-      saveTo(item, col.id, "");
+      saveTo(item, col.id, from);
       flash(`Saved to a new ${from.emoji} ${from.name}`, { label: "Change", run: () => change(item, from) });
     }
   };
@@ -137,7 +214,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
           setSaved((s) => ({ ...s, [item.id]: { ...was, col: colId } }));
           if (col) flash(`Moved to ${col.emoji} ${col.name}`);
         } else {
-          saveTo(item, colId, "");
+          saveTo(item, colId, from);
           if (col) flash(`Saved to ${col.emoji} ${col.name}`);
         }
       }}
@@ -145,6 +222,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
         const col = makeCollection(from.name, from.emoji, from.tone);
         update((m) => saveItem({ ...m, collections: [...m.collections, col] }, item, col.id).mind);
         setSaved((s) => ({ ...s, [item.id]: { col: col.id, block: "" } }));
+        record(me, "save", from);
         flash(`Saved to ${from.emoji} ${from.name}`);
       }}
     />,
@@ -152,6 +230,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   const add = (pc: PublicCollection) => {
     if (addedFrom(mind, pc.id)) return;
     update((m) => addCollection(m, pc).mind);
+    record(me, "save", pc);
     flash(`Added ${pc.emoji} ${pc.name} to your Mind`);
   };
   const join = (group: Chat) => {
@@ -161,12 +240,36 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   const showGroup = (group: Chat, reason?: string) => setSheet(
     <GroupSheet groupId={group.id} reason={reason} onClose={closeSheet} onJoin={join} onOpen={(g) => onOpenChat(landingChannel(chats, g, me))} />,
   );
+  const send = (item: PublicItem, from: PublicCollection) => setSheet(
+    <SendThingSheet item={item} from={from} onClose={closeSheet} onSent={(text) => { record(me, "send", from); flash(text); }} />,
+  );
+
+  const openThing = (item: PublicItem, from: PublicCollection, why?: string) => {
+    record(me, "open", from);
+    if (feed) engage(feed.session, item, from);
+    push({ kind: "thing", id: item.id, from: from.id, why });
+  };
+  /** From the wall itself: when you come back, more like it slides in. */
+  const openFromFeed = (t: FeedThing) => {
+    pendingGrow.current = { chip, item: t.item, col: t.collection };
+    openThing(t.item, t.collection, t.why);
+  };
 
   const nav: ExploreNav = {
     me,
     openCollection: (id) => push({ kind: "collection", id }),
-    openThing: (item, from) => push({ kind: "thing", id: item.id, from: from.id }),
+    openThing,
     openCreator: (id) => push({ kind: "creator", id }),
+    findSimilar: (item, from) => {
+      record(me, "similar", from);
+      push({ kind: "similar", id: item.id, from: from.id });
+    },
+    related: (item, from, n, exclude) => relatedThings(ctxFor("foryou"), item, from, n, exclude, feeds.foryou?.session.seed ?? 1),
+    suggest: (pc) => {
+      const c = suggestCollection(mind, pc.topics as Topic[]);
+      return c ? { emoji: c.emoji, name: c.name } : null;
+    },
+    send,
     back,
     savedTo: (id) => {
       const s = saved[id];
@@ -181,7 +284,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     follow: (who) => {
       const was = flags.follows.includes(who);
       toggleFollow(me, who);
-      flash(was ? `You unfollowed ${short(who)}` : `Following ${short(who)}: their collections come first`);
+      flash(was ? `You unfollowed ${short(who)}` : `Following ${short(who)}: their things come first`);
     },
     share: (what) => {
       const top = pages[pages.length - 1];
@@ -192,42 +295,102 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     },
   };
 
+  /* ---- Not interested: off the wall, that collection rests for a few days, and Undo puts it back ---- */
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  const notInterested = (t: WallThing) => {
+    const c = chip;
+    record(me, "hide", t.collection);
+    setLeaving((s) => new Set(s).add(t.item.id));
+    // Where it was, for Undo (found as it's taken out).
+    const undo: { at: FeedSpot | null; thing: FeedThing | null } = { at: null, thing: null };
+    setTimeout(() => {
+      changeSegs(c, (segs) => {
+        const r = removeThing(segs, t.item.id);
+        if (r.at) { undo.at = r.at; undo.thing = r.thing; }
+        return r.segs;
+      });
+      setLeaving((s) => { const n = new Set(s); n.delete(t.item.id); return n; });
+    }, 260);
+    flash("Got it. You’ll see less like this", {
+      label: "Undo",
+      run: () => {
+        record(me, "unhide", t.collection);
+        const { at, thing } = undo;
+        if (at && thing) changeSegs(c, (segs) => restoreThing(segs, at, { ...thing, grown: true }));
+      },
+    });
+  };
+
   /* ---- hold for a menu, like a message ---- */
   const hold = useHoldMenu();
   const menu = (el: HTMLElement, title: React.ReactNode, actions: HoldAction[]) => setSheet(<HoldMenu anchor={el} title={title} actions={actions} onClose={closeSheet} />);
-  const holdThing = (t: WallThing) => hold((el) => menu(el, t.item.title || KIND_LABEL[t.item.kind], [
-    { id: "open", label: "Open", icon: <IconOpen />, run: () => nav.openThing(t.item, t.collection) },
-    ...(t.collection.by === me ? [] : [
-      { id: "save", label: saved[t.item.id] ? "Move to…" : "Save", icon: <IconBookmark />, run: () => (saved[t.item.id] ? change(t.item, t.collection) : quickSave(t.item, t.collection)) },
-      { id: "saveTo", label: "Save to…", icon: <IconFolder />, run: () => change(t.item, t.collection) },
-    ]),
-    { id: "from", label: `See ${t.collection.name}`, icon: <IconSparkles />, run: () => nav.openCollection(t.collection.id) },
-  ]));
+  const holdThing = (t: WallThing) => hold((el) => {
+    const into = nav.suggest(t.collection);
+    const onWall = !pages.length && !q;
+    menu(el, t.item.title || KIND_LABEL[t.item.kind], [
+      ...(t.collection.by === me ? [] : [
+        saved[t.item.id]
+          ? { id: "move", label: "Move to…", icon: <IconFolder />, run: () => change(t.item, t.collection) }
+          : {
+            id: "save", label: into ? `Save to ${into.name}` : "Save", icon: <IconBookmark />, run: () => {
+              quickSave(t.item, t.collection);
+              if (onWall) grow(chip, t.item, t.collection);
+            },
+          },
+      ]),
+      { id: "send", label: "Send to a chat", icon: <IconShare />, run: () => send(t.item, t.collection) },
+      { id: "similar", label: "Find similar", icon: <IconSearch />, run: () => nav.findSimilar(t.item, t.collection) },
+      { id: "from", label: `See ${t.collection.name}`, icon: <IconSparkles />, run: () => nav.openCollection(t.collection.id) },
+      ...(onWall && t.collection.by !== me ? ["sep" as const, { id: "hide", label: "Not interested", icon: <IconClose />, danger: true, run: () => notInterested(t) }] : []),
+    ]);
+  });
   const holdCollection = (pc: PublicCollection) => hold((el) => menu(el, emojify(`${pc.emoji} ${pc.name}`), [
     { id: "open", label: "Look inside", icon: <IconOpen />, run: () => nav.openCollection(pc.id) },
     ...(pc.by === me || addedFrom(mind, pc.id) ? [] : [{ id: "add", label: "Save collection", icon: <IconBookmark />, run: () => add(pc) }]),
     { id: "who", label: `More from ${short(pc.by)}`, icon: <IconUserGroup />, run: () => nav.openCreator(pc.by) },
   ]));
 
-  /* ---- the wall, worked out once per chip per visit, so what you save stays put ---- */
-  const picks = flags.topics ?? [];
-  const computeWall = (c: Chip, p: string[] = picks) => wallFor(mind, chats, me, { topic: c === "foryou" ? null : (c as Topic), picks: p, follows: flags.follows });
-  const [walls, setWalls] = useState<Partial<Record<Chip, WallEntry[]>>>(() => ({ foryou: computeWall("foryou") }));
-  const selectChip = (c: Chip) => {
-    setChip(c);
-    if (c !== "groups" && c !== "friends" && !walls[c]) setWalls((w) => ({ ...w, [c]: computeWall(c) }));
-  };
-  const wall = chip === "groups" || chip === "friends" ? null : walls[chip] ?? null;
-  const topics = topicsOnExplore(picks);
+  /* ---- rows across the wall ---- */
+  const renderModule = (m: FeedModule) => (
+    <section className={x.fModule} aria-label={m.title}>
+      <div className={x.fModuleHead}>
+        <b>{emojify(m.title)}</b>
+        <small>{m.sub}</small>
+      </div>
+      {m.type === "collections" ? (
+        <ClusterRow cards={m.cards} nav={nav} holdCollection={holdCollection} />
+      ) : m.type === "groups" ? (
+        <DragScroll className={x.rail} sideWheel={false} glide>
+          {m.groups.map(({ id, reason }) => {
+            const g = chats.find((c) => c.id === id);
+            if (!g) return null;
+            const joined = g.memberIds.includes(me);
+            return (
+              <div key={id} className={x.groupCard} style={{ ["--tone" as string]: TONES[g.tone ?? "graphite"] }}>
+                <button className={x.groupMain} onClick={() => showGroup(g, reason)}>
+                  <span className={x.groupAvatar}><Avatar glyph={initials(g.name)} tone={g.tone ?? "graphite"} photo={g.photo} size={44} /></span>
+                  <span className={x.groupName}>{g.name}</span>
+                  <span className={x.groupMeta}>{count(groupInfo(g).discover?.members ?? g.memberIds.length)} members</span>
+                  <span className={x.groupReason}>{reason}</span>
+                </button>
+                <button className={`${styles.primaryWide} ${x.join} ${joined ? x.joined : ""}`} onClick={() => join(g)} disabled={joined}>{joined ? <><IconCheck size={14} /> Joined</> : "Join"}</button>
+              </div>
+            );
+          })}
+        </DragScroll>
+      ) : (
+        <div className={x.fTerms}>
+          {m.terms.map((t) => <button key={t.topic} className={styles.chip} onClick={() => selectChip(t.topic)}>{t.label}</button>)}
+        </div>
+      )}
+    </section>
+  );
 
-  // Groups are held for the visit too: joining marks one joined instead of swapping it out.
+  /* ---- search: collections, then things, then groups ---- */
   const [groupPicks] = useState(() => rankGroups(mind, chats, me, short).map((r) => ({ id: r.value.id, score: r.score, reason: r.reason })));
   const groups: Ranked<Chat>[] = groupPicks
     .map((p) => ({ ...p, value: chats.find((c) => c.id === p.id) }))
     .filter((p): p is Ranked<Chat> & { id: string } => !!p.value && !p.value.removedAt);
-  const activity = friendActivity(chats, me);
-
-  /* ---- search: collections, then things, then groups ---- */
   const q = query.trim().toLowerCase();
   const found = q ? (() => {
     const cols = allPublic().filter((c) => c.by !== me && [c.name, c.description, creator(c.by).name, ...c.topics.map((t) => TOPIC_LABEL[t])].some((s) => s.toLowerCase().includes(q)));
@@ -236,53 +399,22 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
       .filter((i) => i.kind !== "todo" && `${i.title} ${i.body ?? ""} ${i.note ?? ""} ${(i.tags ?? []).join(" ")} ${c.topics.map((t) => TOPIC_LABEL[t]).join(" ")}`.toLowerCase().includes(q))
       .map((item) => ({ kind: "thing" as const, item, collection: c })))
       .sort((a, b) => Number(hasPicture(b.item)) - Number(hasPicture(a.item)))
-      .slice(0, 24);
+      .slice(0, 40);
     const gs = groups.filter((r) => [r.value.name, groupInfo(r.value).description, ...(groupInfo(r.value).discover?.topics ?? [])].some((s) => s.toLowerCase().includes(q)));
-    return { cols, things, groups: gs };
+    return { cols: cols.slice(0, 8), things, groups: gs };
   })() : null;
   const searching = useSettled(q);
-
-  const top = pages[pages.length - 1];
+  const topics = topicsOnExplore(picks);
+  const page = pages[pages.length - 1];
+  const chipsAway = top.chipsAway && !q;
 
   return (
     <>
-      <header className={styles.profile}>
-        <div className={styles.profileRow}>
-          <div className={styles.profileId}>
-            <button className={`${styles.profileAvatar} ${styles.avatarBtn}`} onClick={onSettings} aria-label="Settings">
-              <Avatar glyph={initials(meUser.fullName)} tone={meUser.tone} photo={meUser.photo} size={40} shape="circle" />
-              <span className={styles.orgBadge}><Logo size={12} /></span>
-            </button>
-            <div className={styles.profileText}>
-              <b>Explore</b>
-              <span>Collections to look through and keep</span>
-            </div>
-          </div>
-        </div>
-        <label className={styles.searchBar}>
-          <span className={styles.maskIcon} style={{ width: 16, height: 16, ["--src" as string]: "url(/nod/search.svg)" }} aria-hidden="true" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search collections, people and ideas" />
-          {query && <button className={styles.mindClear} onClick={() => setQuery("")} aria-label="Clear search"><IconClose size={14} /></button>}
-        </label>
-      </header>
-
-      <div className={styles.inboxBody}>
-        <div className={styles.inboxScroll}>
+      <div className={`${x.exHome} ${top.scrolled ? x.isScrolled : ""} ${top.folded ? x.isFolded : ""} ${chipsAway ? x.isChipsAway : ""} ${q ? x.isSearching : ""}`}>
+        <div ref={scrollRef} className={x.exScroller} data-scroll-root onScroll={onScroll}>
           {load.state === "loading" ? <ExploreSkeleton />
             : load.state === "failed" ? <LoadFailed what="Explore" onRetry={load.retry} />
             : <>
-          {!q && (
-            <DragScroll className={`${styles.chips} ${x.topicChips}`} sideWheel={false} glide role="tablist" aria-label="Topics">
-              <button role="tab" aria-selected={chip === "foryou"} className={`${styles.chip} ${chip === "foryou" ? styles.chipOn : ""}`} onClick={() => selectChip("foryou")}>For you</button>
-              {topics.map((t) => (
-                <button key={t} role="tab" aria-selected={chip === t} className={`${styles.chip} ${chip === t ? styles.chipOn : ""}`} onClick={() => selectChip(t)}>{TOPIC_LABEL[t]}</button>
-              ))}
-              <span className={x.chipRule} aria-hidden="true" />
-              <button role="tab" aria-selected={chip === "groups"} className={`${styles.chip} ${chip === "groups" ? styles.chipOn : ""}`} onClick={() => selectChip("groups")}>Groups</button>
-              <button role="tab" aria-selected={chip === "friends"} className={`${styles.chip} ${chip === "friends" ? styles.chipOn : ""}`} onClick={() => selectChip("friends")}>Friends</button>
-            </DragScroll>
-          )}
-
           {found && searching.state === "loading" ? <RowSkeleton />
           : found && searching.state === "failed" ? <LoadFailed what="search results" onRetry={searching.retry} />
           : found ? (
@@ -296,23 +428,60 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
               {found.groups.length > 0 && <div className={x.groupList}>{found.groups.map((r) => <GroupRow key={r.value.id} r={r} joined={r.value.memberIds.includes(me)} onOpen={() => showGroup(r.value, r.reason)} onJoin={() => join(r.value)} />)}</div>}
               {!found.cols.length && !found.things.length && !found.groups.length && <p className={styles.emptyInbox}>Nothing on Explore matches “{query}”.</p>}
             </div>
-          ) : chip === "groups" ? (
-            <div className={x.groupList} key="groups">
-              {groups.map((r) => <GroupRow key={r.value.id} r={r} joined={r.value.memberIds.includes(me)} onOpen={() => showGroup(r.value, r.reason)} onJoin={() => join(r.value)} />)}
-              {!groups.length && <p className={styles.emptyInbox}>You’re in every group on Explore.</p>}
-            </div>
-          ) : chip === "friends" ? (
-            <div className={x.feed} key="friends">
-              {activity.length ? activity.map((a) => (
-                <ActivityRow key={a.id} a={a} now={now} saved={saved} chats={chats} onItem={nav.openThing} holdItem={(item, pc) => holdThing({ kind: "thing", item, collection: pc })} onCollection={nav.openCollection} onGroup={(g) => showGroup(g)} />
-              )) : <p className={styles.emptyInbox}>When people you chat with save or join something public, it shows here.</p>}
-            </div>
-          ) : wall ? (
-            wall.length ? <Wall key={chip} entries={wall} nav={nav} holdThing={holdThing} holdCollection={holdCollection} />
-              : <p className={styles.emptyInbox}>Nothing about {chip === "foryou" ? "this" : TOPIC_LABEL[chip]} yet.</p>
+          ) : feed ? (
+            thingsIn(feed.segs) ? (
+              <>
+                <FeedWall segs={feed.segs} nav={nav} leaving={leaving} onOpen={openFromFeed} holdThing={holdThing} renderModule={renderModule} />
+                <Endless onMore={loadMore} count={thingsIn(feed.segs)} done={feed.done} />
+                {feed.done && (
+                  <div className={x.feedEnd}>
+                    <p>{chip === "following" ? "That’s everything from people you follow for now." : `That’s everything on ${TOPIC_LABEL[chip as Topic]} for now.`}</p>
+                    <button className={styles.chip} onClick={() => selectChip("foryou")}>Keep going in For you</button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className={styles.emptyInbox}>
+                {chip === "following" ? "Follow people from their collections, and what they make shows up here, with what friends save." : `Nothing about ${chip === "foryou" ? "this" : TOPIC_LABEL[chip]} yet.`}
+              </p>
+            )
           ) : <ExploreSkeleton />}
           </>}
         </div>
+
+        {/* The wall dissolves under the top: the chat's progressive blur. */}
+        <div className={`${styles.edgeTop} ${x.exEdge}`} aria-hidden="true" />
+        <header className={x.exTop}>
+          <div className={`${styles.profileRow} ${x.exTitle}`} inert={top.folded}>
+            <div className={styles.profileId}>
+              <button className={`${styles.profileAvatar} ${styles.avatarBtn}`} onClick={onSettings} aria-label="Settings">
+                <Avatar glyph={initials(meUser.fullName)} tone={meUser.tone} photo={meUser.photo} size={40} shape="circle" />
+                <span className={styles.orgBadge}><Logo size={12} /></span>
+              </button>
+              <div className={styles.profileText}>
+                <b>Explore</b>
+                <span>Ideas to look through and keep</span>
+              </div>
+            </div>
+          </div>
+          <label className={`${styles.searchBar} ${x.exSearch}`}>
+            <span className={styles.maskIcon} style={{ width: 16, height: 16, ["--src" as string]: "url(/nod/search.svg)" }} aria-hidden="true" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search collections, people and ideas" />
+            {query && <button className={styles.mindClear} onClick={() => setQuery("")} aria-label="Clear search"><IconClose size={14} /></button>}
+          </label>
+          {!q && load.state === "ready" && (
+            <div className={x.chipBar} inert={chipsAway}>
+              <DragScroll className={`${styles.chips} ${x.topicChips}`} sideWheel={false} glide role="tablist" aria-label="Topics">
+                <button role="tab" aria-selected={chip === "foryou"} className={`${styles.chip} ${chip === "foryou" ? styles.chipOn : ""}`} onClick={() => selectChip("foryou")}>For you</button>
+                <button role="tab" aria-selected={chip === "following"} className={`${styles.chip} ${chip === "following" ? styles.chipOn : ""}`} onClick={() => selectChip("following")}>Following</button>
+                <span className={x.chipRule} aria-hidden="true" />
+                {topics.map((t) => (
+                  <button key={t} role="tab" aria-selected={chip === t} className={`${styles.chip} ${chip === t ? styles.chipOn : ""}`} onClick={() => selectChip(t)}>{TOPIC_LABEL[t]}</button>
+                ))}
+              </DragScroll>
+            </div>
+          )}
+        </header>
       </div>
 
       {pages.map((p) => {
@@ -320,22 +489,25 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
           const pc = publicCollection(p.id);
           return pc ? <CollectionPage key={p.key} pc={pc} nav={nav} leaving={!!p.leaving} holdThing={holdThing} /> : null;
         }
-        if (p.kind === "thing") {
-          const found = publicItem(p.id);
-          return found ? <ThingPage key={p.key} item={found.item} from={found.collection} nav={nav} leaving={!!p.leaving} holdThing={holdThing} /> : null;
+        if (p.kind === "thing" || p.kind === "similar") {
+          const hit = publicItem(p.id);
+          if (!hit) return null;
+          return p.kind === "thing"
+            ? <ThingPage key={p.key} item={hit.item} from={hit.collection} why={p.why} nav={nav} leaving={!!p.leaving} holdThing={holdThing} />
+            : <SimilarPage key={p.key} item={hit.item} from={hit.collection} nav={nav} leaving={!!p.leaving} holdThing={holdThing} />;
         }
         return <CreatorPage key={p.key} who={p.id} nav={nav} leaving={!!p.leaving} />;
       })}
 
       {/* The first visit asks what you're into (once you've seen it load). */}
-      {load.state === "ready" && flags.topics === null && !notNow && !top && !sheet && (
+      {load.state === "ready" && flags.topics === null && !notNow && !page && !sheet && (
         <InterestsSheet
           initial={[]}
           onClose={() => setNotNow(true)}
           onDone={(t) => {
             updateExploreFlags(me, (f) => ({ ...f, topics: t }));
-            // The wall starts again from what was picked.
-            setWalls({ foryou: computeWall("foryou", t) });
+            // The feed starts again from what was picked.
+            setFeeds({});
             setChip("foryou");
             if (t.length) flash(`Explore starts from ${t.map((x) => TOPIC_LABEL[x as Topic]).join(", ")}`);
           }}
@@ -353,10 +525,8 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
 }
 
 /* ===========================================================================
-   Groups, friends, and the sheet that picks a collection
+   Groups, and the sheets that save, send and show
    =========================================================================== */
-
-type HoldProps = ReturnType<ReturnType<typeof useHoldMenu>>;
 
 function GroupRow({ r, joined, onOpen, onJoin }: { r: Ranked<Chat>; joined: boolean; onOpen: () => void; onJoin: () => void }) {
   const g = r.value;
@@ -375,61 +545,6 @@ function GroupRow({ r, joined, onOpen, onJoin }: { r: Ranked<Chat>; joined: bool
     </div>
   );
 }
-
-function ActivityRow({ a, now, saved, chats, onItem, holdItem, onCollection, onGroup }: {
-  a: Activity;
-  now: number;
-  saved: Record<string, unknown>;
-  chats: Chat[];
-  onItem: (item: PublicItem, from: PublicCollection) => void;
-  holdItem: (item: PublicItem, from: PublicCollection) => HoldProps;
-  onCollection: (id: string) => void;
-  onGroup: (g: Chat) => void;
-}) {
-  const who = creator(a.by);
-  const pc = a.collectionId ? publicCollection(a.collectionId) : null;
-  const group = a.groupId ? chats.find((c) => c.id === a.groupId) : null;
-  const things = (a.itemIds ?? []).map((id) => publicItem(id)?.item).filter(Boolean) as PublicItem[];
-  const verb = a.kind === "joined" ? "joined" : a.kind === "made" ? "made" : `saved ${things.length} ${things.length === 1 ? "thing" : "things"} to`;
-  return (
-    <div className={x.activity}>
-      <div className={x.activityHead}>
-        <Avatar glyph={initials(who.name)} tone={who.tone} photo={who.photo} size={32} shape="circle" />
-        <span className={x.activityText}>
-          <b>{who.name.split(" ")[0]}</b> {verb}{" "}
-          {pc && <button className={x.inline} onClick={() => onCollection(pc.id)}>{emojify(`${pc.emoji} ${pc.name}`)}</button>}
-          {group && <button className={x.inline} onClick={() => onGroup(group)}>{group.name}</button>}
-          <small> · {ago(a.at, now)}</small>
-        </span>
-      </div>
-      {pc && things.length > 0 && (
-        <DragScroll className={x.strip} sideWheel={false} glide style={{ ["--tone" as string]: pc.tone }}>
-          {things.map((item) => (
-            <div key={item.id} className={`${x.mini} ${x.holdable}`} {...holdItem(item, pc)}>
-              <button className={x.miniMain} onClick={() => onItem(item, pc)}>
-                {item.kind === "image" && item.image
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={item.image} alt="" />
-                  : <span className={x.miniCard}><i aria-hidden="true"><Emoji char={KIND_ICON[item.kind] ?? "✨"} /></i><em>{KIND_LABEL[item.kind]}</em>{item.title}</span>}
-              </button>
-              {!!saved[item.id] && <span className={x.miniSaved} aria-label="Saved"><IconCheck size={11} /></span>}
-            </div>
-          ))}
-        </DragScroll>
-      )}
-      {group && (
-        <button className={x.activityGroup} onClick={() => onGroup(group)} style={{ ["--tone" as string]: TONES[group.tone ?? "graphite"] }}>
-          <span className={x.groupThumb}><Avatar glyph={initials(group.name)} tone={group.tone ?? "graphite"} photo={group.photo} size={48} /></span>
-          <span className={x.groupRowText}><b>{group.name}</b><small>{groupInfo(group).description}</small></span>
-        </button>
-      )}
-    </div>
-  );
-}
-
-/* ===========================================================================
-   Sheets
-   =========================================================================== */
 
 function SaveSheet({ item, from, current, onClose, onPick, onNew }: { item: PublicItem; from: PublicCollection; /** Where it was just saved: picking another moves it. */ current?: string; onClose: () => void; onPick: (colId: string) => void; onNew: () => void }) {
   const { me } = useChat();
@@ -467,6 +582,70 @@ function SaveSheet({ item, from, current, onClose, onPick, onNew }: { item: Publ
           )}
         </>
       )}
+    </Sheet>
+  );
+}
+
+/** A picture from Explore as a photo in a chat: its shape known, so it holds its place while it loads. */
+function pictureAttachment(url: string, title: string, shape: number): Attachment {
+  return { id: `att-${Date.now().toString(36)}`, kind: "image", name: `${title}.jpg`, size: 0, url, width: 1000, height: Math.round(1000 * shape), mime: "image/jpeg" };
+}
+
+/**
+ * Send a thing from Explore to a chat: the picture itself (or its words),
+ * with where it's from, and a message if you want one.
+ */
+function SendThingSheet({ item, from, onClose, onSent }: { item: PublicItem; from: PublicCollection; onClose: () => void; onSent: (text: string) => void }) {
+  const { me, state, send } = useChat();
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const lastAt = (c: Chat) => state.data.messages[c.id]?.at(-1)?.createdAt ?? 0;
+  const label = (c: Chat) => chatIdentity(c, me, userById).label;
+  // Your DMs and groups (a group's own chat, not each channel), most recent first.
+  const list = state.data.chats
+    .filter((c) => c.memberIds.includes(me) && c.memberIds.length > 1 && !c.removedAt && !c.groupId)
+    .sort((a, b) => lastAt(b) - lastAt(a));
+  const shown = list.filter((c) => !q.trim() || label(c).toLowerCase().includes(q.trim().toLowerCase()));
+  const chat = list.find((c) => c.id === pick) ?? null;
+  const pic = hasPicture(item) || (item.kind === "link" && item.image) ? pictureOf(item) : null;
+  const title = item.title || KIND_LABEL[item.kind];
+  const go = () => {
+    if (!chat) return;
+    const words = item.kind === "flashcard" ? item.back : item.body ?? item.note;
+    const about = `${title} · from ${from.name} on Explore`;
+    const body = [text.trim(), pic ? about : [about, words, item.url].filter(Boolean).join("\n")].filter(Boolean).join("\n");
+    send(chat.id, body, pic ? { attachments: [pictureAttachment(pic, title, shapeOf(item) ?? 1)] } : undefined);
+    onSent(`Sent to ${label(chat)}`);
+  };
+  return (
+    <Sheet title="Send to a chat" onClose={onClose} action={{ label: "Send", disabled: !chat, onClick: go }}>
+      <div className={x.savePreview}>
+        {pic
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={pic} alt="" draggable={false} />
+          : <span className={x.sendGlyph} style={{ ["--tone" as string]: from.tone }}><Emoji char={from.emoji} /></span>}
+        <span><b>{title}</b><small>From {from.emoji} {from.name}</small></span>
+      </div>
+      <label className={styles.searchBar}>
+        <IconSearch size={16} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" aria-label="Search chats" autoComplete="off" />
+      </label>
+      <div className={styles.listGroup} role="radiogroup" aria-label="Chats">
+        {shown.slice(0, 30).map((c) => {
+          const id = chatIdentity(c, me, userById);
+          const on = c.id === pick;
+          return (
+            <button key={c.id} type="button" role="radio" aria-checked={on} className={styles.actionRow} onClick={() => setPick(on ? null : c.id)}>
+              <Avatar glyph={id.glyph} tone={id.tone} photo={id.photo} size={36} shape={c.kind === "dm" ? "circle" : "square"} />
+              <span className={styles.contactText}><b>{id.label}</b><small>{c.kind === "dm" ? "Direct message" : `${c.memberIds.length} members`}</small></span>
+              <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>
+            </button>
+          );
+        })}
+        {!shown.length && <p className={styles.sheetNote}>No chats match “{q.trim()}”.</p>}
+      </div>
+      {chat && <input className={styles.plainInput} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a message (optional)" aria-label="Add a message" />}
     </Sheet>
   );
 }
