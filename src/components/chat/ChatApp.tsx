@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { getForceFailure, getForceNetFailure, getSimulatedOffline, setForceFailure, setForceNetFailure, setSimulatedOffline } from "@/lib/chat/api";
 import { getPrefs, resetDemoData, THEME_EVENT, useAccounts, type ThemePref } from "@/lib/chat/account";
 import { openOnExplore } from "@/lib/chat/exploreFlags";
@@ -15,13 +14,17 @@ import { NO_SHARING, parseShareToken, requestAccess, shareToken, type ShareRef }
 import { ChatProvider, useChat, userById } from "@/lib/chat/store";
 import type { Chat } from "@/lib/chat/types";
 import ChatView from "./ChatView";
-import { IconArrowRight, IconChecklist, IconMoneyReceive, IconMoon, IconPin, IconSun, IconUserGroup } from "./Icons";
+import { DEFAULT_PHONE, phoneById, phoneVars } from "@/components/brand/devices";
+import { LandingHero, LandingMore, StageNotes } from "@/components/brand/Landing";
+import SiteBar from "@/components/brand/SiteBar";
+import site from "@/components/brand/site.module.css";
+import { ThemeScript } from "@/components/brand/theme";
 import Inbox from "./Inbox";
 import LockScreen, { type LockNote } from "./LockScreen";
 import Logo from "./Logo";
 import Onboarding from "./Onboarding";
 import { OperationOverlays } from "./operation/Overlays";
-import { CompanionLink, PersonaSwitcher, personGroups, SecondWindowMenu } from "./operation/Personas";
+import { PersonaSwitcher, personGroups, SecondWindowMenu } from "./operation/Personas";
 import { OperationSimulator } from "./operation/Simulator";
 import { AccessRequestWatcher, MIND_CARD_STYLES, setMindCardStyle, SharedLink, ShareSettingsLink, useMindCardStyle } from "./Share";
 import StageField from "./StageField";
@@ -37,7 +40,12 @@ function stripLayers(s: Record<string, unknown>) {
   return out;
 }
 const THEME_KEY = "nod.theme";
-const STAGE_KEY = "nod.stage";
+// v5: the stage is the page itself (light or dark), so the phone floats on it with its own soft shadow.
+const STAGE_KEY = "nod.stage.v5";
+const PAGE_STAGE = "var(--page)";
+const STUDIO_STAGE = "#0B0B0B";
+/** Which phone the prototype sits in on the page (components/brand/devices). */
+const PHONE_KEY = "nod.phone";
 
 type Theme = "light" | "dark";
 
@@ -46,6 +54,8 @@ const systemTheme = (): Theme => (typeof window !== "undefined" && window.matchM
 
 /** The hero stage is one solid colour; swap it here or from the Developer drawer. */
 export const STAGE_COLORS = [
+  { name: "Page", value: PAGE_STAGE },
+  { name: "Studio", value: STUDIO_STAGE },
   { name: "Oat", value: "#E8E2D8" },
   { name: "Sage", value: "#CBD5C3" },
   { name: "Mist", value: "#D3DCE6" },
@@ -651,19 +661,23 @@ function Device() {
 }
 
 export default function ChatApp() {
-  // Light is the product's primary mode; dark is opt-in and remembered.
-  const [pref, setPref] = useState<ThemePref>("light");
+  // The page follows the device until you pick light or dark (here, in Settings, or in the docs).
+  // The inline ThemeScript has already painted the right theme before this hydrates.
+  const [pref, setPref] = useState<ThemePref>("system");
   const [system, setSystem] = useState<Theme>("light");
   const theme: Theme = pref === "system" ? system : pref;
   const [stage, setStage] = useState(STAGE_COLORS[0].value);
+  const [phoneId, setPhoneId] = useState(DEFAULT_PHONE);
+  const phone = phoneById(phoneId);
 
   useEffect(() => {
     // Restoring saved preferences after mount keeps server and client HTML identical.
-    const saved = readPref(THEME_KEY, "light");
+    const saved = readPref(THEME_KEY, "system");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPref(saved === "dark" || saved === "system" ? saved : "light");
+    setPref(saved === "dark" || saved === "light" ? saved : "system");
     setSystem(systemTheme());
     setStage(readPref(STAGE_KEY, STAGE_COLORS[0].value));
+    setPhoneId(readPref(PHONE_KEY, DEFAULT_PHONE));
     // Settings → Appearance asks for a theme; "Automatic" follows the device.
     const onPick = (e: Event) => { const t = (e as CustomEvent<ThemePref>).detail; setPref(t); writePref(THEME_KEY, t); };
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -679,10 +693,9 @@ export default function ChatApp() {
     document.body.style.background = theme === "dark" ? "#141210" : "#FAFAF9";
   }, [theme]);
 
-  const flipTheme = () => {
-    const next: Theme = theme === "light" ? "dark" : "light";
-    setPref(next);
-    writePref(THEME_KEY, next);
+  const pickTheme = (p: ThemePref) => {
+    setPref(p);
+    writePref(THEME_KEY, p);
   };
 
   const pickStage = (value: string) => {
@@ -690,7 +703,15 @@ export default function ChatApp() {
     writePref(STAGE_KEY, value);
   };
 
-  const stageIsDark = stage === "#1C1917";
+  const pickPhone = (id: string) => {
+    setPhoneId(id);
+    writePref(PHONE_KEY, id);
+  };
+
+  // A dark stage colour (Studio, Ink) whatever the page's theme; the phone itself keeps the page's.
+  const stageIsDark = stage === STUDIO_STAGE || stage === "#1C1917";
+  // What the stage reads as: the page's own theme when it is the page, else its colour's.
+  const stageTheme: Theme = stageIsDark ? "dark" : stage === PAGE_STAGE ? theme : "light";
 
   return (
     <ChatProvider>
@@ -698,67 +719,39 @@ export default function ChatApp() {
         className={`${styles.theme} ${styles.page}`}
         data-theme={theme}
         style={{ ["--stage" as string]: stage }}
+        suppressHydrationWarning
       >
-        <header className={styles.topbar}>
-          <Link href="/" className={styles.wordmark} aria-label="NOD home">
-            <Logo size={28} />
-            <span>nod</span>
-          </Link>
-          <div className={styles.topActions}>
-            <button
-              className={styles.themeSwitch}
-              role="switch"
-              aria-checked={theme === "dark"}
-              aria-label="Dark mode"
-              onClick={flipTheme}
-            >
-              <span className={styles.themeKnob}>{theme === "light" ? <IconSun size={14} /> : <IconMoon size={14} />}</span>
-            </button>
-            {/* A second window signs in as someone else, so the two can talk (or run an Operation together). */}
-            <SecondWindowMenu className={styles.cta} />
-          </div>
-        </header>
+        <ThemeScript />
+        <SiteBar
+          className={styles.siteBar}
+          active="prototype"
+          pref={pref}
+          onPref={pickTheme}
+          // A second window signs in as someone else, so the two can talk (or run an Operation together).
+          action={<SecondWindowMenu className={site.cta} />}
+        />
 
-        <section className={styles.hero}>
-          <p className={styles.pill}><span>New</span>Mind: keep anything from any chat</p>
-          <h1 className={styles.heroTitle}>Talk it through.<br /><em>Keep what matters.</em></h1>
-          <p className={styles.heroLede}>
-            Run your projects from the conversation. A group for every team, polls, checklists and payments in the thread, and Mind to keep what you need.
-          </p>
-          <div className={styles.heroCtas}>
-            <a className={styles.cta} href="#demo">Try the live demo <IconArrowRight size={16} /></a>
-            <CompanionLink className={styles.ctaGhost}>Open a second tab to chat with yourself</CompanionLink>
-          </div>
-        </section>
+        <LandingHero />
 
-        <section id="demo" className={`${styles.stage} ${stageIsDark ? styles.stageDark : ""}`}>
-          <StageField dark={stageIsDark} />
-          <div data-float className={`${styles.floatCard} ${styles.fcLeftTop} ${styles.glass}`}>
-            <span className={styles.fcIcon}><IconPin size={16} /></span>
-            <div><b>Save it to Mind</b><span>Keep decisions, files and links from any chat, in collections of your own.</span></div>
-          </div>
-          <div data-float className={`${styles.floatCard} ${styles.fcLeftBottom} ${styles.glass}`}>
-            <span className={styles.fcIcon}><IconChecklist size={16} /></span>
-            <div><b>Decide in the thread</b><span>Polls, checklists with owners, reminders.</span></div>
-          </div>
-          <div data-float className={`${styles.floatCard} ${styles.fcRightTop} ${styles.glass}`}>
-            <span className={styles.fcIcon}><IconUserGroup size={16} /></span>
-            <div><b>A group for every project</b><span>Channels for each topic, roles for who sees what.</span></div>
-          </div>
-          <div data-float className={`${styles.floatCard} ${styles.fcRightBottom} ${styles.glass}`}>
-            <span className={styles.fcIcon}><IconMoneyReceive size={16} /></span>
-            <div><b>Collect from everyone</b><span>Payments, files, places and events, sent straight into the chat.</span></div>
-          </div>
+        <section
+          id="demo"
+          className={`${styles.stage} ${stageIsDark ? styles.stageDark : ""}`}
+          style={phoneVars(phone)}
+          data-cut={phone.cut}
+        >
+          <StageField dark={stageTheme === "dark"} />
+          {/* The stage's own chrome takes the stage's theme (dark on the studio), while the phone keeps the page's. */}
+          <div className={`${styles.theme} ${styles.stageChrome}`} data-theme={stageTheme}>
+            {/* Which phone this is (pick another), guide lines clear of it, and a note on each of nod's pages (signals from the field land on these). */}
+            <StageNotes phone={phone} onPhone={pickPhone} />
 
-          {/* Whose phone this is: switch to anyone at EWC, or open them in a window of their own. */}
-          <PersonaSwitcher />
+            {/* Whose phone this is: switch to anyone at EWC, or open them in a window of their own. */}
+            <PersonaSwitcher />
+          </div>
           <Device />
         </section>
 
-        <footer className={styles.footer}>
-          <Logo size={18} />
-          <span>NOD · Interactive prototype</span>
-        </footer>
+        <LandingMore />
 
         <DevDrawer stage={stage} onStage={pickStage} />
       </div>

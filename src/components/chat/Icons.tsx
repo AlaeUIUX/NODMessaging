@@ -103,6 +103,8 @@ export const IconStorage = make(T.IconDatabase);
 export const IconInfo = make(T.IconInfoCircle);
 export const IconHelp = make(T.IconHelpCircle);
 export const IconSmartphone = make(T.IconDeviceMobile);
+/** Two chevrons, up and down: a picker that opens a list (the device pill on the landing page). */
+export const IconSelector = make(T.IconSelector, 1.75);
 export const IconKeyboard = make(T.IconKeyboard);
 export const IconDevice = make(T.IconDeviceDesktop);
 export const IconContacts = make(T.IconAddressBook);

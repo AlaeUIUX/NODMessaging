@@ -21,6 +21,10 @@
   --e3: 0 2px 4px -2px rgba(28, 25, 23, .08), 0 12px 24px -8px rgba(28, 25, 23, .18);
   --e4: 0 4px 8px -4px rgba(28, 25, 23, .10), 0 24px 48px -12px rgba(28, 25, 23, .28);
   --e1-room: 4px;
+  /* The phone's shadow on the page (after the radio): contact, a long soft drop, a wide haze. */
+  --dev-contact: rgba(28, 25, 23, .4);
+  --dev-drop: rgba(28, 25, 23, .55);
+  --dev-haze: rgba(28, 25, 23, .18);
   --e2-room: 12px;
   --e3-room: 28px;
 
@@ -102,6 +106,9 @@
   --e2: 0 1px 2px rgba(0, 0, 0, .30), 0 4px 10px -4px rgba(0, 0, 0, .50);
   --e3: 0 2px 4px -2px rgba(0, 0, 0, .35), 0 12px 24px -8px rgba(0, 0, 0, .55);
   --e4: 0 4px 8px -4px rgba(0, 0, 0, .40), 0 24px 48px -12px rgba(0, 0, 0, .65);
+  --dev-contact: rgba(0, 0, 0, .8);
+  --dev-drop: rgba(0, 0, 0, .95);
+  --dev-haze: rgba(0, 0, 0, .5);
 
   /* A warm near-black, lifted off pure black so cards don't float on a void (WhatsApp lifts its
      dark page too); the cards and fills rise by the same step, so the gap between them stays. */
@@ -171,7 +178,7 @@
 }
 
 /* ==========================================================================
-   Page: top bar, centred hero, solid-colour stage holding the live device
+   Page: the stage holding the live device (the site around it is components/brand)
    ========================================================================== */
 
 .page {
@@ -184,241 +191,118 @@
   align-items: center;
   transition: background var(--t-slow) var(--ease-out), color var(--t-slow) var(--ease-out);
 }
-.topbar {
-  width: 100%;
-  max-width: 1248px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px;
-}
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -.04em;
-  color: var(--ink);
-  text-decoration: none;
-}
-.topActions { display: flex; align-items: center; gap: 12px; }
-
-.themeSwitch {
-  position: relative;
-  width: 56px;
-  height: 32px;
-  padding: 3px;
-  border: none;
-  border-radius: var(--r-pill);
-  background: var(--fill-2);
-  cursor: pointer;
-  transition: background var(--t-mid) var(--ease-out);
-}
-.themeSwitch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.themeKnob {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--e1);
-  transition: transform var(--t-slow) var(--ease-spring);
-}
-.themeSwitch[aria-checked="true"] .themeKnob { transform: translateX(24px); }
-
-.cta, .ctaGhost {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sub);
-  font-weight: 500;
-  text-decoration: none;
-  transition: transform var(--t-fast) var(--ease-out), opacity var(--t-fast), background var(--t-fast);
-}
-.cta { background: var(--ink); color: var(--bg); }
-.cta:hover { opacity: .88; }
-.ctaGhost { color: var(--ink-2); }
-.ctaGhost:hover { color: var(--ink); background: var(--fill); }
-.cta:active, .ctaGhost:active { transform: scale(.96); }
-
-.hero {
-  flex-shrink: 0;
-  width: 100%;
-  max-width: 900px;
-  text-align: center;
-  padding: 64px 24px 56px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 32px;
-  padding: 0 14px 0 4px;
-  margin: 0 0 28px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--e1);
-  font-size: 13px;
-  color: var(--ink-2);
-  animation: heroIn 700ms var(--ease-out) both;
-}
-.pill span {
-  height: 24px;
-  padding: 0 10px;
-  border-radius: var(--r-pill);
-  background: var(--ink);
-  color: var(--bg);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-}
-.heroTitle {
-  margin: 0 0 24px;
-  font-size: clamp(52px, 8.4vw, 108px);
-  line-height: .94;
-  letter-spacing: -.058em;
-  font-weight: 600;
-  animation: heroIn 800ms 80ms var(--ease-out) both;
-}
-.heroTitle em { font-style: normal; color: var(--ink-3); }
-.heroLede {
-  margin: 0 auto 32px;
-  max-width: 540px;
-  font-size: 19px;
-  line-height: 30px;
-  color: var(--ink-2);
-  animation: heroIn 800ms 160ms var(--ease-out) both;
-}
-.heroCtas {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  animation: heroIn 800ms 240ms var(--ease-out) both;
-}
-.heroCtas .cta { height: 48px; padding: 0 22px; font-size: 15px; }
-.heroCtas .ctaGhost { height: 48px; font-size: 15px; }
-@keyframes heroIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-
-/* The stage: one solid colour, set by --stage. */
+/* The stage: the live phone on a framed canvas (a ring, then the stage inside it),
+   its colour set by --stage: the studio's near-black by default, in light and dark.
+   The page around it is components/brand/Landing. */
 .stage {
   position: relative;
   flex-shrink: 0;
   width: calc(100% - 48px);
   max-width: 1200px;
-  border-radius: 44px;
-  background: var(--stage);
+  border-radius: 36px;
+  background: radial-gradient(70% 55% at 50% 0%, var(--stage-glow, transparent), transparent 72%), var(--stage);
   padding: 96px 24px;
   display: flex;
   justify-content: center;
   overflow: hidden;
-  scroll-margin-top: 24px;
+  scroll-margin-top: 80px;
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 6px var(--page), 0 0 0 7px var(--line);
   animation: stageIn 1000ms 200ms var(--ease-out) both;
   transition: background var(--t-slow) var(--ease-out);
 }
 @keyframes stageIn { from { opacity: 0; transform: translateY(40px) scale(.98); } to { opacity: 1; transform: none; } }
-
-.floatCard {
-  position: absolute;
-  width: 248px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--r-lg);
-  color: #1C1917;
-  background: rgba(253, 253, 252, .6);
-  animation: floaty 7s ease-in-out infinite alternate;
-  z-index: 2;
+/* A dark stage (Studio, Ink) gets a faint light from above. */
+.stageDark { --stage-glow: rgba(255, 255, 255, .045); }
+/* The stage's chrome (pills, notes, guides, the persona switcher) in the stage's own theme,
+   without a box of its own. */
+.stageChrome { display: contents; }
+/* The chrome's pills and notes are shells, like the radio's: a soft top-to-bottom fill, a light
+   top edge, a hairline and a soft drop, in the page's warm stone. */
+.stageChrome[data-theme="light"] {
+  --shell-top: #FFFFFF;
+  --shell-bottom: #F7F6F4;
+  --shell-light: rgba(255, 255, 255, 1);
+  --shell-rim: rgba(28, 25, 23, .08);
+  --shell-edge: rgba(28, 25, 23, .03);
+  --shell-drop: rgba(28, 25, 23, .1);
 }
-.floatCard b { display: block; font-size: var(--fs-sub); line-height: var(--lh-sub); font-weight: 600; }
-.floatCard span:not(.fcIcon):not(.fcEmoji) { display: block; font-size: 13px; line-height: 18px; color: #57534E; }
-.fcIcon {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-sm);
-  background: #1C1917;
-  color: #FAFAF9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.fcEmoji { font-size: 15px; letter-spacing: -2px; line-height: 34px; flex-shrink: 0; }
-.fcLeftTop { left: 5%; top: 20%; animation-delay: -1s; }
-.fcLeftBottom { left: 8%; bottom: 22%; animation-delay: -3.5s; }
-.fcRightTop { right: 6%; top: 30%; animation-delay: -2s; }
-.fcRightBottom { right: 4%; bottom: 18%; animation-delay: -5s; }
-@keyframes floaty { from { transform: translateY(-7px); } to { transform: translateY(7px); } }
-.stageDark .floatCard { color: #F5F5F4; background: rgba(255, 255, 255, .08); }
-.stageDark .floatCard span:not(.fcIcon):not(.fcEmoji) { color: #A8A29E; }
-.stageDark .fcIcon { background: #F5F5F4; color: #1C1917; }
-
-.footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 40px 24px 64px;
-  font-size: 13px;
-  color: var(--ink-3);
+.stageChrome[data-theme="dark"] {
+  --shell-top: #23201D;
+  --shell-bottom: #1A1816;
+  --shell-light: rgba(255, 255, 255, .07);
+  --shell-rim: rgba(255, 255, 255, .03);
+  --shell-edge: rgba(0, 0, 0, .5);
+  --shell-drop: rgba(0, 0, 0, .45);
 }
 
 /* ==========================================================================
-   Device: iPhone 16 Pro proportions (402 × 874 screen)
+   Device: drawn from the chosen phone (components/brand/devices.ts sets these
+   on the stage): --scr-w/h/r the screen, --bez-x/y the black bezel, --dev-r
+   the body's corners, --isl-w the island. iPhone 18 Pro by default.
    ========================================================================== */
 
 .device {
   position: relative;
-  width: 434px;
-  height: 906px;
+  width: calc(var(--scr-w, 402px) + 8px + 2 * var(--bez-x, 12px));
+  height: calc(var(--scr-h, 874px) + 8px + 2 * var(--bez-y, 12px));
   padding: 4px;
-  border-radius: 68px;
-  background: linear-gradient(135deg, #8C8A85 0%, #EBE9E5 16%, #A09E99 34%, #DAD8D3 58%, #7F7D79 80%, #D2D0CB 100%);
+  border-radius: var(--dev-r, 68px);
+  transition: width var(--t-slow) var(--ease-out), height var(--t-slow) var(--ease-out), border-radius var(--t-slow) var(--ease-out);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 130% at 12% -8%, #2C2C2B, #1E1E1D 38%, #161615 72%, #121211);
+  /* Edge light on top and left, shade on the right and bottom, a dark ring, then contact and a long soft drop. */
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .45),
-    0 0 0 1px rgba(0, 0, 0, .22),
-    0 70px 120px -50px rgba(28, 25, 23, .55),
-    0 30px 60px -30px rgba(28, 25, 23, .35);
+    inset 0 1px 0 rgba(255, 255, 255, .17),
+    inset 1px 0 0 rgba(255, 255, 255, .05),
+    inset -1px 0 0 rgba(0, 0, 0, .4),
+    inset 0 -1px 0 rgba(0, 0, 0, .6),
+    inset 0 -3px 6px rgba(0, 0, 0, .3),
+    0 0 0 1px rgba(0, 0, 0, .8),
+    0 2px 3px var(--dev-contact, rgba(0, 0, 0, .8)),
+    0 34px 70px -18px var(--dev-drop, rgba(0, 0, 0, .95)),
+    0 60px 120px -40px var(--dev-haze, transparent);
   flex-shrink: 0;
   z-index: 1;
 }
 .bezel {
+  position: relative;
   height: 100%;
-  border-radius: 64px;
-  padding: 12px;
+  border-radius: calc(var(--dev-r, 68px) - 4px);
+  padding: var(--bez-y, 12px) var(--bez-x, 12px);
   background: #050505;
-  box-shadow: inset 0 0 0 1.5px #1C1C1C, inset 0 0 8px rgba(255, 255, 255, .05);
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, .95), inset 0 0 0 1px rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 255, 255, .1), 0 -1px 0 rgba(0, 0, 0, .55);
 }
 .key {
   position: absolute;
-  width: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #6F6D69, #DCDAD5 50%, #8B8985);
+  width: 5px;
+  border-radius: 2.5px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, #121211, #3A3A39 42%, #2A2A29 62%, #161615);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    inset 0 -1px 0 rgba(0, 0, 0, .6),
+    0 0 0 .5px rgba(0, 0, 0, .8),
+    0 3px 6px rgba(0, 0, 0, .55);
 }
-.keyAction { left: -3px; top: 178px; height: 34px; }
-.keyVolUp { left: -3px; top: 238px; height: 64px; }
-.keyVolDown { left: -3px; top: 314px; height: 64px; }
-.keyPower { right: -3px; top: 268px; height: 104px; }
+/* Buttons on the right side light from the other edge. */
+.keyPower { background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 3px),
+    linear-gradient(270deg, #121211, #3A3A39 42%, #2A2A29 62%, #161615); }
+.keyAction { left: -4px; top: 178px; height: 34px; }
+.keyVolUp { left: -4px; top: 238px; height: 64px; }
+.keyVolDown { left: -4px; top: 314px; height: 64px; }
+.keyPower { right: -4px; top: 268px; height: 104px; }
 .screenBox {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 52px;
+  border-radius: var(--scr-r, 52px);
   overflow: hidden;
   /* Transformed children (screen pushes) escape overflow clipping in some
      compositors; a clip-path holds the rounded corners regardless. */
-  clip-path: inset(0 round 52px);
+  clip-path: inset(0 round var(--scr-r, 52px));
   background: var(--bg);
   isolation: isolate;
 }
@@ -427,11 +311,44 @@
   top: 11px;
   left: 50%;
   transform: translateX(-50%);
-  width: 124px;
+  width: var(--isl-w, 124px);
   height: 36px;
   border-radius: var(--r-pill);
   background: #000;
   z-index: 90;
+}
+/* Desktop only (a real phone is its own frame): older phones get a notch, or no cut-out and a home button,
+   and the status bar sits lower under a notch and tight at the top of a home-button phone. */
+@media (min-width: 521px) {
+  /* Older phones: a notch hanging from the top edge, or no cut-out at all and a home button below. */
+  [data-cut="notch"] .island { top: 0; width: 160px; height: 31px; border-radius: 0 0 20px 20px; }
+  [data-cut="home"] .island, [data-cut="home"] .homeBar, [data-cut="home"] .keyAction { display: none; }
+  [data-cut="home"] .bezel::before {
+    content: "";
+    position: absolute;
+    top: 44px;
+    left: 50%;
+    width: 52px;
+    height: 6px;
+    margin-left: -26px;
+    border-radius: 3px;
+    background: #1A1A1A;
+  }
+  [data-cut="home"] .bezel::after {
+    content: "";
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px #2A2A2A;
+  }
+  .stage[data-cut="notch"] { --inset-top: 47px; }
+  .stage[data-cut="home"] { --inset-top: 22px; --inset-bottom: 8px; }
+  [data-cut="notch"] .statusbar { padding: 15px 30px 0 44px; }
+  [data-cut="home"] .statusbar { padding: 3px 10px 0 16px; font-size: 13px; }
 }
 .homeBar {
   position: absolute;
@@ -3183,9 +3100,6 @@
    Responsive: on a phone, the product is the page
    ========================================================================== */
 
-@media (max-width: 1120px) {
-  .floatCard { display: none; }
-}
 @media (max-width: 520px) {
   .theme {
     /* The real status bar and home indicator, or a little breathing room
@@ -3193,7 +3107,7 @@
     --inset-top: max(env(safe-area-inset-top), 16px);
     --inset-bottom: max(env(safe-area-inset-bottom), 12px);
   }
-  .topbar, .hero, .footer, .dev { display: none; }
+  .siteBar, .dev { display: none; }
   .stage { width: 100%; padding: 0; border-radius: 0; background: none; animation: none; }
   /* Sized to the visual viewport (set from ChatApp), so the iOS keyboard
      pushes the composer up instead of covering it. */
@@ -3837,7 +3751,6 @@
 .hero { max-width: 1120px; }
 .heroLede { max-width: 580px; text-wrap: pretty; }
 .heroTitle { text-wrap: balance; }
-.floatCard b, .floatCard span { text-wrap: pretty; }
 
 /* ==========================================================================
    Artifacts — doodle, tic-tac-toe, decision wheel, gallery

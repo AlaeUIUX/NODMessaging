@@ -1,17 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import "./globals.css";
 
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-geist",
 });
+// The brand's other two voices (brand book, part 3): Outfit for the wordmark and
+// headlines on the site, Geist Mono for the // notes. The app itself stays in Geist.
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+});
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
+});
 
 export const metadata: Metadata = {
   // Makes the generated link-preview image an absolute URL.
   metadataBase: new URL("https://nod-messaging.vercel.app"),
-  title: "NOD — Where projects get talked through",
-  description: "NOD is a messenger for people who run projects: groups with channels for every team, polls, checklists and payments right in the thread, and Mind to keep what matters.",
+  title: "nod · Every group on the same page",
+  description: "nod is one app for running things with other people: a common place for every group to talk, decide, plan and pay, and a place of your own for what matters to you.",
 };
 
 // On a phone the app is the whole page: draw under the notch and home bar
@@ -30,8 +40,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={geist.variable}>
-      <body>{children}</body>
+    // The theme script (components/brand/theme) paints the page before React loads, so the
+    // html and body styles it sets aren't a mismatch.
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${outfit.variable}`} suppressHydrationWarning>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

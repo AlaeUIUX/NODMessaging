@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import styles from "./chat.module.css";
 
 /**
- * The "conversation field" behind the phone: a grid of dots that breathes in a
- * slow wave. Every tap sends a ripple out from where you touched — even taps on
- * the phone, so the page answers what you do inside the app. Sending a message
- * fires a signal out to one of the feature cards; replies travel back in.
+ * The "conversation field" behind the phone: a grid of dots you only see where
+ * something reveals it. Your cursor carries a small soft light that shows the dots
+ * around it; every tap sends a ripple out that shows them as it passes (taps on the
+ * phone too, so the page answers what you do inside the app); sending a message fires
+ * a signal out to one of the feature cards (replies travel back in), lighting the dots
+ * along its way; and every few seconds a wave sweeps across and shows the whole grid.
  */
 
 interface Ripple { x: number; y: number; t0: number; power: number }
@@ -16,6 +18,9 @@ interface Packet { ax: number; ay: number; cx: number; cy: number; bx: number; b
 const GAP = 22;
 const RIPPLE_SPEED = 0.46; // px per ms
 const RIPPLE_LIFE = 1900; // ms
+const SPOT = 150; // the cursor's light, radius in px
+const SWEEP_MS = 2600; // one wave across the stage
+const SWEEP_BAND = 150; // its soft width, px
 
 export default function StageField({ dark }: { dark: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -36,6 +41,12 @@ export default function StageField({ dark }: { dark: boolean }) {
     const ripples: Ripple[] = [];
     const packets: Packet[] = [];
     let mouse: { x: number; y: number } | null = null;
+    // The light follows the cursor a little behind it, and fades in and out as it comes and goes.
+    let spot = { x: 0, y: 0 };
+    let presence = 0;
+    // The occasional wave: a direction, and when it started.
+    let sweep: { sx: number; sy: number; from: number; to: number; t0: number } | null = null;
+    let nextSweep = 0;
     let raf = 0;
     let visible = true;
     let nextAmbient = 0;
@@ -93,11 +104,24 @@ export default function StageField({ dark }: { dark: boolean }) {
       ripples.push({ ...p, t0: performance.now(), power: 1 });
       if (ripples.length > 8) ripples.shift();
     };
-    const onMove = (e: PointerEvent) => { mouse = local(e.clientX, e.clientY); };
-    const onLeave = () => { mouse = null; };
+    const onMove = (e: PointerEvent) => {
+      mouse = local(e.clientX, e.clientY);
+      if (presence === 0) spot = { ...mouse };
+      if (reduce) { spot = { ...mouse }; presence = 1; draw(performance.now()); }
+    };
+    const onLeave = () => { mouse = null; if (reduce) { presence = 0; draw(performance.now()); } };
     const onActivity = (e: Event) => {
       const dir = (e as CustomEvent<{ dir: "out" | "in" }>).detail?.dir ?? "out";
       launch(dir, true);
+    };
+
+    /** A wave across the stage from one corner's side to the other, along a random diagonal. */
+    const startSweep = (now: number) => {
+      const a = (Math.random() * 2 - 1) * 0.5 + (Math.random() > 0.5 ? 0 : Math.PI);
+      const sx = Math.cos(a);
+      const sy = Math.sin(a);
+      const proj = [0 * sx + 0 * sy, w * sx, h * sy, w * sx + h * sy];
+      sweep = { sx, sy, from: Math.min(...proj) - SWEEP_BAND, to: Math.max(...proj) + SWEEP_BAND, t0: now };
     };
 
     const ease = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -129,15 +153,44 @@ export default function StageField({ dark }: { dark: boolean }) {
         heads.push(hx, hy, q.loud ? 1 : 0.5);
       }
 
-      // The dot field.
+      // The light: eases after the cursor, and in and out as it arrives and leaves.
+      if (!reduce) {
+        if (mouse) { spot.x += (mouse.x - spot.x) * 0.22; spot.y += (mouse.y - spot.y) * 0.22; }
+        presence += ((mouse ? 1 : 0) - presence) * 0.12;
+        if (presence < 0.01) presence = 0;
+      }
+      // Where the wave's front is now (0 when there's none).
+      let front = 0;
+      let sweepK = 0;
+      if (sweep) {
+        const p = (now - sweep.t0) / SWEEP_MS;
+        if (p >= 1) sweep = null;
+        else {
+          front = sweep.from + (sweep.to - sweep.from) * (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+          sweepK = Math.sin(Math.PI * p) * 0.9 + 0.1;
+        }
+      }
+
+      // The dot field: each dot is drawn only as far as something reveals it.
       for (let i = 0; i < dots.length; i += 2) {
         const x0 = dots[i];
         const y0 = dots[i + 1];
         const wave = Math.sin(x0 * 0.011 + y0 * 0.006 - t * 0.8) * Math.sin(y0 * 0.009 - t * 0.45 + x0 * 0.003);
-        let alpha = 0.13 + 0.08 * wave;
+        let reveal = 0;
         let glow = 0;
         let dx = 0;
         let dy = wave * 1.2;
+
+        if (presence > 0) {
+          const ddx = x0 - spot.x;
+          const ddy = y0 - spot.y;
+          const d2 = ddx * ddx + ddy * ddy;
+          if (d2 < SPOT * SPOT) reveal = presence * Math.pow(1 - Math.sqrt(d2) / SPOT, 1.4);
+        }
+        if (sweep) {
+          const k = 1 - Math.abs(x0 * sweep.sx + y0 * sweep.sy - front) / SWEEP_BAND;
+          if (k > 0) reveal = Math.max(reveal, k * k * sweepK);
+        }
 
         for (const r of ripples) {
           const age = now - r.t0;
@@ -173,7 +226,9 @@ export default function StageField({ dark }: { dark: boolean }) {
           if (d2 < 46 * 46) signal = Math.max(signal, (1 - Math.sqrt(d2) / 46) * heads[j + 2]);
         }
 
-        alpha = Math.min(0.85, alpha + glow + signal * 0.5);
+        reveal = Math.max(reveal, Math.min(1, glow * 1.4), signal);
+        if (reveal < 0.02) continue;
+        const alpha = Math.min(0.85, reveal * (0.42 + 0.1 * wave) + glow * 0.35 + signal * 0.3);
         const size = 1.15 + glow * 1.8 + signal * 1.6;
         ctx.fillStyle = signal > 0.05 ? `rgba(${glowInk}, ${alpha})` : `rgba(${ink}, ${alpha})`;
         ctx.beginPath();
@@ -206,6 +261,11 @@ export default function StageField({ dark }: { dark: boolean }) {
         launch(Math.random() > 0.5 ? "out" : "in", false);
         nextAmbient = now + 2600 + Math.random() * 2200;
       }
+      if (now > nextSweep) {
+        // Now and then a wave runs through and shows the whole grid for a moment.
+        startSweep(now);
+        nextSweep = now + SWEEP_MS + 6000 + Math.random() * 6000;
+      }
       draw(now);
       raf = visible ? requestAnimationFrame(frame) : 0;
     };
@@ -221,6 +281,7 @@ export default function StageField({ dark }: { dark: boolean }) {
     let io: IntersectionObserver | null = null;
     if (!reduce) {
       nextAmbient = performance.now() + 1200;
+      nextSweep = performance.now() + 1800;
       io = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
         if (visible && !raf) raf = requestAnimationFrame(frame);

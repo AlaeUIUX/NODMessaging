@@ -1,0 +1,282 @@
+/* ==========================================================================
+   The site around the prototype: the top bar, the theme switch, and the
+   design-tool annotations (callouts, guides, size chips) shared by the
+   landing page and the design docs. Tokens come from the app's .theme
+   (components/chat/chat.module.css), so the site looks like the app.
+   ========================================================================== */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  width: 100%;
+  background: color-mix(in srgb, var(--page) 82%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 1px 0 var(--line);
+}
+.barIn {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+  padding: 0 24px;
+  margin: 0 auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.links { display: flex; align-items: center; gap: 4px; }
+.links a {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-pill);
+  font-size: 14px;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.links a:hover { color: var(--ink); background: var(--fill); }
+.links a[aria-current="page"] { color: var(--ink); font-weight: 500; }
+
+.actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+/* light · dark · system, as three small radios in one pill */
+.themes {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.themes button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.themes button:hover { color: var(--ink); }
+.themes button[aria-checked="true"] { color: var(--ink); background: var(--fill-2); }
+.themes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.cta {
+  height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.cta:hover { opacity: .86; }
+.cta:active { transform: scale(.97); }
+.ghost {
+  height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-2), var(--e1);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.ghost:hover { background: var(--fill); }
+.ghost:active { transform: scale(.97); }
+
+@media (max-width: 760px) {
+  .links { display: none; }
+  .barIn { gap: 12px; padding: 0 16px; }
+}
+/* On a phone the bar keeps the lockup and the theme; the way back to the prototype is the lockup. */
+@media (max-width: 480px) {
+  .actions > a.cta { display: none; }
+}
+
+/* --------------------------------------------------------------------------
+   Annotations: what a design tool would draw over the page.
+   -------------------------------------------------------------------------- */
+
+/* A mono label in a small pill: a value, a name, a size. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px rgba(28, 25, 23, .05);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ink-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.chip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  flex-shrink: 0;
+}
+/* A chip naming a token or value keeps the case it's typed in. */
+.chip.chipCode { text-transform: none; letter-spacing: 0; }
+.chipAccent { color: var(--accent-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.chipMark { color: #D6336C; box-shadow: none; background: color-mix(in srgb, #D6336C 10%, var(--surface)); }
+
+/* A callout: the chip, a leader line, and a dot where it points. */
+.callout {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  animation: calloutIn 600ms var(--ease-out) both;
+}
+.callout > b {
+  display: block;
+  width: 28px;
+  height: 1px;
+  background: var(--line-2);
+  flex-shrink: 0;
+}
+.callout > s {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--page);
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  flex-shrink: 0;
+}
+.calloutLeft { flex-direction: row-reverse; }
+.calloutUp { flex-direction: column-reverse; }
+.calloutUp > b { width: 1px; height: 20px; }
+.calloutDown { flex-direction: column; }
+.calloutDown > b { width: 1px; height: 20px; }
+@keyframes calloutIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* A selection box with handles, as when something is picked on a canvas. */
+.selection {
+  position: absolute;
+  inset: -6px -8px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  pointer-events: none;
+}
+.selection i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--page);
+  border: 1px solid var(--accent);
+}
+.selection i:nth-child(1) { left: -4px; top: -4px; }
+.selection i:nth-child(2) { right: -4px; top: -4px; }
+.selection i:nth-child(3) { left: -4px; bottom: -4px; }
+.selection i:nth-child(4) { right: -4px; bottom: -4px; }
+.selection .chip {
+  position: absolute;
+  left: 50%;
+  top: -34px;
+  transform: translateX(-50%);
+  color: var(--accent-ink);
+}
+
+/* A guide across a line of type: x-height, baseline. */
+.guide {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  height: 0;
+  border-top: 1px solid color-mix(in srgb, #0EA5E9 75%, transparent);
+  pointer-events: none;
+}
+
+/* A redline: the space between two things, measured. */
+.redline {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.redline > b {
+  width: 28px;
+  background: color-mix(in srgb, #D6336C 14%, transparent);
+  border-left: 1px solid color-mix(in srgb, #D6336C 60%, transparent);
+  border-right: 1px solid color-mix(in srgb, #D6336C 60%, transparent);
+}
+.redline > span {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  color: #D6336C;
+}
+
+/* The // notes: lowercase, mono, quiet. */
+.note {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callout { animation: none; }
+}
+
+/* --------------------------------------------------------------------------
+   Dots under the cursor (DotReveal): the grid shows only in a soft circle
+   that follows the pointer while it's over the surface.
+   -------------------------------------------------------------------------- */
+
+/* The host needs position: relative and isolation: isolate, so the dots sit behind its content. */
+.dotReveal {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 30%, transparent) 1.1px, transparent 0);
+  background-size: 16px 16px;
+  -webkit-mask-image: radial-gradient(circle var(--r, 120px) at var(--mx, 50%) var(--my, 50%), #000 0%, rgba(0, 0, 0, .55) 45%, transparent 100%);
+  mask-image: radial-gradient(circle var(--r, 120px) at var(--mx, 50%) var(--my, 50%), #000 0%, rgba(0, 0, 0, .55) 45%, transparent 100%);
+  opacity: 0;
+  transition: opacity 360ms var(--ease-out);
+}
+.dotReveal[data-on] { opacity: 1; }

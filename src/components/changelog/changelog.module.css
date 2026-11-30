@@ -3,102 +3,36 @@
    people on the left and the picture and summary on the right. A week opens
    on a sheet (WeekSheet.tsx) after the Catalyst Design Lab case studies: it
    rises over the list, which stays put under a dim, and stops short of the top.
-   NOD's own neutrals and blue. Light or dark follows the system until the
-   switch in the head picks one (data-theme on .page, remembered per browser). */
+   The site's own footing: the app's tokens (.theme from chat.module.css sits on the
+   same element), the shared top bar, and the one site theme (light, dark or the device's,
+   set on .page as data-theme before the first paint). Headings in Outfit like the landing page. */
 
 .page {
-  --bg: #F6F5F3;
-  --surface: #FDFDFC;
+  /* Only the changelog's own; everything else is the app's. */
   --stage: #ECEAE6;
   --stage-2: #E4E1DC;
-  --ink: #1C1917;
-  --ink-2: #57534E;
-  --ink-3: #79716B;
-  --line: #E2DFDB;
-  --accent: #2F6BE0;
-  --accent-ink: #1F55CF;
-  --accent-soft: rgba(47, 107, 224, .10);
-  --scrim: rgba(12, 10, 9, .42);
+  --cl-scrim: rgba(12, 10, 9, .42);
   --ease: cubic-bezier(.32, .72, 0, 1);
-  min-height: 100%;
-  background: var(--bg);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--page);
   color: var(--ink);
   font-family: var(--font-geist), -apple-system, "Segoe UI", system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
-}
-
-/* Dark: by the system unless the switch chose light, or by the switch. */
-@media (prefers-color-scheme: dark) {
-  .page:not([data-theme="light"]) {
-    --bg: #141210;
-    --surface: #1E1B18;
-    --stage: #1E1B18;
-    --stage-2: #24211E;
-    --ink: #F5F5F4;
-    --ink-2: #C2BCB6;
-    --ink-3: #A29B95;
-    --line: rgba(255, 248, 240, .09);
-    --accent: #5B93FF;
-    --accent-ink: #8DB3FF;
-    --accent-soft: rgba(91, 147, 255, .16);
-    --scrim: rgba(0, 0, 0, .55);
-    color-scheme: dark;
-  }
+  transition: background var(--t-slow) var(--ease-out), color var(--t-slow) var(--ease-out);
 }
 .page[data-theme="dark"] {
-  --bg: #141210;
-  --surface: #1E1B18;
   --stage: #1E1B18;
   --stage-2: #24211E;
-  --ink: #F5F5F4;
-  --ink-2: #C2BCB6;
-  --ink-3: #A29B95;
-  --line: rgba(255, 248, 240, .09);
-  --accent: #5B93FF;
-  --accent-ink: #8DB3FF;
-  --accent-soft: rgba(91, 147, 255, .16);
-  --scrim: rgba(0, 0, 0, .55);
-  color-scheme: dark;
+  --cl-scrim: rgba(0, 0, 0, .55);
 }
-.page[data-theme="light"] { color-scheme: light; }
-
-/* ---- the light / dark switch ---- */
-
-.headTop { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; }
-.theme {
-  position: relative;
-  flex-shrink: 0;
-  width: 60px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-  box-shadow: inset 0 0 0 1px var(--line);
-  cursor: pointer;
-}
-.themeKnob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--surface);
-  color: var(--ink-2);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
-  transition: transform .32s var(--ease);
-}
-.theme[aria-checked="true"] .themeKnob { transform: translateX(28px); }
 
 .wrap {
   max-width: 1120px;
   margin: 0 auto;
-  padding-top: max(56px, calc(env(safe-area-inset-top) + 32px));
+  padding-top: 88px;
   padding-bottom: max(80px, env(safe-area-inset-bottom));
   padding-left: max(20px, env(safe-area-inset-left));
   padding-right: max(20px, env(safe-area-inset-right));
@@ -109,37 +43,29 @@
 .head {
   display: grid;
   justify-items: start;
-  gap: 12px;
-  padding-bottom: 56px;
+  gap: 20px;
+  padding-bottom: 72px;
 }
 .head h1 {
   margin: 0;
-  font-size: clamp(36px, 5vw, 52px);
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(48px, 6.6vw, 80px);
   line-height: 1;
   font-weight: 600;
-  letter-spacing: -.035em;
+  letter-spacing: -.045em;
 }
 .lede {
   margin: 0;
-  max-width: 54ch;
-  font-size: 17px;
+  max-width: 600px;
+  font-size: 19px;
+  line-height: 31px;
   color: var(--ink-2);
   text-wrap: pretty;
 }
-.open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  color: var(--accent-ink);
-  font-weight: 500;
-  text-decoration: none;
-}
-.open:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- one week ---- */
 
-.entry { border-top: 1px solid var(--line); padding: 18px 0 72px; scroll-margin-top: 24px; }
+.entry { border-top: 1px solid var(--line); padding: 18px 0 72px; scroll-margin-top: 88px; }
 .meta {
   display: flex;
   align-items: center;
@@ -189,10 +115,10 @@
 @media (max-width: 860px) {
   .body { grid-template-columns: minmax(0, 1fr); padding-top: 20px; }
 }
-.side { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; align-self: start; position: sticky; top: 28px; }
+.side { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; align-self: start; position: sticky; top: 92px; }
 @media (max-width: 860px) { .side { position: static; } }
 .weekNo { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 500; color: var(--ink-3); }
-.side h2 { margin: 0; font-size: clamp(24px, 2.6vw, 30px); line-height: 1.15; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
+.side h2 { margin: 0; font-family: var(--font-outfit), system-ui, sans-serif; font-size: clamp(26px, 2.8vw, 34px); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
 .side h2 button { padding: 0; border: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
 .side h2 button:hover { color: var(--accent-ink); }
 
@@ -211,7 +137,7 @@
 }
 
 .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.main > p { margin: 0; max-width: 62ch; color: var(--ink-2); text-wrap: pretty; }
+.main > p { margin: 0; max-width: 62ch; font-size: 17px; line-height: 28px; color: var(--ink-2); text-wrap: pretty; }
 .coverBtn { display: block; width: 100%; padding: 0; border: none; background: none; cursor: pointer; border-radius: 20px; margin-bottom: 8px; }
 .coverBtn:hover .stage { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
 
@@ -331,13 +257,13 @@
 
 /* A week without pictures: its number, and what's in it. */
 .stageType { justify-content: flex-start; align-items: flex-end; gap: 24px; padding: clamp(18px, 3vw, 32px); text-align: left; }
-.stageNo { font-size: clamp(88px, 14vw, 160px); line-height: .8; font-weight: 600; letter-spacing: -.06em; color: color-mix(in srgb, var(--ink) 14%, transparent); }
+.stageNo { font-family: var(--font-outfit), system-ui, sans-serif; font-size: clamp(88px, 14vw, 160px); line-height: .8; font-weight: 600; letter-spacing: -.06em; color: color-mix(in srgb, var(--ink) 14%, transparent); }
 .stageList { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: clamp(14px, 1.6vw, 17px); font-weight: 500; color: var(--ink-2); }
 
 /* ---- the sheet ---- */
 
 .sheetRoot { position: fixed; inset: 0; z-index: 100; }
-.dim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; touch-action: none; }
+.dim { position: absolute; inset: 0; background: var(--cl-scrim); opacity: 0; touch-action: none; }
 .panel {
   position: absolute;
   left: 0;
@@ -393,12 +319,12 @@
 .story { --col: 680px; padding: 84px max(20px, env(safe-area-inset-right)) max(64px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .storyHead, .part, .pager { max-width: var(--col); margin: 0 auto; }
 .storyHead { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-bottom: 28px; }
-.storyHead h1 { margin: 0; font-size: clamp(30px, 4.4vw, 44px); line-height: 1.08; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
-.storyLede { margin: 0; font-size: 17.5px; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
+.storyHead h1 { margin: 0; font-family: var(--font-outfit), system-ui, sans-serif; font-size: clamp(34px, 4.8vw, 54px); line-height: 1.04; font-weight: 600; letter-spacing: -.04em; text-wrap: balance; }
+.storyLede { margin: 0; font-size: 19px; line-height: 31px; color: var(--ink-2); text-wrap: pretty; }
 
 .part { padding-top: 44px; }
-.part h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; }
-.part p { margin: 0 0 12px; font-size: 16.5px; line-height: 1.65; color: var(--ink-2); text-wrap: pretty; }
+.part h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-family: var(--font-outfit), system-ui, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; }
+.part p { margin: 0 0 14px; font-size: 17px; line-height: 28px; color: var(--ink-2); text-wrap: pretty; }
 .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
 .try { font-size: 14.5px !important; color: var(--ink-3) !important; }
 .try b { color: var(--ink-2); font-weight: 600; }
@@ -429,5 +355,5 @@
 @media (max-width: 560px) { .pager { grid-template-columns: 1fr; } .pagerNext { grid-column: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .read, .copy, .toc button, .stage, .themeKnob { transition: none; }
+  .read, .copy, .toc button, .stage { transition: none; }
 }

@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import SiteBar from "@/components/brand/SiteBar";
+import site from "@/components/brand/site.module.css";
+import { ThemeScript, useSiteTheme } from "@/components/brand/theme";
 import { IconArrowRight } from "@/components/chat/Icons";
+import chat from "@/components/chat/chat.module.css";
 import PlayInView from "@/components/updates/PlayInView";
-import { CopyLink, People, Stage, ThemeSwitch, useChangelogTheme } from "./parts";
+import { CopyLink, People, Stage } from "./parts";
 import WeekSheet from "./WeekSheet";
 import { WEEKS, weekBySlug, weekRange, type Week } from "./weeks";
 import s from "./changelog.module.css";
@@ -63,18 +67,25 @@ export default function Changelog({ initial }: { initial?: string }) {
   }, []);
 
   const week = open ? weekBySlug(open.slug) : undefined;
-  const theme = useChangelogTheme();
+  // The site's one theme (light, dark or the device's), shared with the prototype and the docs.
+  const root = useRef<HTMLDivElement>(null);
+  const [pref, setPref] = useSiteTheme(root);
 
   return (
-    <div className={s.page} data-theme={theme.choice ?? undefined}>
+    <div ref={root} className={`${chat.theme} ${s.page}`} data-theme="light" data-pref="system" suppressHydrationWarning>
+      <ThemeScript />
+      <div inert={!!week}>
+        <SiteBar
+          active="changelog"
+          pref={pref}
+          onPref={setPref}
+          action={<Link href="/" className={site.cta}>Open the prototype</Link>}
+        />
+      </div>
       <div className={s.wrap} inert={!!week}>
         <header className={s.head}>
-          <div className={s.headTop}>
-            <h1>Changelog</h1>
-            <ThemeSwitch shown={theme.shown} onChange={theme.set} />
-          </div>
-          <p className={s.lede}>What changed in the NOD prototype, a week at a time. Open a week for the whole story, with recordings.</p>
-          <Link href="/" className={s.open}>Open the prototype <IconArrowRight size={16} /></Link>
+          <h1>Changelog</h1>
+          <p className={s.lede}>What changed in the nod prototype, a week at a time. Open a week for the whole story, with recordings.</p>
         </header>
 
         <PlayInView>

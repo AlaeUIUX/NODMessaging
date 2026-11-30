@@ -149,9 +149,10 @@ export type ThemePref = "light" | "dark" | "system";
 export const THEME_EVENT = "nod:theme";
 export function readThemePref(): ThemePref {
   try {
+    // Nothing saved: the page follows the device (see components/brand/theme).
     const v = localStorage.getItem("nod.theme");
-    return v === "dark" || v === "system" ? v : "light";
-  } catch { return "light"; }
+    return v === "dark" || v === "light" ? v : "system";
+  } catch { return "system"; }
 }
 export function requestTheme(t: ThemePref) {
   window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: t }));

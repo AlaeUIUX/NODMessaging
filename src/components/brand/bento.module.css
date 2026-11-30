@@ -1,0 +1,145 @@
+/* The four pages under the live phone (Bento.tsx): the app's own pieces, smaller, and what
+   happens when you hover each card. The pieces themselves are styled by the app's modules;
+   this file only places them and moves them. On the app's tokens (.theme on the page). */
+
+.scene { position: relative; z-index: 1; }
+
+/* ---- The same page: other people's pointers, ticking ---- */
+
+.cursor {
+  position: absolute;
+  left: 14px;
+  top: 22px;
+  z-index: 5;
+  color: var(--who);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(var(--fx), var(--fy));
+  transition: transform 680ms var(--ease-out), opacity 260ms var(--ease-out);
+}
+.cursor[data-on] { opacity: 1; transform: none; }
+.cursor svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25));
+  transform-origin: 2px 2px;
+  transition: transform 140ms var(--ease-out);
+}
+.cursor[data-press] svg { transform: scale(.8); }
+/* The name hangs to the left of the pointer, so it never covers the "Done by" line it causes. */
+.cursor b {
+  position: absolute;
+  right: 10px;
+  top: 14px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--who);
+  color: #FFFFFF;
+  font: 600 11px/16px var(--font-geist), system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+}
+
+/* ---- Your page: items flying into collections ---- */
+
+.mind { width: 320px; display: grid; gap: 12px; }
+.flyer {
+  position: absolute;
+  z-index: 4;
+  top: -18px;
+  right: -26px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-10px) scale(.9) rotate(4deg);
+  transition: transform 620ms cubic-bezier(.55, 0, .25, 1), opacity 300ms var(--ease-out);
+}
+.flyer[data-state="in"] {
+  opacity: 1;
+  transform: rotate(4deg);
+  transition: transform 420ms var(--ease-spring), opacity 200ms var(--ease-out);
+}
+.flyer[data-state="fly"] { opacity: .95; transform: translate(var(--tx, 0), var(--ty, 0)) scale(.3) rotate(-4deg); }
+.flyer[data-state="gone"] { opacity: 0; transform: translate(var(--tx, 0), var(--ty, 0)) scale(.2); transition: opacity 120ms; }
+.flyPhoto {
+  width: 92px;
+  height: 116px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), var(--e3);
+}
+.flyPhoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.flyWord {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--card-bg, var(--surface));
+  box-shadow: 0 0 0 1px var(--line), var(--e3);
+}
+.flyWord b { font: var(--t-headline); letter-spacing: -.01em; }
+.flyWord span { font: var(--t-footnote); color: var(--ink-3); }
+
+/* ---- Everyone's pages: the wall drifts, a picture is saved ---- */
+
+.explore { position: absolute; inset: 0; }
+.wallWindow {
+  position: absolute;
+  inset: 0 28px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 84%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 84%, transparent);
+}
+.wallMove { padding-top: 20px; transition: transform 2600ms cubic-bezier(.45, 0, .2, 1); }
+.wallMove[data-on] { transform: translateY(-150px); }
+.savedToast {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 3;
+  padding: 9px 16px;
+  border-radius: var(--r-pill);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim), var(--e3), 0 0 0 .5px var(--glass-edge);
+  font: var(--t-footnote);
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 260ms var(--ease-out), transform 420ms var(--ease-spring);
+}
+.savedToast[data-on] { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- Every page at once: a widget joins the board ---- */
+
+.board { display: grid; grid-template-columns: 174px 174px; gap: 12px; }
+.cellSmall { width: 174px; height: 174px; }
+.cellWide { position: relative; grid-column: 1 / -1; height: 174px; }
+.addSlot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 22px;
+  border: 1.5px dashed var(--line-2);
+  color: var(--ink-3);
+  font: var(--t-subhead);
+  font-weight: 500;
+  transition: opacity 200ms var(--ease-out), transform 300ms var(--ease-out);
+}
+.addSlot[data-gone] { opacity: 0; transform: scale(.98); }
+.joining {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(14px) scale(.96);
+  transition: opacity 320ms var(--ease-out), transform 520ms var(--ease-spring);
+}
+.joining[data-on] { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor, .cursor svg, .flyer, .wallMove, .savedToast, .addSlot, .joining { transition: none; }
+}

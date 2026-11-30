@@ -1,57 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { IconCheck, IconLink, IconMoon, IconSun } from "@/components/chat/Icons";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { IconCheck, IconLink } from "@/components/chat/Icons";
 import type { Media, Week } from "./weeks";
 import s from "./changelog.module.css";
-
-/* ---- light or dark: the system's until the switch picks one, remembered in this browser ---- */
-
-type Theme = "light" | "dark";
-const KEY = "nod.changelog.theme";
-const EVENT = "nod:changelog-theme";
-const DARK = "(prefers-color-scheme: dark)";
-
-const readChoice = (): Theme | null => {
-  try { const v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : null; } catch { return null; }
-};
-const subscribe = (fn: () => void) => {
-  const mq = window.matchMedia(DARK);
-  mq.addEventListener("change", fn);
-  window.addEventListener(EVENT, fn);
-  window.addEventListener("storage", fn);
-  return () => { mq.removeEventListener("change", fn); window.removeEventListener(EVENT, fn); window.removeEventListener("storage", fn); };
-};
-
-/** The chosen theme (null: follow the system) and the one showing now. */
-export function useChangelogTheme() {
-  const choice = useSyncExternalStore(subscribe, readChoice, () => null);
-  const systemDark = useSyncExternalStore(subscribe, () => window.matchMedia(DARK).matches, () => false);
-  const shown: Theme = choice ?? (systemDark ? "dark" : "light");
-  const set = (t: Theme) => {
-    try { localStorage.setItem(KEY, t); } catch { /* private mode: it lasts this visit */ }
-    window.dispatchEvent(new Event(EVENT));
-  };
-  return { choice, shown, set };
-}
-
-export function ThemeSwitch({ shown, onChange }: { shown: Theme; onChange: (t: Theme) => void }) {
-  const dark = shown === "dark";
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={dark}
-      aria-label="Dark mode"
-      title={dark ? "Switch to light mode" : "Switch to dark mode"}
-      className={s.theme}
-      onClick={() => onChange(dark ? "light" : "dark")}
-    >
-      <span className={s.themeKnob}>{dark ? <IconMoon size={15} /> : <IconSun size={15} />}</span>
-    </button>
-  );
-}
 
 export function People({ names }: { names: string[] }) {
   return (
