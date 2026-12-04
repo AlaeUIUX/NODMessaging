@@ -14,7 +14,9 @@ export type Media =
   | { kind: "video"; src: string; poster: string; alt: string; frame: "device"; label?: string; focus?: number }
   | { kind: "image"; src: string; alt: string; frame: "device"; label?: string; focus?: number }
   /** A 16:10 clip that already has its own stage (the 2 November clips). */
-  | { kind: "video"; src: string; poster: string; alt: string; frame: "wide"; label?: undefined; focus?: undefined };
+  | { kind: "video"; src: string; poster: string; alt: string; frame: "wide"; label?: undefined; focus?: undefined }
+  /** A 16:10 still of a whole web page: the site around the prototype (the landing page, the design system). */
+  | { kind: "image"; src: string; alt: string; frame: "wide"; label?: undefined; focus?: undefined };
 
 export type Section = {
   id: string;
@@ -45,14 +47,78 @@ export type Week = {
 const shot = (name: string, alt: string, label?: string, focus?: number): Media => ({ kind: "image", src: `/changelog/${name}.webp`, alt, frame: "device", label, focus });
 const rec = (name: string, alt: string, label?: string, focus?: number): Media => ({ kind: "video", src: `/changelog/${name}.mp4`, poster: `/changelog/${name}.webp`, alt, frame: "device", label, focus });
 const clip = (name: string, alt: string): Media => ({ kind: "video", src: `/updates/${name}.mp4`, poster: `/updates/${name}.webp`, alt, frame: "wide" });
+const page = (name: string, alt: string): Media => ({ kind: "image", src: `/changelog/${name}.webp`, alt, frame: "wide" });
 
 export const WEEKS: Week[] = [
+  {
+    slug: "2026-11-30",
+    n: 11,
+    from: "2026-11-30",
+    to: "2026-12-06",
+    open: true,
+    title: "A home for the prototype, the design system, and an endless Explore",
+    summary: [
+      "The prototype has a home. nod-messaging.vercel.app now opens on the live phone, with the design system beside it at /design and this changelog in the same place. All three share one top bar and follow your device's light or dark mode.",
+      "In the app, Explore is an endless feed that grows where you tap, and sending something from Mind into a chat shows every kind of item the same way, at the same size.",
+    ],
+    people: ["Alae"],
+    cover: [page("home", "The home page: Every group on the same page, and below it the live phone on its stage, open on the inbox.")],
+    sections: [
+      {
+        id: "home",
+        title: "The prototype's new home",
+        text: [
+          "The home page opens on the live phone: tap anything in it, as before. The headline reads “Every group on the same page.” Point at “group” and it becomes “Every person on their own Mind.”",
+          "Above the phone, a picker switches between iPhones, from the SE to the 18 Pro Max, each at its real size with its own notch, Dynamic Island or home button.",
+          "Under the phone, the four pages of nod (the group's page, your own, everyone's, and every page at once) are drawn with the app's real pieces. Point at one and it plays what it does.",
+        ],
+        media: [page("home", "The home page: the headline, the two buttons, and the live phone on its stage with the device picker.")],
+        try: "nod-messaging.vercel.app.",
+      },
+      {
+        id: "design",
+        title: "The design system, at /design",
+        text: [
+          "The brand (what nod is, how it talks, its logo) and the app's foundations (colour, type, shape, depth and glass, motion), each with live examples you can change, in light and dark. Every page can be copied whole or linked to.",
+          "This is an early first version. The brand will change as nod's positioning settles, and Components come next.",
+        ],
+        media: [page("design-system", "The design system's home: How nod looks, speaks and moves, the logo with its construction lines, and the Brand pages below.")],
+        try: "Design system, in the top bar.",
+      },
+      {
+        id: "theme",
+        title: "One top bar, one theme",
+        text: [
+          "The home page, the design system and the changelog share the same top bar and the same theme: light, dark, or your device's, chosen once for all three. The changelog now uses the app's colours.",
+        ],
+      },
+      {
+        id: "explore",
+        title: "Explore is an endless feed",
+        text: [
+          "The wall keeps filling as you scroll, from six places: what sits near your collections, people you follow, topics, fresh picks, groups, and a few surprises. What you open, save and send decides what comes next.",
+          "Tap a picture and similar ones grow in right after it. Hold one to save it, send it, find similar ones or say you're not interested, with Undo. The top bar folds into a glass search bar as you scroll.",
+        ],
+        media: [shot("explore-feed", "Explore's feed: For you and Following, then a wall of pictures: coffee, mountains above the clouds, a plate of noodles, a cinema, a notebook.", undefined, .4)],
+        try: "the Explore tab.",
+      },
+      {
+        id: "send-items",
+        title: "Every kind of item, sent the same way",
+        text: [
+          "Sending something from Mind into a chat lists every kind of item at the same size: a square that shows it, its name, and one line about it with its collection.",
+          "The square is the thing itself where it has a look: a palette's colours, a photo, a book's cover, a date on a calendar page, a ring for a checklist or a goal. Where it doesn't, it's a plain sign: a page for a note, a bell for a reminder (orange when it's close, red once it's past), the currency for money (green once it's paid).",
+        ],
+        media: [shot("mind-items", "Send from Mind in the chat with Reema: a palette picked, then a photo, a PDF, a quote, a paid deposit, an exam date, a grammar book at 32%, a reminder and a habit.", undefined, .42)],
+        try: "a chat › + › Item.",
+      },
+    ],
+  },
   {
     slug: "2026-11-23",
     n: 10,
     from: "2026-11-23",
     to: "2026-11-29",
-    open: true,
     title: "Swipe to delete, iPhone time wheels, and Vanessa's card brief",
     summary: [
       "This week answers Vanessa's product brief for the cards in a chat. A checklist line swipes away the way a row does in Reminders, a plan can be renamed and lose a day, a reminder's notification opens on its card, and Location searches real places instead of four fixed ones.",
@@ -135,10 +201,28 @@ export const WEEKS: Week[] = [
         try: "Mind › Sort.",
       },
       {
+        id: "requests",
+        title: "Access requests in one place",
+        text: [
+          "Every request for something of yours is in one sheet: who, what, view or edit, and when, with Decline and Allow. Mind shows an Asking for access row, collection cards carry a red count, and the Mind tab a red dot. Requests that came while the app was closed wait there.",
+          "An empty Mind shows Shared with you above “Nothing of your own yet”.",
+        ],
+        try: "Mind › Asking for access.",
+      },
+      {
+        id: "lock",
+        title: "A lock screen for notifications",
+        text: [
+          "The phone can be locked. Notifications then land on an iOS lock screen, stacked by app, and tapping one unlocks the phone and opens it.",
+        ],
+        try: "Developer › Phone › Lock the phone, then Someone asks for access.",
+      },
+      {
         id: "small",
         title: "Smaller fixes",
         text: [
           "Checklist lines line up with the card's title; a rule for bullet lists in messages was pushing them in. The Undo note now shows above an open sheet, where it can be tapped.",
+          "On a phone, the changelog shows each iPhone big enough to read, cropped to the part that matters, and a pair swipes one at a time.",
         ],
       },
       {

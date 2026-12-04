@@ -196,10 +196,99 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .pickChips { display: flex; gap: 6px; flex-shrink: 0; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
 .pickChips::-webkit-scrollbar { display: none; }
 .pickChips button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; }
-.pickItem { align-items: center; }
-.pickBlock { flex: 1; min-width: 0; pointer-events: none; }
-.pickBlock > * { margin: 0; box-shadow: none; background: none; }
-.pickWhere { flex-shrink: 0; font-size: 15px; opacity: .8; }
+/* An item from Mind, one line of the list: the 44pt square, a title, one line about it.
+   Every kind the same height, so the list reads as one list (ItemThumb.tsx). */
+.pickItem { min-height: 56px; padding: 6px 10px 6px 6px; }
+.pickItem .rowText { gap: 2px; }
+
+.thumb {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+/* A plain sign on a quiet square, the same on a picked (blue) row. */
+.thGlyph { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+/* The things that have a look of their own sit on paper, like a card. */
+.thPaper { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+/* Pictures fill the square, with a hairline so a white photo still has an edge. */
+.thPic { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 80%, #fff), color-mix(in srgb, var(--c) 62%, #000)); }
+.thPic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.thPic::after, .thPalette::after, .thBook::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); pointer-events: none; }
+.thSite b { color: #FFFFFF; font: var(--t-headline); font-weight: var(--w-emph); }
+.thPlay { position: absolute; width: 20px; height: 20px; border-radius: var(--r-pill); display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #FFFFFF; font-style: normal; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.thPlay svg { margin-left: 1px; }
+
+/* A book stands in the square at a book's shape, its spine shaded. */
+.thBookSlot { overflow: visible; }
+.thBook {
+  position: relative;
+  width: 31px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 3px 5px 5px 3px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 82%, #fff), color-mix(in srgb, var(--c) 62%, #000));
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14);
+}
+.thBook b { font: var(--t-subhead); font-weight: var(--w-emph); }
+.thBook img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.thBook::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .22), rgba(255, 255, 255, .12)); }
+
+/* A palette: its colours side by side, filling the square. */
+.thPalette { display: flex; }
+.thPalette i { flex: 1; height: 100%; }
+
+/* A note: a page with a few lines on it. */
+.thNote { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding: 0 10px; }
+.thNote i { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.thNote i:nth-child(1) { width: 22px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.thNote i:nth-child(2) { width: 24px; }
+.thNote i:nth-child(3) { width: 15px; }
+
+/* A date: the day on a calendar page. */
+.thCal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.thCal em { font: 600 9px/10px var(--font-geist), system-ui, sans-serif; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--bad); }
+.thCal b { font: 600 19px/20px var(--font-geist), system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* How far along: a ring, the count in it, a tick once it's all done. */
+.thRing { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.thRing svg { position: absolute; inset: 5px; width: 34px; height: 34px; }
+.thRing circle { fill: none; stroke-width: 3; stroke: color-mix(in srgb, var(--ink) 12%, transparent); }
+.thRing circle + circle { stroke: var(--accent); stroke-linecap: round; }
+.thRing b { position: relative; font: 600 10px/1 var(--font-geist), system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.thRing.thFull circle + circle { stroke: var(--ok-mark); }
+.thRing.thFull b { color: var(--ok); }
+
+/* A to-do on its own: its box, ticked once it's done. */
+.thBox { width: 20px; height: 20px; border-radius: var(--r-pill); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 32%, transparent); color: #FFFFFF; font-style: normal; }
+.thBox.thBoxOn { background: var(--ok-mark); box-shadow: none; }
+
+/* A reminder's bell, coloured by how close it is; money by whether it's paid. */
+.thGlyph[data-state="soon"] { background: color-mix(in srgb, var(--warn-mark) 14%, transparent); color: var(--warn); }
+.thGlyph[data-state="late"] { background: color-mix(in srgb, var(--bad-mark) 12%, transparent); color: var(--bad); }
+.thGlyph[data-state="ok"], .thGlyph[data-state="done"] { background: var(--ok-soft); color: var(--ok); }
+.thMoney b { font: 600 19px/1 var(--font-geist), system-ui, sans-serif; letter-spacing: -.02em; }
+.thMoney b[data-long] { font-size: 12px; }
+
+/* A habit: the last seven days, a bar for each, lit on the days it was done. */
+.thWeek { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.thWeek i { width: 3px; height: 16px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.thWeek i[data-on] { background: var(--ok-mark); }
+
+.thQuote { font: 600 30px/1 Georgia, "Times New Roman", serif; padding-top: 12px; color: var(--ink-3); }
+
+/* A flashcard: one card behind the other, the question on top. */
+.thCards i { position: absolute; width: 24px; height: 18px; border-radius: 4px; font: 600 11px/18px var(--font-geist), system-ui, sans-serif; font-style: normal; text-align: center; }
+.thCards i:first-child { transform: translate(3px, -3px) rotate(8deg); background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.thCards i:last-child { transform: translate(-2px, 2px); background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 
 /* ---- the card's other styles (Developer › Mind card in chat) ---- */
 

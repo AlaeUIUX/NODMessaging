@@ -73,7 +73,9 @@ export function Stage({ media, week, big }: { media?: Media[]; week: Week; big?:
     const m = media[0];
     return (
       <span className={`${s.stage} ${s.stageWide}`}>
-        {m.kind === "video" && <video src={m.src} poster={m.poster} muted loop playsInline preload="metadata" aria-label={m.alt} />}
+        {m.kind === "video"
+          ? <video src={m.src} poster={m.poster} muted loop playsInline preload="metadata" aria-label={m.alt} />
+          : <Image src={m.src} alt={m.alt} width={1600} height={1000} sizes="(max-width: 720px) 92vw, 880px" />}
       </span>
     );
   }

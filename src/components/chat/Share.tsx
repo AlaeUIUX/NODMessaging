@@ -18,7 +18,8 @@ import { BlockEditor, KIND_EMOJI, MindEditor, toggleItem } from "./Mind";
 import { LoadFailed, SharedSkeleton, useFirstLoad } from "./Loading";
 import { BlockView, KIND_LABEL, toneFor } from "./MindBlocks";
 import { FilterBar, FilterMenu, isFiltering, NO_FILTER, passes, type MindFilter } from "./MindFilter";
-import { ConfirmAlert, Segmented, Sheet, Toggle, useChatUi } from "./ui";
+import { ConfirmAlert, Segmented, Sheet, Toggle, useChatUi, useNow } from "./ui";
+import { ItemThumb, itemLine, itemTitle } from "./ItemThumb";
 import styles from "./chat.module.css";
 import x from "./explore.module.css";
 import sh from "./share.module.css";
@@ -370,6 +371,7 @@ export function MindPickSheet({ chatId, mode, onSend, onClose }: {
   const [role, setRole] = useState<ShareRole>("view");
   const chipsRef = useRef<HTMLDivElement>(null);
   useGlide(chipsRef, [mode]);
+  const now = useNow(60_000);
   const chat = state.data.chats.find((c) => c.id === chatId);
   if (!mind || !chat) return null;
   const query = q.trim().toLowerCase();
@@ -429,8 +431,11 @@ export function MindPickSheet({ chatId, mode, onSend, onClose }: {
           const on = same(r);
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} className={`${sh.row} ${sh.pickItem} ${on ? sh.rowOn : ""}`} onClick={() => choose(r)}>
-              <span className={sh.pickBlock}><BlockView block={b} shape="row" /></span>
-              {!inCol && <small className={sh.pickWhere}><Emoji char={c.emoji} /></small>}
+              <ItemThumb block={b} now={now} />
+              <span className={sh.rowText}>
+                <b>{itemTitle(b)}</b>
+                <small>{itemLine(b, now)}{!inCol && <> · <Emoji char={c.emoji} /> {c.name}</>}</small>
+              </span>
               <span className={`${sh.check} ${on ? sh.checkOn : ""}`} aria-hidden="true">{on && <IconCheck size={12} />}</span>
             </button>
           );
