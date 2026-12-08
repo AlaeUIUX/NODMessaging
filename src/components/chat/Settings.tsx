@@ -86,6 +86,18 @@ export function SubPage({ title, onBack, action, children, leaving }: { title: s
   );
 }
 
+/** The identities on this phone, overlapping, so "all" has faces. */
+function Stack({ ids, size }: { ids: string[]; size: number }) {
+  return (
+    <span className={s.stack} style={{ ["--av" as string]: `${size}px` }} aria-hidden="true">
+      {ids.slice(0, 3).map((id) => {
+        const u = userById(id);
+        return <span key={id}><Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={size} shape="circle" /></span>;
+      })}
+    </span>
+  );
+}
+
 export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onToast }: {
   leaving: boolean;
   onBack: () => void;
@@ -96,7 +108,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
   const { me, setMe } = useChat();
   const user = userById(me);
   const [page, setPage] = useState<{ id: Page; leaving: boolean } | null>(null);
-  const [sheet, setSheet] = useState<"logout" | "help" | null>(null);
+  const [sheet, setSheet] = useState<"logout" | "logoutAll" | "help" | null>(null);
   const [prefs] = usePrefs(me);
   const accounts = accountIds();
   const open = (id: Page) => setPage({ id, leaving: false });
@@ -119,6 +131,13 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
     if (next) { setMe(next); onToast(`Logged out of ${name}`); onBack(); }
     // With no identity left on the device, the app goes back to its welcome.
   };
+  /** Every identity off this phone at once: the app goes back to its welcome. */
+  const logOutAll = () => {
+    accounts.forEach(removeAccount);
+    try { sessionStorage.removeItem("nod.chat.me"); } catch { /* private mode */ }
+  };
+  const names = accounts.map((id) => userById(id).name);
+  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
 
   return (
     <div className={`${styles.screen} ${styles.chatScreen} ${s.settings} ${leaving ? styles.leaving : ""}`} role="dialog" aria-label="Settings">
@@ -177,8 +196,20 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
           <Row icon={<Tile tone="graphite"><IconInfo size={16} /></Tile>} title="About NOD" onClick={() => open("about")} />
         </Group>
 
+        {/* Log out only leaves this identity (you switch to the next one), so it stays plain. Logging out of
+            every identity is the one that ends everything on this phone: it alone is red, and shows whose. */}
         <Group>
-          <Row icon={<Tile tone="danger"><IconLogout size={16} /></Tile>} title="Log out" danger onClick={() => setSheet("logout")} trailing={<span />} />
+          <Row icon={<Tile tone="graphite"><IconLogout size={16} /></Tile>} title="Log out" sub={user.username ? `@${user.username}` : user.fullName} onClick={() => setSheet("logout")} trailing={<span />} />
+          {accounts.length > 1 && (
+            <Row
+              icon={<Tile tone="danger"><IconLogout size={16} /></Tile>}
+              title="Log out of all identities"
+              sub={`${accounts.length} on this device`}
+              danger
+              onClick={() => setSheet("logoutAll")}
+              trailing={<Stack ids={accounts} size={24} />}
+            />
+          )}
         </Group>
         <p className={s.version}>NOD · Interactive prototype · 0.1.0</p>
       </div>
@@ -203,6 +234,18 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
                 {accounts.length > 1 ? `, and you’ll switch to ${userById(accounts.find((x) => x !== me)!).name} now.` : "."}
               </p>
               <button className={`${styles.primaryWide} ${s.dangerBtn}`} onClick={() => closeSheet(logOut)}>Log out</button>
+            </div>
+          )}
+        </Sheet>
+      )}
+      {sheet === "logoutAll" && (
+        <Sheet title="Log out of all" onClose={() => setSheet(null)}>
+          {(closeSheet) => (
+            <div className={s.logout}>
+              <Stack ids={accounts} size={48} />
+              <b>Log out of all {accounts.length} identities?</b>
+              <p>{listed} will be logged out on this device. Their chats and Mind stay in NOD; log back in with each number.</p>
+              <button className={`${styles.primaryWide} ${s.dangerBtn}`} onClick={() => closeSheet(logOutAll)}>Log out of all</button>
             </div>
           )}
         </Sheet>
