@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { haptic } from "@/lib/chat/haptics";
 import { placeNear, useCalendar, type CalendarPlace } from "./DatePicker";
+import { IconClock } from "./Icons";
 import { useDialog } from "./ui";
 import f from "./datepicker.module.css";
 import t from "./timewheel.module.css";
@@ -253,7 +254,7 @@ export function useTimeWheel({ value, onPick, step = 5, clearable = false, empty
 }
 
 /** The time in a pill; tapping it opens the wheels. `null` shows `empty` ("Anytime"). */
-export function TimePill({ value, onChange, label, empty = "Anytime", clearable = false, step, className }: {
+export function TimePill({ value, onChange, label, empty = "Anytime", clearable = false, step, className, look = "pill" }: {
   value: number | null;
   onChange: (min: number | null) => void;
   label: string;
@@ -261,20 +262,32 @@ export function TimePill({ value, onChange, label, empty = "Anytime", clearable 
   clearable?: boolean;
   step?: number;
   className?: string;
+  /**
+   * "pill" sits at the end of a "label, then value" row (an event's start, a reminder).
+   * "field" stands in a form of stacked fields, the label above (a plan's stop): shaped like the
+   * text fields beside it (pass their class), the time where their text starts, a clock at the end.
+   */
+  look?: "pill" | "field";
 }) {
   const wheel = useTimeWheel({ value, onPick: onChange, step, clearable, empty });
   const shown = value === null ? empty : timeText(value);
+  const field = look === "field";
   return (
     <>
       <button
         type="button"
-        className={[f.datePill, wheel.open ? f.datePillOn : "", value === null ? f.datePillEmpty : "", className ?? ""].filter(Boolean).join(" ")}
+        className={[
+          field ? t.timeField : f.datePill,
+          wheel.open ? (field ? t.timeFieldOn : f.datePillOn) : "",
+          value === null ? (field ? t.timeFieldEmpty : f.datePillEmpty) : "",
+          className ?? "",
+        ].filter(Boolean).join(" ")}
         onClick={(e) => wheel.show(e.currentTarget)}
         aria-haspopup="dialog"
         aria-expanded={wheel.open}
         aria-label={`${label}, ${shown}`}
       >
-        {shown}
+        {field ? <><span>{shown}</span><IconClock size={18} /></> : shown}
       </button>
       {wheel.node}
     </>

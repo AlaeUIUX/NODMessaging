@@ -77,3 +77,22 @@
 
 /* An event's day and time, side by side in one row. */
 .pills { display: flex; align-items: center; gap: 6px; }
+
+/* The time as a field in a form of stacked fields (a plan's stop): the field's own shape comes
+   from the text-field class passed with it; this lays out the time and its clock, and shows when
+   the wheels are open the way a focused field would. */
+.timeField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--t-fast);
+}
+.timeField span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeField svg { flex-shrink: 0; color: var(--ink-3); }
+.timeField.timeFieldEmpty span { color: var(--ink-3); }
+.timeField.timeFieldOn { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.timeField.timeFieldOn svg { color: var(--accent); }

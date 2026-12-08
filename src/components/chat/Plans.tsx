@@ -668,16 +668,21 @@ function StopEditor({ stop, day, onSave, onCancel, onRemove }: {
           <label className={s.field}>
             <span>Time</span>
             <TimePill
-              className={s.editorTime}
+              look="field"
+              className={styles.plainInput}
               value={time ? fromHhmm(time) : null}
               onChange={(m) => setTime(m === null ? "" : hhmm(m))}
               label="Time"
               clearable
             />
           </label>
+          {/* The euro sits inside the field, so the label can just say what it's for. */}
           <label className={s.field}>
-            <span>€ per person</span>
-            <input className={styles.plainInput} inputMode="decimal" placeholder="Free" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.,]/g, ""))} />
+            <span>Per person</span>
+            <span className={s.money}>
+              <i aria-hidden="true">€</i>
+              <input className={styles.plainInput} inputMode="decimal" placeholder="Free" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.,]/g, ""))} aria-label="Cost per person, in euros" />
+            </span>
           </label>
         </div>
         <label className={s.field}>
