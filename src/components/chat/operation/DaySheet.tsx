@@ -37,19 +37,19 @@ export function DaySheet({ groupId, onClose }: { groupId: string; onClose: () =>
   // The question each step asks before it goes out to everyone.
   const copy: Record<DayStep, { title: string; body: string; yes: string; done: string; danger?: boolean }> = {
     finish: last
-      ? { title: "Finish the Operation?", body: `Day ${day.n} is the last day: ${group.name} is marked finished for everyone. You can reopen it from here.`, yes: "Finish the Operation", done: `${group.name} finished` }
-      : { title: `Finish Day ${day.n}?`, body: `Day ${day.n + 1} starts for everyone. If it was a mistake, you can go back to Day ${day.n}.`, yes: `Finish Day ${day.n}`, done: `Day ${day.n + 1} started` },
-    pause: { title: `Pause Day ${day.n}?`, body: "Everyone sees the day as paused until you resume it. Chat and the radio keep working.", yes: "Pause the day", done: `Day ${day.n} paused` },
-    resume: { title: `Resume Day ${day.n}?`, body: "The day carries on for everyone.", yes: "Resume", done: `Day ${day.n} resumed` },
+      ? { title: "Finish the Operation?", body: `Day ${day.n} is the last day. ${group.name} ends for everyone. You can reopen it here.`, yes: "Finish Operation", done: `${group.name} finished.` }
+      : { title: `Finish Day ${day.n}?`, body: `Day ${day.n + 1} starts for everyone. If it was a mistake, you can go back to Day ${day.n}.`, yes: `Finish Day ${day.n}`, done: `Day ${day.n + 1} started.` },
+    pause: { title: `Pause Day ${day.n}?`, body: "Everyone sees the day as paused until you resume it. Chat and the radio keep working.", yes: "Pause day", done: `Day ${day.n} paused.` },
+    resume: { title: `Resume Day ${day.n}?`, body: "The day carries on for everyone.", yes: "Resume", done: `Day ${day.n} resumed.` },
     back: day.state === "done"
-      ? { title: `Reopen Day ${day.n}?`, body: `${group.name} is running again for everyone, on Day ${day.n}.`, yes: `Reopen Day ${day.n}`, done: `Day ${day.n} reopened`, danger: true }
-      : { title: `Go back to Day ${day.n - 1}?`, body: `Day ${day.n - 1} opens again for everyone, as if Day ${day.n} hadn’t started. Use it when a day was finished by mistake.`, yes: `Go back to Day ${day.n - 1}`, done: `Back on Day ${day.n - 1}`, danger: true },
+      ? { title: `Reopen Day ${day.n}?`, body: `${group.name} is running again for everyone, on Day ${day.n}.`, yes: `Reopen Day ${day.n}`, done: `Day ${day.n} reopened.`, danger: true }
+      : { title: `Go back to Day ${day.n - 1}?`, body: `Day ${day.n - 1} opens again for everyone, as if Day ${day.n} hadn’t started. Use it when a day was finished by mistake.`, yes: `Back to Day ${day.n - 1}`, done: `Back on Day ${day.n - 1}.`, danger: true },
   };
 
   const steps: { step: DayStep; icon: ReactNode; label: string; sub: string }[] = [];
   if (day.state !== "done") {
     steps.push(last
-      ? { step: "finish", icon: <IconFlag size={18} />, label: "Finish the Operation", sub: "The last day: it ends for everyone" }
+      ? { step: "finish", icon: <IconFlag size={18} />, label: "Finish Operation", sub: "The last day: it ends for everyone" }
       : { step: "finish", icon: <IconCheck size={18} />, label: `Finish Day ${day.n}`, sub: `Day ${day.n + 1} starts for everyone` });
     steps.push(day.state === "paused"
       ? { step: "resume", icon: <IconPlay size={18} />, label: `Resume Day ${day.n}`, sub: "Carry on where it stopped" }

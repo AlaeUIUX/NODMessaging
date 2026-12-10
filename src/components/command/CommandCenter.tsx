@@ -46,8 +46,8 @@ const STEPS: StepDef[] = [
   },
   {
     id: "create", title: "Create an Operation", kicker: "Set-up in one minute",
-    points: ["New group now asks: Group or Operation.", "An Operation takes a name, venue and dates, then a zone template (Esports venue, Conference, Blank).", "The template creates zones, crews (roles) and one channel per zone in one go.", "An existing group can be turned into an Operation from its settings (try Riyadh Season crew)."],
-    tryIt: ["Pick Operation → Next → Esports venue → Create."],
+    points: ["New group now asks: Group or Operation.", "An Operation takes a name, venue and dates, then a zone template (Esports, Conference, Blank).", "The template creates zones, crews (roles) and one channel per zone in one go.", "An existing group can be turned into an Operation from its settings (try Riyadh Season crew)."],
+    tryIt: ["Pick Operation → Next → Esports → Create."],
     phones: [{ me: "me", start: [{ s: "inbox" }], sheet: "newop", note: "Alae · Command" }],
   },
   {

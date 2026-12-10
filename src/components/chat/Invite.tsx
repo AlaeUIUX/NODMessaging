@@ -43,7 +43,7 @@ export function InviteSheet({ onClose, onToast }: { onClose: () => void; onToast
   const u = userById(me);
   const [prefs, setPrefs] = usePrefs(me);
   const link = `nod.app/i/${u.username ?? me}`;
-  const text = `Join me on NOD, where we talk things through and keep what matters. ${link}`;
+  const text = `Join me on nod, where we talk things through and keep what matters. ${link}`;
   const people = allPeople();
   const invite = ADDRESS_BOOK.filter((e) => e.phone !== u.phone && !people.some((p) => p.phone === e.phone));
   const copy = async () => {
@@ -59,7 +59,7 @@ export function InviteSheet({ onClose, onToast }: { onClose: () => void; onToast
             <span className={s.qrFace}><Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" /></span>
           </div>
           <b>{u.fullName}</b>
-          <small>Scan to chat with me on NOD</small>
+          <small>Scan to chat with me on nod</small>
         </div>
         <div className={s.linkRow}>
           <span>{link}</span>
@@ -94,7 +94,7 @@ export function InviteSheet({ onClose, onToast }: { onClose: () => void; onToast
             </div>
           </>
         )}
-        <p className={styles.demoNote}>Sharing is part of the design only: nothing is sent from the demo.</p>
+        <p className={styles.demoNote}>Demo only: nothing is sent.</p>
       </div>
     </Sheet>
   );

@@ -466,7 +466,7 @@
    Shared controls
    ========================================================================== */
 
-.circleBtn {
+.iconBtn {
   width: 44px;
   height: 44px;
   border-radius: var(--r-pill);
@@ -479,8 +479,8 @@
   color: var(--ink);
   transition: transform var(--t-fast) var(--ease-out);
 }
-.circleBtn:active { transform: scale(.9); }
-.circleBtn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; }
+.iconBtn:active { transform: scale(.9); }
+.iconBtn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; }
 
 .iconSvg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -2333,6 +2333,11 @@
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .bellLive { animation: ring 2.8s ease-in-out infinite; transform-origin: 50% 20%; }
+/* The reminder's bell sits in the kicker like every card's icon, and rocks while it waits. */
+.kickerIcon { display: inline-flex; font-style: normal; }
+.reminderWhen { margin: 4px 0 0; font: var(--t-subhead); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* A card's only link, at the start of the foot rather than pushed to the end. */
+.cardLink.cardLinkStart { margin-left: 0; }
 @keyframes ring {
   0%, 84%, 100% { transform: rotate(0); }
   88% { transform: rotate(12deg); }
@@ -2414,6 +2419,8 @@
 .payList { list-style: none; margin: 10px 0 12px; padding: 0; display: grid; gap: 6px; }
 .payList li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sub); }
 .payList li span { flex: 1; }
+/* The face is a span too: it keeps its size while the name takes the room. */
+.payList li > .avatar { flex: none; }
 .payList em { font-style: normal; font-size: var(--fs-meta); color: var(--ink-3); }
 .payList em.paidTag { color: var(--ok); font-weight: 600; }
 
@@ -4025,9 +4032,10 @@ div.actionRow:hover { background: transparent; }
   --chart-5-ink: #fff;
   --chart-6-ink: #fff;
   --chart-1-ink: #fff;
-  --chart-2-ink: #10275E;
-  --chart-3-ink: #10275E;
-  --chart-4-ink: #10275E;
+  /* Near-black navy on the light steps: 6.5:1 on step 2, more on 3 and 4 (the old #10275E was 4.9 on step 2, and read murky). */
+  --chart-2-ink: #06102A;
+  --chart-3-ink: #06102A;
+  --chart-4-ink: #06102A;
 
   /* The Dashboard's widget groups (Money is ink). Work is the accent itself. */
   --tone-work: var(--accent);
@@ -4047,7 +4055,8 @@ div.actionRow:hover { background: transparent; }
   --prio-low-ink: var(--accent-ink);
   --prio-none: #44403C;
   /* On a dark surface the light end stands out, so the scale runs the other way. */
-  --chart-2: #3F72D9;
+  /* Step 2 a touch deeper than it was (#3F72D9), so white reads on it at 5.4:1, not 4.5. */
+  --chart-2: #3566C8;
   --chart-3: #2C55A8;
   --chart-4: #1F3A73;
   /* Dark mode's scale runs darker from the accent, so the urgent steps go lighter. */
@@ -5011,7 +5020,7 @@ a.bsheetAction { text-decoration: none !important; }
 .mindSection.mindSectionBefore { box-shadow: 0 -4px 0 -1px var(--accent); border-radius: 2px; }
 
 /* the back button takes a drop: out one level */
-.circleBtn.mindDropUp { background: var(--accent-fill); color: var(--on-accent); transform: scale(1.12); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); }
+.iconBtn.mindDropUp { background: var(--accent-fill); color: var(--on-accent); transform: scale(1.12); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); }
 
 /* the lifted copy over the menu scrim */
 .focus.mindHoldFocus { display: block; pointer-events: auto; cursor: pointer; }
@@ -5461,3 +5470,17 @@ mark.searchMark { padding: 0 1px; border-radius: 3px; background: color-mix(in s
 /* The rest: their own compact face, whole, in the middle of the card. */
 .sfTile { align-items: safe center; justify-content: center; }
 .sfTile > .mb { width: 100%; background: none; box-shadow: none; padding: 0; }
+
+/* Button sizes, for every shape: add one class. Large is each shape's own size
+   (wide 50, pill 30 → 36, icon only 44); medium and small step down for tighter rows. */
+.primaryWide.btnLg, .secondaryWide.btnLg { min-height: 50px; padding: 8px 18px; border-radius: var(--r-md); font: var(--t-headline); }
+.primaryWide.btnMd, .secondaryWide.btnMd { min-height: 42px; padding: 6px 16px; border-radius: 14px; font: var(--t-subhead); font-weight: var(--w-emph); }
+.primaryWide.btnSm, .secondaryWide.btnSm { width: auto; min-height: 34px; padding: 4px 14px; border-radius: var(--r-pill); font: var(--t-footnote); font-weight: var(--w-emph); }
+.pillBtn.btnLg { height: 44px; padding: 0 20px; font: var(--t-callout); font-weight: var(--w-control); }
+.pillBtn.btnMd { height: 36px; padding: 0 16px; font: var(--t-subhead); font-weight: var(--w-control); }
+.pillBtn.btnSm { height: 28px; padding: 0 12px; font: var(--t-caption1); font-weight: var(--w-control); }
+.iconBtn.btnLg { width: 44px; height: 44px; }
+.iconBtn.btnMd { width: 36px; height: 36px; }
+.iconBtn.btnMd svg { width: 18px; height: 18px; }
+.iconBtn.btnSm { width: 28px; height: 28px; }
+.iconBtn.btnSm svg { width: 15px; height: 15px; }

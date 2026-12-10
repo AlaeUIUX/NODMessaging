@@ -40,14 +40,14 @@
 
 /* ---- the zone template ---- */
 
-.tplList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tplList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tpl {
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 12px 10px 11px;
+  padding: 12px 6px 11px;
   border: none;
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -61,11 +61,12 @@
 .tpl:active { transform: scale(.97); }
 .tpl > svg { margin-bottom: 6px; color: var(--ink-3); }
 .tpl b { font: var(--t-footnote); font-weight: var(--w-emph); }
-.tpl small { font: var(--t-caption2); color: var(--ink-3); }
+.tpl small { font: var(--t-caption2); color: var(--ink-3); white-space: nowrap; }
 .tplOn { box-shadow: 0 0 0 2px var(--ink), var(--e1); }
 .tplOn > svg { color: var(--ink); }
 
-.tplZones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* Two columns where the names fit, one on a small phone (iPhone SE). */
+.tplZones { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 6px; }
 .tplZone { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-md); background: var(--fill); }
 .tplZone > span:last-child { min-width: 0; display: flex; flex-direction: column; }
 .tplZone b, .tplZone small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { netFailureText } from "@/lib/chat/api";
+import { isOffline } from "@/lib/chat/api";
 import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
 import { Emoji, emojify } from "@/lib/chat/emoji";
 import {
@@ -77,7 +77,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   const load = useFirstLoad(`explore:${me}`, { canFail: true });
   useEffect(() => {
     const failed = (e: Event) => {
-      if ((e as CustomEvent<{ userId: string }>).detail.userId === me) flash(`${netFailureText()}. It wasn't saved to your Mind.`);
+      if ((e as CustomEvent<{ userId: string }>).detail.userId === me) flash(`Couldn't save to Mind. ${isOffline() ? "You're offline." : "Try again."}`);
     };
     window.addEventListener(MIND_FAILED, failed);
     return () => window.removeEventListener(MIND_FAILED, failed);
@@ -231,11 +231,11 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     if (addedFrom(mind, pc.id)) return;
     update((m) => addCollection(m, pc).mind);
     record(me, "save", pc);
-    flash(`Added ${pc.emoji} ${pc.name} to your Mind`);
+    flash(`Saved ${pc.emoji} ${pc.name} to Mind`);
   };
   const join = (group: Chat) => {
     updateGroup(group.id, (g) => addMember(g, me));
-    flash(`You joined ${group.name}`, { label: "Open", run: () => onOpenChat(landingChannel(chats, group, me)) });
+    flash(`Joined ${group.name}`, { label: "Open", run: () => onOpenChat(landingChannel(chats, group, me)) });
   };
   const showGroup = (group: Chat, reason?: string) => setSheet(
     <GroupSheet groupId={group.id} reason={reason} onClose={closeSheet} onJoin={join} onOpen={(g) => onOpenChat(landingChannel(chats, g, me))} />,
@@ -284,7 +284,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     follow: (who) => {
       const was = flags.follows.includes(who);
       toggleFollow(me, who);
-      flash(was ? `You unfollowed ${short(who)}` : `Following ${short(who)}: their things come first`);
+      flash(was ? `Unfollowed ${short(who)}` : `Following ${short(who)}.`);
     },
     share: (what) => {
       const top = pages[pages.length - 1];
@@ -311,7 +311,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
       });
       setLeaving((s) => { const n = new Set(s); n.delete(t.item.id); return n; });
     }, 260);
-    flash("Got it. You’ll see less like this", {
+    flash("You’ll see less of this.", {
       label: "Undo",
       run: () => {
         record(me, "unhide", t.collection);
@@ -345,7 +345,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     ]);
   });
   const holdCollection = (pc: PublicCollection) => hold((el) => menu(el, emojify(`${pc.emoji} ${pc.name}`), [
-    { id: "open", label: "Look inside", icon: <IconOpen />, run: () => nav.openCollection(pc.id) },
+    { id: "open", label: "Open", icon: <IconOpen />, run: () => nav.openCollection(pc.id) },
     ...(pc.by === me || addedFrom(mind, pc.id) ? [] : [{ id: "add", label: "Save collection", icon: <IconBookmark />, run: () => add(pc) }]),
     { id: "who", label: `More from ${short(pc.by)}`, icon: <IconUserGroup />, run: () => nav.openCreator(pc.by) },
   ]));
@@ -370,7 +370,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
                 <button className={x.groupMain} onClick={() => showGroup(g, reason)}>
                   <span className={x.groupAvatar}><Avatar glyph={initials(g.name)} tone={g.tone ?? "graphite"} photo={g.photo} size={44} /></span>
                   <span className={x.groupName}>{g.name}</span>
-                  <span className={x.groupMeta}>{count(groupInfo(g).discover?.members ?? g.memberIds.length)} members</span>
+                  <span className={x.groupMeta}>{count(groupInfo(g).discover?.members ?? g.memberIds.length)} people</span>
                   <span className={x.groupReason}>{reason}</span>
                 </button>
                 <button className={`${styles.primaryWide} ${x.join} ${joined ? x.joined : ""}`} onClick={() => join(g)} disabled={joined}>{joined ? <><IconCheck size={14} /> Joined</> : "Join"}</button>
@@ -426,7 +426,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
               )}
               {found.things.length > 0 && <Wall entries={found.things} nav={nav} holdThing={holdThing} />}
               {found.groups.length > 0 && <div className={x.groupList}>{found.groups.map((r) => <GroupRow key={r.value.id} r={r} joined={r.value.memberIds.includes(me)} onOpen={() => showGroup(r.value, r.reason)} onJoin={() => join(r.value)} />)}</div>}
-              {!found.cols.length && !found.things.length && !found.groups.length && <p className={styles.emptyInbox}>Nothing on Explore matches “{query}”.</p>}
+              {!found.cols.length && !found.things.length && !found.groups.length && <p className={styles.emptyInbox}>No results for “{query}”.</p>}
             </div>
           ) : feed ? (
             thingsIn(feed.segs) ? (
@@ -435,14 +435,14 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
                 <Endless onMore={loadMore} count={thingsIn(feed.segs)} done={feed.done} />
                 {feed.done && (
                   <div className={x.feedEnd}>
-                    <p>{chip === "following" ? "That’s everything from people you follow for now." : `That’s everything on ${TOPIC_LABEL[chip as Topic]} for now.`}</p>
-                    <button className={styles.chip} onClick={() => selectChip("foryou")}>Keep going in For you</button>
+                    <p>{chip === "following" ? "Nothing more from people you follow." : `Nothing more on ${TOPIC_LABEL[chip as Topic]}.`}</p>
+                    <button className={styles.chip} onClick={() => selectChip("foryou")}>More in For you</button>
                   </div>
                 )}
               </>
             ) : (
               <p className={styles.emptyInbox}>
-                {chip === "following" ? "Follow people from their collections, and what they make shows up here, with what friends save." : `Nothing about ${chip === "foryou" ? "this" : TOPIC_LABEL[chip]} yet.`}
+                {chip === "following" ? "Follow people from their collections to see what they make here." : `Nothing about ${chip === "foryou" ? "this" : TOPIC_LABEL[chip]} yet.`}
               </p>
             )
           ) : <ExploreSkeleton />}
@@ -570,15 +570,15 @@ function SaveSheet({ item, from, current, onClose, onPick, onNew }: { item: Publ
                 {list.map((c) => (
                   <button key={c.id} className={styles.actionRow} onClick={() => close(() => onPick(c.id))}>
                     <span className={styles.mindEmoji} style={{ background: `color-mix(in srgb, ${c.tone} 16%, transparent)` }}><Emoji char={c.emoji} /></span>
-                    <span className={styles.contactText}><b>{c.name}</b><small>{c.id === suggested?.id ? "It fits what’s in here" : `${c.items.length} ${c.items.length === 1 ? "thing" : "things"}`}</small></span>
+                    <span className={styles.contactText}><b>{c.name}</b><small>{c.id === suggested?.id ? "It fits what’s in here" : `${c.items.length} ${c.items.length === 1 ? "item" : "items"}`}</small></span>
                     {c.id === current ? <span className={x.suggested}><IconCheck size={11} /> Saved here</span> : c.id === suggested?.id && <span className={x.suggested}>Suggested</span>}
                   </button>
                 ))}
               </div>
-              <p className={styles.sheetNote}>It goes in with its tags, so the collection’s filter finds it.</p>
+              <p className={styles.sheetNote}>Saved with its tags, so filters find it.</p>
             </>
           ) : (
-            <button className={`${styles.primaryWide} ${x.rowBtn}`} onClick={() => close(onNew)}>Start “{from.name}” in your Mind</button>
+            <button className={`${styles.primaryWide} ${x.rowBtn}`} onClick={() => close(onNew)}>Create “{from.name}”</button>
           )}
         </>
       )}
@@ -638,12 +638,12 @@ function SendThingSheet({ item, from, onClose, onSent }: { item: PublicItem; fro
           return (
             <button key={c.id} type="button" role="radio" aria-checked={on} className={styles.actionRow} onClick={() => setPick(on ? null : c.id)}>
               <Avatar glyph={id.glyph} tone={id.tone} photo={id.photo} size={36} shape={c.kind === "dm" ? "circle" : "square"} />
-              <span className={styles.contactText}><b>{id.label}</b><small>{c.kind === "dm" ? "Direct message" : `${c.memberIds.length} members`}</small></span>
+              <span className={styles.contactText}><b>{id.label}</b><small>{c.kind === "dm" ? "Direct message" : `${c.memberIds.length} people`}</small></span>
               <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>
             </button>
           );
         })}
-        {!shown.length && <p className={styles.sheetNote}>No chats match “{q.trim()}”.</p>}
+        {!shown.length && <p className={styles.sheetNote}>No results for “{q.trim()}”.</p>}
       </div>
       {chat && <input className={styles.plainInput} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a message (optional)" aria-label="Add a message" />}
     </Sheet>
@@ -666,7 +666,7 @@ function GroupSheet({ groupId, reason, onClose, onJoin, onOpen }: { groupId: str
         <>
           <GroupBanner look={{ name: group.name, description: info.description, tone: group.tone ?? "graphite", photo: group.photo }} compact />
           <div className={x.groupFacts}>
-            <span><IconUserGroup size={15} /> {(info.discover?.members ?? group.memberIds.length).toLocaleString()} members</span>
+            <span><IconUserGroup size={15} /> {(info.discover?.members ?? group.memberIds.length).toLocaleString()} people</span>
             {/* Friends in it are named under their faces below; the reason is for groups with none. */}
             {reason && !known.length && <span><IconSparkles size={14} /> {reason}</span>}
           </div>
@@ -698,7 +698,7 @@ function GroupSheet({ groupId, reason, onClose, onJoin, onOpen }: { groupId: str
           ) : (
             <button className={styles.primaryWide} onClick={() => close(() => onJoin(group))}>Join group</button>
           )}
-          <p className={styles.sheetNote}>Public group: anyone can join, and leave from its settings.</p>
+          <p className={styles.sheetNote}>Public group: anyone can join. Leave from its settings.</p>
         </>
       )}
     </Sheet>

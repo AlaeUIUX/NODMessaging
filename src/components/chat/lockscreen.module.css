@@ -87,20 +87,23 @@
 }
 @keyframes noteIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 .note:active { transform: scale(.98); }
-/* One app's notifications, stacked: the cards behind peek out underneath. */
+/* One app's notifications, stacked: the cards behind peek out underneath.
+   Only the part below the card is drawn: the card's backdrop blur makes it its
+   own stacking context, so anything reaching up under it paints over its glass
+   as a pale band across the card's foot. */
 .stacked { margin-bottom: 14px; }
 .stacked::before, .stacked::after {
   content: "";
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: -7px;
-  height: 20px;
-  border-radius: 0 0 18px 18px;
+  top: 100%;
+  height: 7px;
+  border-radius: 0 0 16px 16px;
   background: rgba(246, 240, 234, .42);
-  z-index: -1;
+  pointer-events: none;
 }
-.stacked::after { left: 24px; right: 24px; bottom: -13px; background: rgba(246, 240, 234, .26); }
+.stacked::after { left: 24px; right: 24px; top: calc(100% + 7px); height: 6px; border-radius: 0 0 14px 14px; background: rgba(246, 240, 234, .26); }
 .stacked[data-more="1"]::after { display: none; }
 
 .appIcon {

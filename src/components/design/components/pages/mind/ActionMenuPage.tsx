@@ -30,7 +30,7 @@ const ANCHOR = `<AnchorMenu anchor={button} label="Sort by" onClose={close}>
 export default function ActionMenuPage() {
   return (
     <>
-      <Preview code={HERO} minHeight={520}><ActionButton /></Preview>
+      <Preview code={HERO} minHeight={420}><ActionButton /></Preview>
 
       <Source slug="action-menu" />
       <Usage slug="action-menu" code={USAGE}>

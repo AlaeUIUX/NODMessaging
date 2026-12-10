@@ -28,12 +28,12 @@ export default function SetupPage() {
       </Usage>
 
       <Section title="Template">
-        <p>Esports venue, Conference or Blank. Picking one shows what it will create: the zones, each with its own channel, and the crews. Command is always there.</p>
+        <p>Esports, Conference or Blank. Picking one shows what it will create: the zones, each with its own channel, and the crews. Command is always there.</p>
         <Preview code={TEMPLATE} minHeight={560}><TemplateDemo /></Preview>
       </Section>
 
       <Section title="Turn into an Operation">
-        <p>The same fields in a sheet, from a group&apos;s settings: the group keeps its members and channels and gains zones, crews, requests, broadcasts and a radio. Here it runs on NOD Team in the sandboxed chat store, so Convert is safe.</p>
+        <p>The same fields in a sheet, from a group&apos;s settings: the group keeps its people and channels and gains zones, crews, requests, broadcasts and a radio. Here it runs on NOD Team in the sandboxed chat store, so Convert is safe.</p>
         <Preview code={TURN} minHeight={760}><TurnIntoDemo /></Preview>
       </Section>
 

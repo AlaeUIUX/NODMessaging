@@ -142,13 +142,13 @@ function PeoplePicker({ exclude, invited = [], selected, onToggle }: { exclude: 
               <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" />
               <span className={styles.contactText}>
                 <b>{u.fullName}</b>
-                <small>{closed ? "Doesn’t take group invites" : already ? "Invited, waiting for an answer" : u.username ? `@${u.username}` : "On NOD"}</small>
+                <small>{closed ? "Doesn’t take group invites" : already ? "Invited, waiting for an answer" : u.username ? `@${u.username}` : "On nod"}</small>
               </span>
               {!closed && !already && <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>}
             </button>
           );
         })}
-        {!people.length && <p className={styles.sheetNote}>{q ? `No one matches “${q}”.` : "Everyone you know is already here."}</p>}
+        {!people.length && <p className={styles.sheetNote}>{q ? `No results for “${q}”.` : "Everyone you know is already here."}</p>}
       </div>
     </>
   );
@@ -215,7 +215,7 @@ export function NewGroupSheet({ onClose, onCreated, startAs = "group" }: {
         </>
       ) : step === "template" ? (
         <>
-          <p className={styles.sheetNote}>Creates zones, crews and a channel per zone in one go. Everything can be edited later.</p>
+          <p className={styles.sheetNote}>Creates zones, crews and a channel per zone. You can edit them later.</p>
           <TemplatePicker value={setup.template} onChange={(template) => setSetup((x) => ({ ...x, template }))} />
         </>
       ) : (
@@ -443,7 +443,7 @@ export function InvitationRow({ group, onJoin }: { group: Chat; onJoin: () => vo
       <Avatar glyph={initials(group.name)} tone={tone} photo={group.photo} size={40} />
       <span className={g.invitationText}>
         <span>{userById(inv.by).name} invited you to <b>{group.name}</b></span>
-        <small>{group.memberIds.length} {group.memberIds.length === 1 ? "member" : "members"} · {ago < 24 ? `${ago}h ago` : `${Math.round(ago / 24)}d ago`}</small>
+        <small>{group.memberIds.length} {group.memberIds.length === 1 ? "person" : "people"} · {ago < 24 ? `${ago}h ago` : `${Math.round(ago / 24)}d ago`}</small>
       </span>
       <span className={g.invitationActions}>
         <button className={g.ignore} onClick={() => respondInvite(group.id, false)}>Ignore</button>
@@ -494,8 +494,8 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
         <div className={a.logout}>
           <Avatar glyph={initials(group.name)} tone={look.tone} photo={look.photo} size={56} />
           <b>Leave {group.name}?</b>
-          <p>You won’t see its channels any more. Someone will need to invite you to come back.</p>
-          <button className={`${styles.primaryWide} ${a.dangerBtn}`} onClick={() => done(() => { checkOutOf(group, me); updateGroup(groupId, (x) => removeMember(x, me)); onToast(`You left ${group.name}`); onLeft(); })}>Leave group</button>
+          <p>You won’t see its channels. To come back, you’ll need an invite.</p>
+          <button className={`${styles.primaryWide} ${a.dangerBtn}`} onClick={() => done(() => { checkOutOf(group, me); updateGroup(groupId, (x) => removeMember(x, me)); onToast(`Left ${group.name}`); onLeft(); })}>Leave group</button>
         </div>
       )}
     </Sheet>,
@@ -506,7 +506,7 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
         <div className={a.logout}>
           <Avatar glyph={initials(group.name)} tone={look.tone} photo={look.photo} size={56} />
           <b>Delete {group.name} for everyone?</b>
-          <p>All {info.channels.length} {info.channels.length === 1 ? "channel goes" : "channels go"} for all {group.memberIds.length} members. This can’t be undone.</p>
+          <p>All {info.channels.length} {info.channels.length === 1 ? "channel goes" : "channels go"} for all {group.memberIds.length} people. This can’t be undone.</p>
           <button className={`${styles.primaryWide} ${a.dangerBtn}`} onClick={() => done(() => { updateGroup(groupId, (x) => ({ ...x, removedAt: Date.now() })); onToast(`${group.name} deleted`); onLeft(); })}>Delete group</button>
         </div>
       )}
@@ -517,7 +517,7 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
     <div className={`${styles.screen} ${styles.chatScreen} ${a.settings} ${g.settings} ${leaving ? styles.leaving : ""}`} role="dialog" aria-label="Group settings">
       <StatusBar />
       <header className={a.bar}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
         <h2>{operation ? (canManage(info, me) ? "Operation settings" : "Operation") : canManage(info, me) ? "Group settings" : "Group"}</h2>
         <span className={a.barAction} />
       </header>
@@ -565,10 +565,10 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
 
         {operation && <OperationSettingsRows group={group} now={now} onOpen={open} />}
 
-        <Group label={canManage(info, me) ? "Organise" : "People"}>
+        <Group label={canManage(info, me) ? "Organise" : undefined}>
           {can(info, me, "manageChannels") && <Row icon={<Tile tone="denim"><b className={g.tileHash}>#</b></Tile>} title="Channels" value={String(info.channels.length)} onClick={() => open("channels")} />}
           {can(info, me, "manageRoles") && <Row icon={<Tile tone="plum"><IconLock size={15} /></Tile>} title="Roles & permissions" value={customRoles ? `${customRoles + 2}` : "2"} onClick={() => open("roles")} />}
-          <Row icon={<Tile tone="sage"><IconUserGroup size={16} /></Tile>} title="Members" value={String(group.memberIds.length)} onClick={() => open("members")} />
+          <Row icon={<Tile tone="sage"><IconUserGroup size={16} /></Tile>} title="People" value={String(group.memberIds.length)} onClick={() => open("members")} />
           {can(info, me, "invite") && <Row icon={<Tile tone="accent"><IconUserAdd size={16} /></Tile>} title="Invitations" value={info.invites.length ? `${info.invites.length} waiting` : undefined} onClick={() => open("invites")} />}
           {admin && !operation && (
             // Not a Row: its line says what changes, in full.
@@ -576,7 +576,7 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
               <Tile tone="graphite"><IconLocation size={16} /></Tile>
               <span className={a.rowText}>
                 <b>Turn into an Operation</b>
-                <small>Adds zones, crews, requests, broadcasts and a radio. Members and channels stay.</small>
+                <small>Adds zones, crews, requests, broadcasts and a radio. People and channels stay.</small>
               </span>
               <IconChevron size={14} />
             </button>
@@ -811,8 +811,8 @@ function MembersPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
   const manage = can(info, me, "manageRoles");
   const members = useMemo(() => [...group.memberIds].sort((x, y) => (x === me ? -1 : y === me ? 1 : Number(isAdmin(info, y)) - Number(isAdmin(info, x)) || userById(x).fullName.localeCompare(userById(y).fullName))), [group.memberIds, info, me]);
   return (
-    <SubPage title="Members" onBack={onBack} leaving={leaving}>
-      <Group label={`${members.length} ${members.length === 1 ? "member" : "members"}`} note={manage ? "Tap someone to change their roles or remove them." : undefined}>
+    <SubPage title="People" onBack={onBack} leaving={leaving}>
+      <Group label={`${members.length} ${members.length === 1 ? "person" : "people"}`} note={manage ? "Tap someone to change their roles or remove them." : undefined}>
         {members.map((u) => {
           const p = userById(u);
           return (
@@ -901,7 +901,7 @@ function InvitesPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
             <span className={a.qrFace}><Avatar glyph={initials(group.name)} tone={group.tone ?? "graphite"} photo={group.photo} size={40} /></span>
           </div>
           <b>{group.name}</b>
-          <small>Scan to join on NOD</small>
+          <small>Scan to join on nod</small>
         </div>
         <div className={a.linkRow}>
           <span>{link}</span>
@@ -911,7 +911,7 @@ function InvitesPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
           <IconUserAdd size={18} /> Invite people
         </button>
       </div>
-      <Group label="Waiting for an answer" note={info.invites.length ? "They see the invitation in their inbox until they join or decline." : "Nobody right now."}>
+      <Group label="Waiting for an answer" note={info.invites.length ? "They see the invitation in their inbox until they join or decline." : "No invitations waiting."}>
         {info.invites.map((i) => {
           const p = userById(i.userId);
           return (

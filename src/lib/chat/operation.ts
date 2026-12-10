@@ -338,7 +338,7 @@ export interface OperationTemplate { id: OperationInfo["template"]; name: string
 
 export const TEMPLATES: OperationTemplate[] = [
   {
-    id: "esports", name: "Esports venue", sub: "Arena, stages, studio, gates, merch and media", map: "ewc",
+    id: "esports", name: "Esports", sub: "Arena, stages, studio, gates, merch and media", map: "ewc",
     crews: [
       { key: "av", name: "AV & Broadcast", tone: "denim" },
       { key: "security", name: "Security", tone: "sage" },
@@ -372,7 +372,7 @@ export const TEMPLATES: OperationTemplate[] = [
       { code: "C1", name: "Speaker Room", area: "Level 1", target: 1, crews: ["hospitality"] },
     ],
   },
-  { id: "blank", name: "Blank", sub: "Just Command and #broadcasts; add zones yourself", crews: [], zones: [] },
+  { id: "blank", name: "Blank", sub: "Only Command and #broadcasts. Add zones yourself", crews: [], zones: [] },
 ];
 export const templateOf = (id: OperationInfo["template"]) => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[2];
 
@@ -719,7 +719,7 @@ export function sampleLine(info: GroupInfo, g: Target) {
 export function ago(ms: number) {
   const m = Math.floor(Math.max(0, ms) / 60_000);
   if (m < 1) return "now";
-  if (m < 60) return `${m} min`;
+  if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   return `${h}h${m % 60 ? ` ${m % 60}m` : ""}`;
 }

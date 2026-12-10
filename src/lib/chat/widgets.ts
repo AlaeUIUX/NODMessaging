@@ -98,7 +98,7 @@ export const WIDGETS: Record<WidgetKind, WidgetSpec> = {
   },
   needs: {
     label: "Needs you",
-    blurb: "Votes, RSVPs, payments and requests waiting on you",
+    blurb: "Votes, RSVPs, payments and requests that need you",
     sizes: ["small", "medium", "large"],
     views: [
       { id: "summary", label: "Summary", sub: "How many, by kind" },
@@ -116,7 +116,7 @@ export const WIDGETS: Record<WidgetKind, WidgetSpec> = {
   },
   boards: {
     label: "Boards",
-    blurb: "Every task on your boards, sorted the way you need",
+    blurb: "Every task on your boards, sorted your way",
     sizes: ["small", "medium", "large"],
     views: [
       { id: "priority", label: "By priority", sub: "High, medium, low, none" },
@@ -137,7 +137,7 @@ export const WIDGETS: Record<WidgetKind, WidgetSpec> = {
   },
   polls: {
     label: "Polls",
-    blurb: "Polls waiting for your vote, and how they’re going",
+    blurb: "Polls waiting for your vote, and their results",
     sizes: ["small", "medium", "large"],
     views: [
       { id: "waiting", label: "Your vote", sub: "Open polls you haven’t voted on" },
@@ -164,17 +164,17 @@ export const WIDGETS: Record<WidgetKind, WidgetSpec> = {
   },
   week: {
     label: "This week",
-    blurb: "Monday to Sunday at a glance, what’s done and what’s still to come",
+    blurb: "Monday to Sunday: what’s done and what’s to come",
     sizes: ["medium", "large"],
     views: [{ id: "agenda", label: "Agenda", sub: "Days, then what’s on" }],
   },
   messages: {
     label: "Messages",
-    blurb: "How busy your chats were this week, all of them or one",
+    blurb: "Messages this week, in every chat or one",
     sizes: ["small", "medium", "large"],
     views: [
       { id: "week", label: "This week", sub: "Messages a day" },
-      { id: "chats", label: "Busiest chats", sub: "Where the talking happened" },
+      { id: "chats", label: "Busiest chats", sub: "Chats with the most messages" },
     ],
   },
 };

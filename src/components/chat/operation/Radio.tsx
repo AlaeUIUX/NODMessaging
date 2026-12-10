@@ -33,11 +33,11 @@ import r from "./radio.module.css";
 
 /** Why dictation stopped, in words a person can act on. */
 const MIC_TROUBLE: Record<string, string> = {
-  "not-allowed": "The browser blocked the microphone. Allow it from the address bar, then try again",
-  "service-not-allowed": "This browser won’t let the page use speech recognition. Try Chrome or Edge",
-  "audio-capture": "No microphone found on this device",
-  network: "Dictation needs an internet connection (the browser’s speech service is online)",
-  "language-not-supported": "Dictation doesn’t support this language here",
+  "not-allowed": "Microphone blocked. Allow it from the address bar and try again.",
+  "service-not-allowed": "This browser blocks speech recognition. Try Chrome or Edge.",
+  "audio-capture": "No microphone found on this device.",
+  network: "Couldn’t reach the speech service. Check your connection and try again.",
+  "language-not-supported": "Dictation doesn’t support this language here.",
 };
 
 /** A call still "on air" after this long lost its sender (a tab closed mid-call): treat it as over. */
@@ -166,7 +166,7 @@ function Transcript({ info, live, items, me, since, until, now }: {
             </div>
           );
         })}
-        {!items.length && <p className={r.empty}>Quiet on this channel. Hold the button to talk.</p>}
+        {!items.length && <p className={r.empty}>No calls yet. Hold the button to talk.</p>}
       </div>
     </div>
   );
@@ -368,7 +368,7 @@ function TalkButton({ groupId, target }: { groupId: string; target: Target }) {
       onDevice: false,
       onState: setEar,
       // The mic or the speech service failed: say why, and end the call with whatever was heard.
-      onError: (code) => { troubled.current = true; ui.toast(MIC_TROUBLE[code] ?? "Dictation stopped"); void end(); },
+      onError: (code) => { troubled.current = true; ui.toast(MIC_TROUBLE[code] ?? "Dictation stopped."); void end(); },
       onEnd: () => { void end(); },
     });
     if (!listen || sttStatus().state === "failed") { browserEngine(); return; }
@@ -386,7 +386,7 @@ function TalkButton({ groupId, target }: { groupId: string; target: Target }) {
     asking.current = true;
     const access = await micAccess();
     asking.current = false;
-    if (access !== "granted") ui.toast(access === "missing" ? "No microphone found on this device" : "The browser blocked the microphone. Allow it from the address bar, then try again");
+    if (access !== "granted") ui.toast(access === "missing" ? MIC_TROUBLE["audio-capture"] : MIC_TROUBLE["not-allowed"]);
     return access === "granted";
   };
 
@@ -400,19 +400,19 @@ function TalkButton({ groupId, target }: { groupId: string; target: Target }) {
       asking.current = false;
       const real = granted && canDictate() && await browserMic();
       if (mode === "tap") begin(real);
-      else if (real) ui.toast("Microphone on · hold to talk");
+      else if (real) ui.toast("Microphone on. Hold to talk.");
       return;
     }
     // Said no to the phone's prompt, or a browser that can't dictate: a sample line goes out, so the demo still works.
     if (perm !== "granted" || !canDictate()) {
-      if (perm === "granted") ui.toast("This browser can’t dictate. Try Chrome or Edge; sending a sample line");
+      if (perm === "granted") ui.toast("This browser can’t dictate: sending a sample line. Try Chrome or Edge.");
       begin(false);
       return;
     }
     if (!(await micGranted())) {
       // Not yet allowed in the browser: ask now, and go on air with the next press.
       if (await browserMic() && mode === "tap") begin(true);
-      else if (mode === "hold") ui.toast("Microphone on · hold to talk");
+      else if (mode === "hold") ui.toast("Microphone on. Hold to talk.");
       return;
     }
     if (mode === "hold" && !held.current) return;
@@ -438,7 +438,7 @@ function TalkButton({ groupId, target }: { groupId: string; target: Target }) {
       ({ text, voice } = await dict.stop(sample));
     }
     // Nothing heard: the call goes away, and nothing anyone didn't say goes out.
-    if (voice && !text && !troubled.current) ui.toast("Didn’t catch that. Nothing was sent");
+    if (voice && !text && !troubled.current) ui.toast("Didn’t catch that. Nothing was sent.");
     troubled.current = false;
     act.release(id, text, voice ? "voice" : "sample");
     txRef.current = null;
@@ -456,8 +456,8 @@ function TalkButton({ groupId, target }: { groupId: string; target: Target }) {
     ? readying ?? "Writing it down…"
     : talking
     ? voiceCall
-      ? readying ? `${readying} · keep talking` : ear === "hearing" ? `Hearing you · ${reach} hear you` : ear === "listening" ? "Listening… start talking" : "Opening the mic…"
-      : `On air · ${reach} hear you`
+      ? readying ? `${readying} · keep talking` : ear === "hearing" ? `Hearing you · ${reach} listening` : ear === "listening" ? "Listening… start talking" : "Opening the mic…"
+      : `On air · ${reach} listening`
     : `${targetLabel(info, target)} · ${reach} ${reach === 1 ? "person" : "people"}`;
 
   return (
@@ -562,14 +562,14 @@ export function RadioScreen({ groupId, onClose }: { groupId: string; onClose: ()
   const pick = (id: ChannelId) => {
     act.tune(id);
     setTarget(null);
-    ui.toast(`Tuned to ${radioLabel(info, id)}`);
+    ui.toast(`Tuned to ${radioLabel(info, id)}.`);
   };
 
   return (
     <div ref={rootRef} className={`${r.screen} ${leaving ? r.leaving : ""}`} role="dialog" aria-modal="true" aria-label="Radio" tabIndex={-1}>
       <StatusBar />
       <header className={r.bar}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={close} aria-label="Back">
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={close} aria-label="Back">
           <IconBack />
         </button>
         <span className={r.title}>
@@ -585,7 +585,7 @@ export function RadioScreen({ groupId, onClose }: { groupId: string; onClose: ()
             <span className={r.chCodeLg}><IconWalkie size={20} /></span>
             <span className={r.pickMain}>
               <b className={r.chName}>Pick a channel<IconChevronDown size={14} /></b>
-              <small>You’re not on a crew or in a zone yet. Choose where to listen and talk.</small>
+              <small>You’re not on a crew or in a zone. Pick where to listen and talk.</small>
             </span>
           </>
         ) : (
@@ -603,7 +603,7 @@ export function RadioScreen({ groupId, onClose }: { groupId: string; onClose: ()
         )}
       </button>
 
-      {missed > 0 && <div className={r.missed}>{missed} missed while you were away · read below</div>}
+      {missed > 0 && <div className={r.missed}>{missed} {missed === 1 ? "call" : "calls"} missed while you were away</div>}
 
       <Transcript info={info} live={live} items={items} me={me} since={opened.since} until={opened.at} now={now} />
 

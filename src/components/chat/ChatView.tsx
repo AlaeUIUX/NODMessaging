@@ -313,7 +313,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
       resolve: (ok) => {
         setPermission(kind, ok ? "granted" : "denied");
         setAlert(null);
-        if (!ok) flash(kind === "notifications" ? "Notifications stay off" : "Access not allowed");
+        if (!ok) flash(kind === "notifications" ? "Notifications stay off." : `${({ location: "Location", camera: "Camera", photos: "Photos", contacts: "Contacts", microphone: "Microphone" } as const)[kind]} access is off.`);
         resolve(ok);
       },
     });
@@ -411,7 +411,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
         // For this zone channel's zone, else where I am, else the first zone.
         if (!o) return;
         const zoneId = chatZone?.id ?? o.live.presence[me]?.zoneId ?? o.op.zones[0]?.id;
-        if (!zoneId) { flash("Add a zone first, in Settings › Zones"); return; }
+        if (!zoneId) { flash("Add a zone first in Settings › Zones."); return; }
         setOverlaySheet(<RequestSheet groupId={o.group.id} zoneId={zoneId} kind={chatZone ? "staff" : "issue"} onClose={closeSheet} />);
         return;
       }
@@ -598,7 +598,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
       const task = newTask({ ...fields, zone, column: board.card.columns[0]?.id ?? "todo" }, me);
       cardOp(board, { kind: "task.add", task });
       const code = zone ? ops.codes[zone] : undefined;
-      flash(`Added “${task.title}” to ${code ? `${code} · ` : ""}${board.card.name}`, [{ label: "Open board", run: () => setOpsBoard({ zone: zone ?? null }) }]);
+      flash(`Added “${task.title}” to ${code ? `${code} · ` : ""}${board.card.name}.`, [{ label: "Open board", run: () => setOpsBoard({ zone: zone ?? null }) }]);
       return;
     }
     const existing = currentBoard();
@@ -609,10 +609,10 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
       const card = newProject(chat.kind === "group" ? chat.name : "Our board");
       card.tasks[task.id] = task;
       const id = sendCard(chat.id, card, `Board: ${card.name}`);
-      flash(`Added “${task.title}” to a new board`, [{ label: "Open board", run: () => showBoard(id) }]);
+      flash(`Added “${task.title}” to a new board.`, [{ label: "Open board", run: () => showBoard(id) }]);
       return;
     }
-    flash(`Added “${task.title}” to ${existing.card.name}`, [{ label: "Open board", run: () => showBoard(existing.id) }]);
+    flash(`Added “${task.title}” to ${existing.card.name}.`, [{ label: "Open board", run: () => showBoard(existing.id) }]);
   }, [cardOp, chat, currentBoard, flash, me, sendCard, showBoard, setOpsBoard]);
 
   const openMenu = useCallback((message: Message, pos: BubblePos, bubble: HTMLElement, armed: boolean) => {
@@ -650,7 +650,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
   const openPins = () => setOverlaySheet(<PinnedSheet chatId={chat.id} me={me} canPin={canPin} onClose={closeSheet} onJump={(id) => jumpTo(id)} onUnpin={(m) => togglePin(m)} />);
   /** Asks for how long, pins, and a copy of the message flies up into the bar (the way a save flies into Mind). */
   const pinWithFlight = (m: Message) => {
-    if (isPinned(m)) { togglePin(m); flash("Unpinned"); return; }
+    if (isPinned(m)) { togglePin(m); flash("Unpinned."); return; }
     setOverlaySheet(<PinSheet message={m} chatId={chat.id} onClose={closeSheet} onPin={(forMs) => {
       togglePin(m, forMs);
       const screen = screenRef.current;
@@ -674,7 +674,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
       // An Operation's chat says which channel this is (it has no channel bar); the day lives on its page.
       ? (channel ? `#${channel.name}` : "")
       : chat.kind === "group"
-        ? `${chat.memberIds.length} ${chat.memberIds.length === 1 ? "member" : "members"}`
+        ? `${chat.memberIds.length} ${chat.memberIds.length === 1 ? "person" : "people"}`
         : online ? "Active now" : "Active recently";
 
   /* ---- an Operation's strips, under the channel chips ---- */
@@ -718,7 +718,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
 
       <header className={styles.chatHeader}>
         <div className={styles.headerSide}>
-          <button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => onBack()} aria-label={o && chat.id !== o.group.id ? "Back to #general" : "Back to messages"}>
+          <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => onBack()} aria-label={o && chat.id !== o.group.id ? "Back to #general" : "Back to chats"}>
             <IconBack />
           </button>
         </div>
@@ -741,7 +741,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
             {/* An Operation: the radio, then the menu (zones, channels, people) at the far right. Its board lives on the Operation page. */}
             <RadioButton groupId={o.group.id} onOpen={openRadio} />
             <button
-              className={`${styles.circleBtn} ${styles.glass}`}
+              className={`${styles.iconBtn} ${styles.glass}`}
               aria-label="Zones, channels and people"
               aria-expanded={opMenu}
               onClick={() => setOpMenu(true)}
@@ -750,16 +750,16 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
             </button>
           </> : <>
             <button
-              className={`${styles.circleBtn} ${styles.glass}`}
+              className={`${styles.iconBtn} ${styles.glass}`}
               aria-label={boards.length ? `Open boards (${boards.length})` : "Start a board"}
               onClick={() => openBoard()}
             >
               <IconBoard />
             </button>
             <button
-              className={`${styles.circleBtn} ${styles.glass}`}
+              className={`${styles.iconBtn} ${styles.glass}`}
               aria-label="Call"
-              onClick={() => flash("Calls are coming soon")}
+              onClick={() => flash("Calls aren’t available yet.")}
             >
               <IconPhone />
             </button>
@@ -829,7 +829,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
             ? channel.topic
             : chat.kind === "group"
               ? chat.memberIds.map((id) => (id === me ? "You" : userById(id).name)).join(", ")
-              : `You and ${firstName} are connected on NOD`,
+              : `You and ${firstName} are connected on nod`,
           glyph: identity.glyph,
           tone: identity.tone,
           photo: identity.photo,
@@ -931,7 +931,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
           onReact={(emoji) => toggleReaction(menuMessage, emoji)}
           onReply={() => { setReplyTo(menuMessage); setEditing(null); }}
           onEdit={() => { setEditing(menuMessage); setReplyTo(null); }}
-          onDelete={() => { deleteMessage(menuMessage); flash("Message deleted"); }}
+          onDelete={() => { deleteMessage(menuMessage); flash("Message deleted."); }}
           onPin={canPin ? () => pinWithFlight(menuMessage) : undefined}
           onSave={() => {
             const m = menuMessage;
@@ -960,14 +960,14 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
             // Unassigned is where a save waits for a place: sorting it now is the obvious next step.
             // Short labels, so where it went is never cut off on a phone.
             const waiting = result.collection?.id === UNASSIGNED;
-            flash(result.status === "saved" ? `Saved to ${where}` : `Already in ${where}`, [
+            flash(result.status === "saved" ? `Saved to ${where}.` : `Already in ${where}.`, [
               { label: waiting ? "Sort" : "Move", run: choose },
               { label: "Done", run: () => {} },
             ], { mind: true });
           }}
           onCopy={() => {
             void navigator.clipboard?.writeText(stripFormatting(menuMessage.body));
-            flash("Copied");
+            flash("Copied.");
           }}
           onTask={() => setOverlaySheet(<TaskFromMessage message={menuMessage} chat={chat} onClose={closeSheet} />)}
         />

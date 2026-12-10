@@ -537,7 +537,7 @@ function Options({ w, ctx, onChange }: { w: Widget; ctx: WidgetContext; onChange
               </button>
             ))}
           </div>
-          <p className={g.optionNote}>Each currency counts on its own, exactly. Money in the others shows small beside it, never converted in.</p>
+          <p className={g.optionNote}>Each currency counts on its own. Others show small beside it, never converted.</p>
         </>
       )}
       {w.kind === "messages" && (
@@ -599,7 +599,7 @@ export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onSta
   const [step, setStep] = useState(intro ? 0 : INTRO_STEPS);
   const [draft, setDraft] = useState<Widget | null>(null);
   const learning = step < INTRO_STEPS;
-  const title = learning ? "Your dashboard" : draft ? WIDGETS[draft.kind].label : intro ? "Your first widget" : "Add a widget";
+  const title = learning ? "Dashboard" : draft ? WIDGETS[draft.kind].label : intro ? "Your first widget" : "Add a widget";
   return (
     <Sheet title={title} onClose={onClose}>
       {(close) => learning ? (
@@ -614,7 +614,7 @@ export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onSta
         </>
       ) : (
         <>
-          {intro && <p className={g.blurb}>Start with the one thing you check most. You can add more, resize and move them anytime.</p>}
+          {intro && <p className={g.blurb}>Start with what you check most. Add, resize and move widgets anytime.</p>}
           {WIDGET_GROUPS.map((grp, gi) => (
             <div key={grp.title} className={styles.addGroup}>
               <p className={styles.sheetLabel}>{grp.title}</p>
@@ -628,7 +628,7 @@ export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onSta
               </div>
             </div>
           ))}
-          {intro && <button className={g.starter} onClick={() => close(onStarter)}>Or start with a suggested set</button>}
+          {intro && <button className={g.starter} onClick={() => close(onStarter)}>Add suggested widgets</button>}
         </>
       )}
     </Sheet>

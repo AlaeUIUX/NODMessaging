@@ -269,7 +269,7 @@ export function PersonaSwitcher({ groupId = EWC_ID }: { groupId?: string }) {
                 {g.ids.map((u) => row(u))}
               </Section>
             ))}
-            {q && !found && <p className={p.empty}>No one matches “{query.trim()}”.</p>}
+            {q && !found && <p className={p.empty}>No results for “{query.trim()}”.</p>}
           </div>
           <footer className={p.foot}>
             {peers.length

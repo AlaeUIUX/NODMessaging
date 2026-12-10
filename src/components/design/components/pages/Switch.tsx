@@ -5,11 +5,15 @@ import { Source, Usage } from "../Parts";
 import { Preview } from "../Preview";
 
 const HERO = `const [mute, setMute] = useState(false)
+const [preview, setPreview] = useState(true)
 
-<div className={styles.settingRow}>
-  <span>Mute notifications</span>
-  <Toggle on={mute} onChange={setMute} label="Mute notifications" />
-</div>`;
+// Settings.tsx: a Group of Rows, the switch at each row's end.
+<Group>
+  <Row title="Mute notifications"
+    trailing={<Toggle on={mute} onChange={setMute} label="Mute notifications" />} />
+  <Row title="Show previews" sub="The first line, on the lock screen"
+    trailing={<Toggle on={preview} onChange={setPreview} label="Show previews" />} />
+</Group>`;
 
 const USAGE = `<Toggle on={on} onChange={setOn} label="Read receipts" />`;
 

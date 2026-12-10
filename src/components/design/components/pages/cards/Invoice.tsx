@@ -20,7 +20,7 @@ export default function InvoicePage() {
 
       <Source slug="invoice" />
       <Usage slug="invoice" code={USAGE}>
-        <p>An invoice is a <Link href="/design/components/payment">payment request</Link> with <Code>invoice</Code> set, billed to one person. The card shows the number, the total, when it’s due and whether it’s paid; View invoice opens the paper, and whoever it’s billed to pays from there.</p>
+        <p>An invoice is a <Link href="/design/components/payment">payment request</Link> with <Code>invoice</Code> set, made out to one person. The card shows the number, the total, when it’s due and whether it’s paid; View invoice opens the paper, and whoever it’s for pays from there.</p>
       </Usage>
 
       <Section title="The paper">

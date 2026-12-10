@@ -94,7 +94,7 @@ export function PasteField({ value, onChange, placeholder, icon, label, type = "
           <PasteButton
             onPaste={(t) => { setHint(null); onChange(pick ? pick(t) : t); }}
             onRefused={(why) => {
-              setHint(why === "empty" ? "There’s nothing on the clipboard." : "Paste wasn’t allowed here. Long-press the field and choose Paste.");
+              setHint(why === "empty" ? "Nothing on the clipboard." : "Couldn’t paste. Long-press the field and tap Paste.");
               ref.current?.focus();
             }}
           />
@@ -224,11 +224,11 @@ export function FilePicker({ file, onFile }: { file: File | null; onFile: (file:
         <button type="button" className={`${f.pick} ${drop.over ? f.pickOver : ""}`} onClick={() => input.current?.click()} {...drop.handlers}>
           <span className={f.pickIcon}><IconFileAdd size={24} /></span>
           <b>Choose a file</b>
-          <small className={f.onTouch}>A PDF, a document, anything up to 100 MB</small>
+          <small className={f.onTouch}>Any file up to 100 MB</small>
           <small className={f.onPointer}>Or drop one here · up to 100 MB</small>
         </button>
       )}
-      {tooBig && <p className={f.hint} role="alert">That file is over 100 MB. Pick a smaller one.</p>}
+      {tooBig && <p className={f.hint} role="alert">That file is over 100 MB. Choose a smaller one.</p>}
     </>
   );
 }
@@ -330,7 +330,7 @@ export function VideoPicker({ clip, onClip, before }: {
         </div>
       )}
       {tooBig !== null && (
-        <p className={f.hint} role="alert">Too big to add: a video can be up to 200 MB, and this one is {fileSize(tooBig)}. Trim it, or pick a shorter one.</p>
+        <p className={f.hint} role="alert">Couldn’t add. This video is {fileSize(tooBig)}; the limit is 200 MB. Trim it or choose a shorter one.</p>
       )}
     </>
   );
@@ -445,11 +445,11 @@ export function BookSearch({ picked, onPick, onManual, autoFocus, children }: {
       ) : (
         <>
           {query.length < 2 ? (
-            <p className={f.note}>Searches Apple Books and Open Library. You can also paste an ISBN, or a link to the book from any shop.</p>
+            <p className={f.note}>Searches Apple Books and Open Library. An ISBN or a shop link works too.</p>
           ) : found && found.results === null && !loading ? (
-            <RetryLine onRetry={() => { setFound(null); setTries((n) => n + 1); }}>The book catalogues didn’t answer. Try again, or {yourself}.</RetryLine>
+            <RetryLine onRetry={() => { setFound(null); setTries((n) => n + 1); }}>Couldn’t search the book catalogues. Try again, or {yourself}.</RetryLine>
           ) : found && results && !results.length && !loading ? (
-            <p className={f.note}>Nothing found for “{found.q}”. Try the author’s name, or {yourself}.</p>
+            <p className={f.note}>No results for “{found.q}”. Try the author’s name, or {yourself}.</p>
           ) : loading && !results?.length ? <BookSkeleton /> : null}
           {results && results.length > 0 && (
             <div className={f.bookList} role="listbox" aria-label="Books found">{results.slice(0, 8).map(row)}</div>
@@ -539,7 +539,7 @@ export function AmountField({ value, currency, onChange, onCurrency, onEnter, au
                 ))}
               </Fragment>
             ))}
-            {!shown.length && <p className={f.note}>No currency matches “{q.trim()}”.</p>}
+            {!shown.length && <p className={f.note}>No results for “{q.trim()}”.</p>}
           </div>
         </div>
       )}

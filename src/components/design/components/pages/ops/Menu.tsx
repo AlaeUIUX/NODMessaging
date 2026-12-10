@@ -6,7 +6,7 @@ import { Preview } from "../../Preview";
 
 const HERO = `const [menu, setMenu] = useState(false)
 
-<button className={\`\${styles.circleBtn} \${styles.glass}\`} onClick={() => setMenu(true)}>
+<button className={\`\${styles.iconBtn} \${styles.glass}\`} onClick={() => setMenu(true)}>
   <IconMenu size={18} />
 </button>
 

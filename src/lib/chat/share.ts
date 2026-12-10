@@ -101,7 +101,7 @@ export function shareName(id: string): { name: string; known: boolean; handle: b
   const u = personById(id);
   if (isContact(id)) return { name: u.fullName, known: true, handle: false };
   if (u.username) return { name: `@${u.username}`, known: false, handle: true };
-  return { name: "Someone on NOD", known: false, handle: false };
+  return { name: "Someone on nod", known: false, handle: false };
 }
 
 /** Changes the sharing of the thing a reference points at, in its owner's Mind. */

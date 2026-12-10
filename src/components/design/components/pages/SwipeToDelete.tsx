@@ -43,7 +43,7 @@ export default function SwipePage() {
           <li>The line&apos;s words and checkbox stay still. Delete grows in under the finger from the trailing edge.</li>
           <li>It uses the chat list&apos;s spring and the same thresholds: in at 60%, back under 50% to let go.</li>
           <li>Once deleted, the line folds its height away, then <Code>onDelete</Code> runs. Offer Undo on the toast.</li>
-          <li>A drag never ticks the checkbox: the click that ends it is swallowed.</li>
+          <li>A drag never ticks the checkbox: the tap that ends it is swallowed.</li>
         </ul>
       </Section>
 

@@ -12,7 +12,7 @@ import styles from "@/components/chat/chat.module.css";
 import type { Block } from "@/lib/chat/mind";
 import type { DeliveryStatus, Message } from "@/lib/chat/types";
 import { ChatScreen, Sandbox } from "../Sandbox";
-import { Bubbles, file, Later, mk, PHOTOS, useMounted, WAVE } from "./messagesKit";
+import { Bubbles, ChatHead, file, Later, mk, PHOTOS, useMounted, WAVE } from "./messagesKit";
 import k from "./messages.module.css";
 
 /* ---------- Bubbles ---------- */
@@ -61,7 +61,6 @@ export function BubbleReactions() {
   return (
     <Bubbles
       phone
-      height={420}
       make={(now) => [
         mk(now, { id: "x1", authorId: "charles", minsAgo: 30, body: "We hit 400 sign-ups 🎉", reactions: [{ emoji: "🎉", userIds: ["reema", "salman", "jamshad"] }, { emoji: "❤️", userIds: ["reema"] }] }),
         mk(now, { id: "x2", authorId: "reema", minsAgo: 26, body: "Double-tap this one for a heart" }),
@@ -75,7 +74,6 @@ export function BubblePhotos() {
   return (
     <Bubbles
       phone
-      height={640}
       make={(now) => [
         mk(now, { id: "p1", authorId: "reema", minsAgo: 40, body: "", attachments: PHOTOS }),
         mk(now, { id: "p2", authorId: "me", minsAgo: 30, body: "The second one, with the long table", attachments: [PHOTOS[1]] }),
@@ -170,7 +168,6 @@ export function ReadByGroup() {
   return (
     <Bubbles
       phone
-      height={460}
       status={["g2"]}
       open={{ kind: "receipts", id: "g2" }}
       make={(now) => [
@@ -185,7 +182,6 @@ export function ReactionsOpen() {
   return (
     <Bubbles
       phone
-      height={520}
       open={{ kind: "reactions", id: "a1" }}
       make={(now) => [
         mk(now, { id: "a1", authorId: "charles", minsAgo: 30, body: "We hit 400 sign-ups 🎉", reactions: [{ emoji: "🎉", userIds: ["reema", "salman", "me"] }, { emoji: "❤️", userIds: ["jamshad"] }] }),
@@ -198,7 +194,6 @@ export function PhotosOpen({ many = true }: { many?: boolean }) {
   return (
     <Bubbles
       phone
-      height={600}
       open={{ kind: "photos", id: "m1" }}
       make={(now) => [mk(now, { id: "m1", authorId: "reema", minsAgo: 40, body: many ? "" : "The long table", attachments: many ? PHOTOS : [PHOTOS[1]] })]}
     />
@@ -219,11 +214,12 @@ export function ThreadStatic({ typing = ["reema"], unread = true, note = false }
       mk(now, { id: "t4", authorId: "salman", minsAgo: 14, body: "Vegetarian is a third" }),
     ];
   });
-  if (!mounted) return <div style={{ width: 340, height: 480 }} aria-hidden="true" />;
+  if (!mounted) return <div style={{ width: 402, maxWidth: "100%", height: 890 }} aria-hidden="true" />;
   return (
     <Sandbox>
-      <ChatScreen chatId="general" height={480}>
+      <ChatScreen chatId="general">
         <div className={k.frame} data-composer="off">
+          <ChatHead glyph="NT" tone="ochre" name="NOD Team" sub="5 people" />
           <MessageList
             chatId="docs-static"
             messages={list}
@@ -272,9 +268,9 @@ function StaticRow({ row }: { row: Parameters<React.ComponentProps<typeof Messag
 
 export function ComposerAlone({ mode }: { mode: "reply" | "edit" }) {
   return (
-    <Later height={300}>
+    <Later width={402} height={890}>
       <Sandbox>
-        <ChatScreen chatId="general" height={300}>
+        <ChatScreen chatId="general">
           <ComposerBody mode={mode} />
         </ChatScreen>
       </Sandbox>

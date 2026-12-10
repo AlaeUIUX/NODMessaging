@@ -47,7 +47,7 @@ export function ShareSheetPage() {
 
       <Source slug="share-sheet" />
       <Usage slug="share-sheet" code={`<ShareSheet share={{ owner, collectionId, blockId }} onClose={close} onSend={openSend} />`}>
-        <p>Sharing from Mind, the way Drive does it. A share is a <Code>ShareRef</Code>: whose Mind, which collection and, for one item, which block. <Code>ShareSheet</Code> says who has it: people added by name, @username, number or email, each able to view or edit, or anyone with the link. Whether they may make a copy is a switch. Then Copy link, or Send in a chat. Every change is saved as it&apos;s made; Done only closes.</p>
+        <p>Sharing from Mind, the way Drive does it. A share is a <Code>ShareRef</Code>: whose Mind, which collection and, for one item, which block. <Code>ShareSheet</Code> says who has it: people added by name, @username, number or email, each able to view or edit, or anyone with the link. Whether they may make a copy is a switch. Then Copy link, or Send to a chat. Every change is saved as it&apos;s made; Done only closes.</p>
         {SANDBOX_NOTE}
       </Usage>
 
@@ -55,27 +55,27 @@ export function ShareSheetPage() {
         <Tree lines={[
           "ShareSheet",
           "├── what              its emoji, name, what's in it",
-          "├── requests          people who asked, at the top",
+          "├── asking            people asking for access, at the top",
           "├── add people        search, View | Edit",
           "├── people            each with View | Edit, or remove",
           "├── General access    Restricted | Anyone with the link",
           "├── Let people make a copy",
-          "└── Copy link · Send in a chat",
+          "└── Copy link · Send to a chat",
         ]} />
       </Section>
 
-      <Section title="Send in a chat">
+      <Section title="Send to a chat">
         <p><Code>SendSheet</Code> picks one of your chats, newest first, with a message if you like, and sends the share as a card. Anyone in that chat who can&apos;t open it yet is given access with the role you pick; if they already can, it says so.</p>
         <Preview code={SEND}><SendSheetDemo /></Preview>
       </Section>
 
-      <Section title="Requests">
-        <p>Someone who can&apos;t open a share can ask. <Code>RequestsSheet</Code> lists every request across your Mind: who, for what, how long ago, with Decline and Allow. Allowing gives them the role they asked for. Someone not in your contacts gets Allow…, which opens the share&apos;s sheet to confirm.</p>
+      <Section title="Asking for access">
+        <p>Someone who can&apos;t open a share can ask. <Code>RequestsSheet</Code> lists everyone asking for access across your Mind: who, for what, how long ago, with Decline and Allow. Allowing gives them the role they asked for. Someone not in your contacts gets Allow…, which opens the share&apos;s sheet to confirm.</p>
         <Preview code={REQUESTS}><RequestsDemo /></Preview>
       </Section>
 
       <Section title="From a notification">
-        <p><Code>ShareSettingsLink</Code> is what a request notification opens: the share sheet for that share, the request waiting at the top, and Send in a chat in the same place, with its own toast.</p>
+        <p><Code>ShareSettingsLink</Code> is what an ask-for-access notification opens: the share sheet for that share, the person asking at the top, and Send to a chat in the same place, with its own toast.</p>
         <Preview code={SETTINGS_LINK}><ShareSettingsLinkDemo /></Preview>
       </Section>
 
@@ -89,7 +89,7 @@ export function ShareSheetPage() {
           dos={[
             "Start people on Can view. Edit is one tap away.",
             "Say who has it in a few words: Charles and 2 others, Anyone with the link can view.",
-            "Put requests first, where they can be answered.",
+            "Put people asking for access first, where they can be answered.",
           ]}
           donts={[
             "Ask for Save. Sharing changes as you make it, like Drive.",
@@ -108,7 +108,7 @@ export function ShareSheetPage() {
         <ApiTable name="ShareSheet" props={[
           ["share", "ShareRef", "—", "What's being shared. Renders nothing once it's gone."],
           ["onClose", "() => void", "—", "After it has animated out."],
-          ["onSend", "() => void", "—", "Send in a chat was tapped."],
+          ["onSend", "() => void", "—", "Send to a chat was tapped."],
         ]} />
         <ApiTable name="SendSheet" props={[
           ["share", "ShareRef", "—", "What's being sent."],
@@ -116,9 +116,9 @@ export function ShareSheetPage() {
           ["onSent", "(text: string) => void", "—", `Sent: "Sent to Charles Owen".`],
         ]} />
         <ApiTable name="RequestsSheet" props={[
-          ["me", "string", "—", "Whose requests: the ones on your shares."],
+          ["me", "string", "—", "Whose shares: people asking for access to yours."],
           ["onClose", "() => void", "—", "After it has animated out."],
-          ["onOpenShare", "(share: ShareRef) => void", "—", "A request was tapped, or Allow… for a stranger."],
+          ["onOpenShare", "(share: ShareRef) => void", "—", "Someone asking was tapped, or Allow… for a stranger."],
           ["onToast", "(text: string) => void", "—", "Allowed, declined."],
         ]} />
         <ApiTable name="ShareSettingsLink" props={[
@@ -157,7 +157,7 @@ export function SharedLinkPage() {
 
       <Source slug="shared-link" />
       <Usage slug="shared-link" code={`<MindShareCard message={message} card={card} interactive />`}>
-        <p>What the people it&apos;s shared with see. In a chat a share is a <Code>MindShareCard</Code>. It reads the original live, so changes show straight away, and so does access being given or taken: with access it opens; without, it says so and offers Request access; once it&apos;s gone from its owner&apos;s Mind, it says that. Here: Lumen, which Charles shared with you to edit; Reema&apos;s Sage &amp; oak palette, shared on its own to view; and Charles&apos;s Money, which isn&apos;t shared with you.</p>
+        <p>What the people it&apos;s shared with see. In a chat a share is a <Code>MindShareCard</Code>. It reads the original live, so changes show straight away, and so does access being given or taken: with access it opens; without, it says so and offers Ask for access; once it&apos;s gone from its owner&apos;s Mind, it says that. Here: Lumen, which Charles shared with you to edit; Reema&apos;s Sage &amp; oak palette, shared on its own to view; and Charles&apos;s Money, which isn&apos;t shared with you.</p>
         {SANDBOX_NOTE}
       </Usage>
 
@@ -180,7 +180,7 @@ export function SharedLinkPage() {
         <Guidance
           dos={[
             "Say whose it is on the card: From Charles's Mind.",
-            "Offer Request access when someone can't open it.",
+            "Offer Ask for access when someone can't open it.",
             "Keep the card in the chat when access goes. It says so instead.",
           ]}
           donts={[

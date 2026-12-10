@@ -3,18 +3,24 @@ import styles from "@/components/chat/chat.module.css";
 import { Code, Section } from "../../kit";
 import { ApiTable, Guidance } from "../Api";
 import { Source, Usage } from "../Parts";
+import { ButtonSizes } from "../Demos";
 import { Preview } from "../Preview";
 import c from "../components.module.css";
 
-const HERO = `<button className={styles.primaryWide}>Create group</button>
-<button className={styles.secondaryWide}>Not now</button>`;
+const HERO = `// One class for the shape, one for the size: btnSm, btnMd or btnLg.
+<button className={\`\${styles.primaryWide} \${styles.btnLg}\`}>Create group</button>
+<button className={\`\${styles.secondaryWide} \${styles.btnLg}\`}>Not now</button>
+<button className={\`\${styles.pillBtn} \${styles.btnLg}\`}>Edit</button>
+<button className={\`\${styles.iconBtn} \${styles.glass} \${styles.btnLg}\`} aria-label="Add">
+  <IconPlus />
+</button>`;
 
 const USAGE = `<button className={styles.primaryWide} onClick={create}>Create group</button>`;
 
 const PILL = `<button className={styles.pillBtn}>Edit</button>
 <button className={\`\${styles.pillBtn} \${styles.glass}\`}>Jump to latest</button>`;
 
-const CIRCLE = `<button className={\`\${styles.circleBtn} \${styles.glass}\`} aria-label="Back">
+const ICON = `<button className={\`\${styles.iconBtn} \${styles.glass}\`} aria-label="Add">
   <IconPlus />
 </button>`;
 
@@ -28,16 +34,17 @@ const SECOND = `<button className={styles.primaryWide}>
   <small>Your share of £180, to Sara</small>
 </button>`;
 
+const SIZES = `<button className={\`\${styles.primaryWide} \${styles.btnMd}\`}>Create group</button>
+<button className={\`\${styles.pillBtn} \${styles.btnSm}\`}>Edit</button>
+<button className={\`\${styles.iconBtn} \${styles.btnLg}\`} aria-label="Add"><IconPlus /></button>`;
+
 const DISABLED = `<button className={styles.primaryWide} disabled>Create group</button>`;
 
 export default function ButtonPage() {
   return (
     <>
-      <Preview code={HERO}>
-        <div className={c.col}>
-          <button type="button" className={styles.primaryWide}>Create group</button>
-          <button type="button" className={styles.secondaryWide}>Not now</button>
-        </div>
+      <Preview code={HERO} minHeight={380}>
+        <ButtonSizes />
       </Preview>
 
       <Source slug="button">
@@ -55,11 +62,27 @@ export default function ButtonPage() {
         </Preview>
       </Section>
 
-      <Section title="Circle">
-        <p>An icon on its own, 44px so a thumb finds it: back, add, close. It always has an <Code>aria-label</Code>.</p>
-        <Preview code={CIRCLE} minHeight={200}>
+      <Section title="Sizes">
+        <p>Every shape comes in three sizes. Large is the default and the one a thumb finds without looking: a form&apos;s main action, the header&apos;s Back. Medium fits a card or a row. Small sits inside dense content, beside text. Keep one size per row of buttons.</p>
+        <Preview code={SIZES} minHeight={260}>
+          <div className={c.sizeRows}>
+            {(["btnLg", "btnMd", "btnSm"] as const).map((z) => (
+              <div key={z} className={c.sizeRow}>
+                <span className={c.result}>{z}</span>
+                <button type="button" className={`${styles.primaryWide} ${styles[z]}`} style={{ width: "auto" }}>Create group</button>
+                <button type="button" className={`${styles.pillBtn} ${styles[z]}`}>Edit</button>
+                <button type="button" className={`${styles.iconBtn} ${styles.glass} ${styles[z]}`} aria-label="Add"><IconPlus /></button>
+              </div>
+            ))}
+          </div>
+        </Preview>
+      </Section>
+
+      <Section title="Icon only">
+        <p>An icon with no label: back, add, close. Large is 44px, so a thumb finds it. It always has an <Code>aria-label</Code>, since there&apos;s no text to read out.</p>
+        <Preview code={ICON} minHeight={200}>
           <div className={c.row}>
-            <button type="button" className={`${styles.circleBtn} ${styles.glass}`} aria-label="Add"><IconPlus /></button>
+            <button type="button" className={`${styles.iconBtn} ${styles.glass}`} aria-label="Add"><IconPlus /></button>
           </div>
         </Preview>
       </Section>
@@ -110,9 +133,12 @@ export default function ButtonPage() {
           ["primaryWide", "class", "—", "Full width, 50px, ink with the page's colour on it. The main action of a form."],
           ["secondaryWide", "class", "—", "The same shape in a quiet fill. The other choice beside a primary."],
           ["pillBtn", "class", "—", "30px, round-ended, a light fill. Inline actions."],
-          ["circleBtn", "class", "—", "44px circle for one icon. Pair with glass over content."],
+          ["iconBtn", "class", "—", "Icon only: a 44px circle for one icon, with an aria-label. Pair with glass over content."],
           ["sendBtn", "class", "—", "34px circle in the sent blue. Add sendIdle while there's nothing to send."],
           ["glass", "class", "—", "Adds the blur and rim, for buttons floating over content."],
+          ["btnLg", "class", "—", "Large: wide 50px, pill 44px, icon only 44px. Each shape's default."],
+          ["btnMd", "class", "—", "Medium: wide 42px, pill 36px, icon only 36px. Cards and rows."],
+          ["btnSm", "class", "—", "Small: wide 34px (sized to its label), pill 28px, icon only 28px. Inside dense content."],
         ]} />
       </Section>
     </>

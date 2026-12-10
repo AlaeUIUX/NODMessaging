@@ -170,8 +170,8 @@
   /* The app's own chrome sizes: room for the home bar under a sheet. */
   --inset-bottom: 20px;
 }
-.screenChat { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 14px; font-size: 15px; line-height: 20px; }
-.screenTop { display: grid; justify-items: center; margin: 0 -14px 10px; padding: 46px 0 10px; box-shadow: inset 0 -1px 0 var(--line); }
+.screenChat { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 16px; font-size: 15px; line-height: 20px; }
+.screenTop { display: grid; justify-items: center; margin: 0 -16px 10px; padding: var(--inset-top) 0 10px; box-shadow: inset 0 -1px 0 var(--line); }
 .screenTop b { font-size: 15px; font-weight: 600; }
 .screenTop span { font-size: 12px; color: var(--ink-3); }
 .bIn, .bOut { max-width: 76%; padding: 7px 12px; border-radius: 18px; }
@@ -179,10 +179,113 @@
 .bOut { align-self: flex-end; background: var(--sent); color: #FFFFFF; }
 .screenLayer { position: absolute; inset: 0; display: grid; place-items: center; }
 /* A bare screen: the demo is the content, under room for the status bar. */
-.screenBare { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 48px 14px 24px; overflow-y: auto; scrollbar-width: none; }
+.screenBare { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: calc(var(--inset-top) + 8px) 16px calc(var(--inset-bottom) + 16px); overflow-y: auto; scrollbar-width: none; }
 .screenBare::-webkit-scrollbar { display: none; }
 /* The button that opens the overlay sits low, over the chat. */
-.opener { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); white-space: nowrap; }
+.opener { position: absolute; left: 50%; bottom: calc(var(--inset-bottom) + 40px); transform: translateX(-50%); white-space: nowrap; }
+
+/* Copy page, Copy link and the phone picker, in one row that wraps. */
+.headActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.headActions > * { margin: 0; }
+
+/* ---- the phone: the prototype's iPhone frame (chat.module.css .device), at the
+   chosen model's size; Phone.tsx sets --scr-w/h/r, --bez-x/y, --dev-r, --isl-w. ---- */
+.phoneFit { display: flex; justify-content: center; width: 100%; min-width: 0; }
+.phone {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(var(--scr-w) + 8px + 2 * var(--bez-x));
+  height: calc(var(--scr-h) + 8px + 2 * var(--bez-y));
+  margin: 4px;
+  padding: 4px;
+  border-radius: var(--dev-r);
+  background: radial-gradient(120% 130% at 12% -8%, #2C2C2B, #1E1E1D 38%, #161615 72%, #121211);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .17),
+    inset 1px 0 0 rgba(255, 255, 255, .05),
+    inset -1px 0 0 rgba(0, 0, 0, .4),
+    inset 0 -1px 0 rgba(0, 0, 0, .6),
+    inset 0 -3px 6px rgba(0, 0, 0, .3),
+    0 0 0 1px rgba(0, 0, 0, .8),
+    0 2px 3px rgba(0, 0, 0, .35),
+    0 34px 70px -24px rgba(12, 10, 9, .45);
+  /* The app's chrome sizes for this phone: under the island, or a notch, or none. */
+  --inset-top: 54px;
+  --inset-bottom: 28px;
+}
+.phone[data-cut="notch"] { --inset-top: 47px; }
+.phone[data-cut="home"] { --inset-top: 22px; --inset-bottom: 8px; }
+.phoneBezel {
+  position: relative;
+  height: 100%;
+  border-radius: calc(var(--dev-r) - 4px);
+  padding: var(--bez-y) var(--bez-x);
+  background: #050505;
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, .95), inset 0 0 0 1px rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 255, 255, .1);
+}
+.phoneKey {
+  position: absolute;
+  width: 5px;
+  border-radius: 2.5px;
+  background: linear-gradient(90deg, #121211, #3A3A39 42%, #2A2A29 62%, #161615);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 .5px rgba(0, 0, 0, .8);
+}
+.keyAction { left: -4px; top: 178px; height: 34px; }
+.keyVolUp { left: -4px; top: 238px; height: 64px; }
+.keyVolDown { left: -4px; top: 314px; height: 64px; }
+.keyPower { right: -4px; top: 268px; height: 104px; background: linear-gradient(270deg, #121211, #3A3A39 42%, #2A2A29 62%, #161615); }
+.phoneScreen {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--scr-r);
+  overflow: hidden;
+  clip-path: inset(0 round var(--scr-r));
+  background: var(--chat-bg, var(--bg));
+  color: var(--ink);
+}
+.phoneIsland {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--isl-w);
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: #000;
+  z-index: 90;
+  pointer-events: none;
+}
+.phone[data-cut="notch"] .phoneIsland { top: 0; width: 160px; height: 31px; border-radius: 0 0 20px 20px; }
+.phone[data-cut="home"] .phoneIsland, .phone[data-cut="home"] .phoneHome, .phone[data-cut="home"] .keyAction { display: none; }
+.phone[data-cut="home"] .phoneBezel::before { content: ""; position: absolute; top: 44px; left: 50%; width: 52px; height: 6px; margin-left: -26px; border-radius: 3px; background: #1A1A1A; }
+.phone[data-cut="home"] .phoneBezel::after { content: ""; position: absolute; bottom: 24px; left: 50%; width: 48px; height: 48px; margin-left: -24px; border-radius: 50%; box-shadow: inset 0 0 0 2px #2A2A2A; }
+.phoneHome { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; border-radius: var(--r-pill); background: var(--ink); opacity: .9; z-index: 90; pointer-events: none; }
+/* The status bar: the time centred in the left ear, the icons in the right one, as iOS does. */
+.phoneStatus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--inset-top);
+  display: grid;
+  grid-template-columns: 1fr var(--isl-w) 1fr;
+  align-items: center;
+  padding-bottom: 4px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--status-ink, var(--ink));
+  z-index: 80;
+  pointer-events: none;
+}
+.phoneStatus > span:first-child { grid-column: 1; justify-self: center; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.phoneStatusIcons { grid-column: 3; justify-self: center; display: flex; gap: 6px; align-items: center; padding-right: 8px; }
+.phone[data-cut="notch"] .phoneStatus { grid-template-columns: 1fr 160px 1fr; }
+.phone[data-cut="home"] .phoneStatus { grid-template-columns: 1fr auto 1fr; padding: 0 10px 2px 16px; font-size: 13px; }
+.phone[data-cut="home"] .phoneStatus > span:first-child { grid-column: 2; padding: 0; }
+.phone[data-cut="home"] .phoneStatusIcons { grid-column: 3; justify-self: end; padding: 0; }
 
 /* ---- the index ---- */
 .index { margin-top: 32px; }
@@ -219,6 +322,13 @@
 /* ---- demo helpers ---- */
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .col { width: min(320px, 100%); display: grid; gap: 10px; }
+/* The app's settings rows on the stage, as wide as they sit in Settings. */
+.settingsDemo { width: min(402px, 100%); }
+.sizeRows { display: grid; gap: 18px; }
+.sizeRow { display: grid; grid-template-columns: 56px auto auto auto; align-items: center; justify-items: start; gap: 14px; }
+.btnPlay { width: min(360px, 100%); display: grid; gap: 28px; justify-items: center; }
+.btnPick { width: min(280px, 100%); }
+.btnShapes { width: 100%; display: grid; gap: 10px; justify-items: center; }
 .settings { width: min(340px, 100%); border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 16px; font-size: 16px; }
 .setting + .setting { box-shadow: inset 0 1px 0 var(--line); }

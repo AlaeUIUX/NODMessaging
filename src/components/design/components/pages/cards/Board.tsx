@@ -38,7 +38,7 @@ export default function BoardPage() {
 
       <Source slug="board" />
       <Usage slug="board" code={USAGE}>
-        <p>The card is the board’s face in the thread: its name, how far along it is, what’s yours and what moved lately. The board itself is a screen of its own, over the chat, so the chat holds it and opens it from <Code>ui.openBoard</Code>.</p>
+        <p>The card is the board’s face in the chat: its name, how far along it is, what’s yours and what moved lately. The board itself is a screen of its own, over the chat, so the chat holds it and opens it from <Code>ui.openBoard</Code>.</p>
       </Usage>
 
       <Section title="Composition">

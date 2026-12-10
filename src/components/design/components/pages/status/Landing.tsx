@@ -35,7 +35,7 @@ export default function LandingPage() {
       </Usage>
 
       <Section title="Receive">
-        <p>For a container taking something in, like a folder or the Unassigned tray: a small bump instead of a drop. Change its <Code>key</Code> to play it again.</p>
+        <p>For a container taking something in, like a collection or the Unassigned tray: a small bump instead of a drop. Change its <Code>key</Code> to play it again.</p>
         <Preview code={RECEIVE_CODE} minHeight={240}><ReceiveDemo /></Preview>
       </Section>
 
@@ -54,7 +54,7 @@ export default function LandingPage() {
           dos={[
             "Play it for the moment something arrives in Mind, once.",
             "Give it the collection's tone, so the sparkles match where it went.",
-            "Scroll to what landed if it's out of sight. LAND leaves room for the header and compose bar.",
+            "Scroll to what landed if it's out of sight. LAND leaves room for the header and composer.",
           ]}
           donts={[
             "Play it on every render, or for things that were already there.",

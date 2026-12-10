@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { IconCheck } from "@/components/chat/Icons";
 import { LAND, LandingGlow, MindMark, Poof, RECEIVE } from "@/components/chat/Landing";
 import {
   Bone, BookSkeleton, ExploreSkeleton, FolderSkeleton, LoadFailed, OfflineLine, ProgressRing, RetryLine, RowSkeleton,
   SharedSkeleton, Unsent, UploadMark, VideoSkeleton,
 } from "@/components/chat/Loading";
 import LockScreen, { type LockNote } from "@/components/chat/LockScreen";
+import { useChatUi } from "@/components/chat/ui";
 import styles from "@/components/chat/chat.module.css";
-import c from "../components.module.css";
+import { Phone } from "../Phone";
+import { ChatScreen } from "../Sandbox";
 import s from "./status.module.css";
 
 /*
@@ -29,100 +30,104 @@ function Again({ children, onClick }: { children: ReactNode; onClick: () => void
 
 /* ----------------------------------------------------------------- Toast */
 
-type Toast = { id: number; text: string; actions?: { label: string; run: () => void }[]; mind?: boolean; leaving?: boolean };
-
-/**
- * The toast as ChatView draws it: the same classes, the same timings (1.8s,
- * or 4.2s when it has buttons, then a 220ms fade).
- */
-function useToast() {
-  const [toast, setToast] = useState<Toast | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const flash = (text: string, actions?: Toast["actions"], opts?: { mind?: boolean }) => {
-    timers.current.forEach(clearTimeout);
-    const id = Date.now();
-    setToast({ id, text, actions, mind: opts?.mind });
-    const stay = actions ? 4200 : 1800;
-    timers.current = [
-      setTimeout(() => setToast((t) => (t?.id === id ? { ...t, leaving: true } : t)), stay),
-      setTimeout(() => setToast((t) => (t?.id === id ? null : t)), stay + 220),
-    ];
-  };
-  const dismiss = () => {
-    setToast((t) => (t ? { ...t, leaving: true } : t));
-    timers.current.push(setTimeout(() => setToast(null), 220));
-  };
-  const node = toast && (
-    <div key={toast.id} className={`${styles.toast} ${styles.glassStrong} ${toast.actions ? styles.toastActions : ""} ${toast.leaving ? styles.toastLeaving : ""}`} role="status">
-      {toast.mind ? <MindMark /> : <IconCheck />}
-      <span className={styles.toastText}>{toast.text}</span>
-      {toast.actions?.map((a) => (
-        <button key={a.label} type="button" className={styles.toastBtn} onClick={() => { dismiss(); a.run(); }}>{a.label}</button>
-      ))}
-    </div>
-  );
-  return { flash, node };
-}
-
-function ToastPhone({ hint, children, node }: { hint: string; children: ReactNode; node: ReactNode }) {
+/** Buttons in the middle of a phone screen; the toast is the screen's own (useChatUi). */
+function ToastFace({ hint, children }: { hint: string; children: ReactNode }) {
   return (
-    <div className={`${c.screen} ${s.toastScreen}`}>
-      <div className={s.toastFace}>
-        <p>{hint}</p>
-        {children}
-      </div>
-      {node}
+    <div className={s.toastFace}>
+      <p>{hint}</p>
+      {children}
     </div>
   );
 }
 
+function ToastButtons() {
+  const { toast } = useChatUi();
+  return (
+    <ToastFace hint="Each one is a toast the app shows">
+      <button type="button" className={styles.pillBtn} onClick={() => toast("Copied")}>Copy a message</button>
+      <button type="button" className={styles.pillBtn} onClick={() => toast("Added “Print the badges” to Launch", [{ label: "Open board", run: () => {} }])}>Add a task</button>
+      <button type="button" className={styles.pillBtn} onClick={() => toast("Chat archived", [{ label: "Undo", run: () => {} }])}>Archive a chat</button>
+    </ToastFace>
+  );
+}
 export function ToastAll() {
-  const { flash, node } = useToast();
-  return (
-    <ToastPhone hint="Each one is a toast the app shows" node={node}>
-      <button type="button" className={styles.pillBtn} onClick={() => flash("Copied")}>Copy a message</button>
-      <button type="button" className={styles.pillBtn} onClick={() => flash("Added “Print the badges” to Launch", [{ label: "Open board", run: () => {} }])}>Add a task</button>
-      <button type="button" className={styles.pillBtn} onClick={() => flash("Saved to 🧳 Trips", [{ label: "Move", run: () => {} }, { label: "Done", run: () => {} }], { mind: true })}>Save to Mind</button>
-    </ToastPhone>
-  );
+  return <ChatScreen><ToastButtons /></ChatScreen>;
 }
 
+function PlainButton() {
+  const { toast } = useChatUi();
+  return (
+    <ToastFace hint="Gone by itself after a moment">
+      <button type="button" className={styles.pillBtn} onClick={() => toast("Unpinned")}>Unpin</button>
+    </ToastFace>
+  );
+}
 export function ToastPlain() {
-  const { flash, node } = useToast();
-  return (
-    <ToastPhone hint="Gone by itself after 1.8 seconds" node={node}>
-      <button type="button" className={styles.pillBtn} onClick={() => flash("Unpinned")}>Unpin</button>
-    </ToastPhone>
-  );
+  return <ChatScreen><PlainButton /></ChatScreen>;
 }
 
-export function ToastUndo() {
-  const { flash, node } = useToast();
+function UndoButton() {
+  const { toast } = useChatUi();
   const [archived, setArchived] = useState(false);
   return (
-    <ToastPhone hint={archived ? "Venue crew is archived" : "Venue crew is in the inbox"} node={node}>
+    <ToastFace hint={archived ? "Venue crew is archived" : "Venue crew is in the inbox"}>
       <button
         type="button"
         className={styles.pillBtn}
         onClick={() => {
           const on = !archived;
           setArchived(on);
-          flash(on ? "Chat archived" : "Chat unarchived", [{ label: "Undo", run: () => setArchived(!on) }]);
+          toast(on ? "Chat archived" : "Chat unarchived", [{ label: "Undo", run: () => setArchived(!on) }]);
         }}
       >
         {archived ? "Unarchive" : "Archive"} Venue crew
       </button>
-    </ToastPhone>
+    </ToastFace>
   );
 }
+export function ToastUndo() {
+  return <ChatScreen><UndoButton /></ChatScreen>;
+}
 
+/**
+ * After Save to Mind, ChatView leads the toast with Mind's mark (flash's
+ * `mind` option). The docs' chat screen has no such option, so this one is
+ * drawn with ChatView's own markup and timings.
+ */
 export function ToastMind() {
-  const { flash, node } = useToast();
+  const [toast, setToast] = useState<{ id: number; leaving?: boolean } | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const close = (id: number, after: number) => {
+    timers.current.push(setTimeout(() => setToast((t) => (t?.id === id ? { ...t, leaving: true } : t)), after));
+    timers.current.push(setTimeout(() => setToast((t) => (t?.id === id ? null : t)), after + 220));
+  };
+  const flash = () => {
+    timers.current.forEach(clearTimeout);
+    const id = Date.now();
+    setToast({ id });
+    close(id, 4200);
+  };
   return (
-    <ToastPhone hint="Mind's mark leads it, where the message flies to" node={node}>
-      <button type="button" className={styles.pillBtn} onClick={() => flash("Saved to 📥 Unassigned", [{ label: "Sort", run: () => {} }, { label: "Done", run: () => {} }], { mind: true })}>Save to Mind</button>
-    </ToastPhone>
+    <Phone>
+      <ToastFace hint="Mind's mark leads it, where the message flies to">
+        <button type="button" className={styles.pillBtn} onClick={flash}>Save to Mind</button>
+      </ToastFace>
+      {toast && (
+        <div
+          key={toast.id}
+          className={`${styles.toast} ${styles.glassStrong} ${styles.toastActions} ${toast.leaving ? styles.toastLeaving : ""}`}
+          role="status"
+          style={{ ["--composer-h" as string]: "calc(var(--inset-bottom) + 12px)" }}
+        >
+          <MindMark />
+          <span className={styles.toastText}>Saved to 📥 Unassigned</span>
+          {["Sort", "Done"].map((label) => (
+            <button key={label} type="button" className={styles.toastBtn} onClick={() => { timers.current.forEach(clearTimeout); close(toast.id, 0); }}>{label}</button>
+          ))}
+        </div>
+      )}
+    </Phone>
   );
 }
 
@@ -230,15 +235,11 @@ export function RetryLineDemo() {
 /* --------------------------------------------------------------- Offline */
 
 export function OfflineHead() {
-  const [offline, setOffline] = useState(true);
   return (
     <div className={s.phone}>
       <div className={s.mindHead}>
         <b>Mind</b>
-        <span>{offline ? <OfflineLine /> : "6 collections · 128 items"}</span>
-      </div>
-      <div className={s.controls}>
-        <label className={s.check}><input type="checkbox" checked={offline} onChange={(e) => setOffline(e.target.checked)} /> Offline</label>
+        <span><OfflineLine /></span>
       </div>
     </div>
   );
@@ -386,7 +387,9 @@ export function LockScreenDemo({ count = 3 }: { count?: number }) {
   });
   const [opened, setOpened] = useState<string | null>(null);
   return (
-    <div className={`${c.screen} ${s.lockScreen}`}>
+    // The docs' phone draws the island, the status bar (no time: it's big below) and the home bar;
+    // the lock screen's own copies are hidden while it's up (status.module.css, .lockHost).
+    <Phone statusLeft="" className={opened === null ? s.lockHost : undefined}>
       {opened !== null ? (
         <div className={s.unlocked}>
           <b>{opened || "nod opens"}</b>
@@ -396,6 +399,6 @@ export function LockScreenDemo({ count = 3 }: { count?: number }) {
       ) : client ? (
         <LockScreen notes={notes} onOpen={(n) => setOpened(`Opens: ${n.title}`)} onUnlock={() => setOpened("")} />
       ) : null}
-    </div>
+    </Phone>
   );
 }

@@ -2,21 +2,14 @@
 
 .loading { height: 120px; }
 
-/* A row that isn't a SwipeRow: the same grid, nothing to swipe. */
-.staticRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 76px;
-  padding: 0 16px;
-  background: var(--bg);
-}
+/* In the docs' phone, which draws the status bar: the app's own, inside a screen, keeps its height and empties. */
+.ownStatus [data-statusbar] > * { visibility: hidden; }
 
 /* An opener low on the screen, over whatever's there. */
 .lowBtn {
   position: absolute;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(var(--inset-bottom) + 24px);
   transform: translateX(-50%);
   z-index: 5;
   white-space: nowrap;
@@ -27,35 +20,18 @@
 .ticks > span { display: grid; justify-items: center; gap: 8px; color: var(--ink-2); }
 .ticks small { font-size: 12px; color: var(--ink-3); }
 
-/* Something for the glass to blur, behind the tab bar. */
-.behind { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px; }
-.behind > span { border-radius: 16px; background: var(--fill); }
-.behind > span:nth-child(3n) { background: color-mix(in oklab, var(--accent) 30%, var(--fill)); }
-
-/* A card on the stage, the width of a phone. */
-.phoneCard {
-  width: 340px;
-  max-width: 100%;
-  border-radius: 24px;
-  overflow: hidden;
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line-2), var(--e1);
-}
-.pad { padding: 16px; }
-
 /* Things side by side that wrap on a phone. */
 .row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 20px; }
 .col { display: grid; gap: 10px; justify-items: center; }
 .cap { font-size: 12px; color: var(--ink-3); text-align: center; }
 
-/* Explore tiles in two columns, the wall's width on a phone. */
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 340px; max-width: 100%; align-items: start; }
-.wide { width: 340px; max-width: 100%; }
+/* Explore tiles in two columns, as the wall lays them out. */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
 .map { width: 300px; max-width: 100%; height: 170px; position: relative; border-radius: 20px; overflow: hidden; }
 .mini { width: 320px; max-width: 100%; }
 
 /* Share demos: a notification at the top, two openers side by side, cards in a column. */
 .note { display: grid; gap: 2px; margin-top: 8px; padding: 12px 14px; border-radius: 20px; font-size: 14px; }
 .note span { color: var(--ink-2); font-size: 13px; }
-.lowRow { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; gap: 8px; z-index: 5; }
+.lowRow { position: absolute; left: 0; right: 0; bottom: calc(var(--inset-bottom) + 24px); display: flex; justify-content: center; gap: 8px; z-index: 5; }
 .cards { display: grid; gap: 12px; padding-top: 4px; }

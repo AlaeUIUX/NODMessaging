@@ -26,7 +26,7 @@ export default function MoveSheetPage() {
 
       <Source slug="move-sheet" />
       <Usage slug="move-sheet" code={USAGE}>
-        <p>Give it whose Mind (<Code>me</Code>, or a draft&apos;s id inside the Mind editor) and the item. It shows the item, then every collection with how many things are in it; the one it&apos;s in is ticked. Tapping one moves it there and the sheet closes. The last row makes a new collection by name.</p>
+        <p>Give it whose Mind (<Code>me</Code>, or a draft&apos;s id inside the Mind editor) and the item. It shows the item, then every collection with how many items are in it; the one it&apos;s in is ticked. Tapping one moves it there and the sheet closes. The last row makes a new collection by name.</p>
       </Usage>
 
       <Section title="Sorting">

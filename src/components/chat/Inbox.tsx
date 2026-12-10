@@ -111,7 +111,7 @@ function NavDock({ tab, onTab, dots, ping }: {
                 {dots?.[t.id] && <span className={`${nav.dot} ${nav[dots[t.id]!]}`} aria-hidden="true" />}
               </span>
               {t.label}
-              {dots?.[t.id] && <span className={nav.hidden}>{dots[t.id] === "unread" ? ", unread messages" : dots[t.id] === "request" ? ", people asking for access" : ", things to sort"}</span>}
+              {dots?.[t.id] && <span className={nav.hidden}>{dots[t.id] === "unread" ? ", unread messages" : dots[t.id] === "request" ? ", people asking for access" : ", items to sort"}</span>}
             </button>
           ))}
         </div>
@@ -379,9 +379,9 @@ export default function Inbox({ onOpen, pushed }: {
   const moreFor = (r: RowData): SheetAction[] => [
     quietNow(r)
       ? { id: "unmute", label: "Unmute", icon: <IconBell />, run: () => muteOrUnmute(r) }
-      : { id: "mute", label: "Mute…", icon: <IconBellOff />, run: () => muteOrUnmute(r) },
+      : { id: "mute", label: "Mute", icon: <IconBellOff />, run: () => muteOrUnmute(r) },
     { id: "fav", label: favourites.has(r.chat.id) ? "Remove from Favourites" : "Add to Favourites", icon: <IconHeart />, run: () => toggleFavourite(r) },
-    { id: "list", label: "Add to list…", icon: <IconListView />, run: () => setAddTo(r.chat.id) },
+    { id: "list", label: "Add to list", icon: <IconListView />, run: () => setAddTo(r.chat.id) },
   ];
   const holdFor = (r: RowData): HoldAction[] => [
     isUnread(r)
@@ -410,7 +410,7 @@ export default function Inbox({ onOpen, pushed }: {
     const id = uid();
     update((f) => ({ ...f, lists: [...f.lists, { id, name, chatIds }] }));
     setFilter(`list:${id}`);
-    flash(`“${name}” is ready`);
+    flash(`“${name}” created`);
   };
   const deleteList = (list: ChatList) => {
     const at = flags.lists.findIndex((l) => l.id === list.id);
@@ -533,7 +533,7 @@ export default function Inbox({ onOpen, pushed }: {
               </span>
             </div>
           </div>
-          <button className={styles.plusBtn} aria-label={invites.length ? `New message, ${invites.length} ${invites.length === 1 ? "invitation" : "invitations"}` : "New message"} onClick={() => setNewChat(true)}>
+          <button className={styles.plusBtn} aria-label={invites.length ? `New chat, ${invites.length} ${invites.length === 1 ? "invitation" : "invitations"}` : "New chat"} onClick={() => setNewChat(true)}>
             {ready && invites.length > 0 && <span className={styles.plusBadge}>{invites.length}</span>}
             <span className={styles.maskIcon} style={{ width: 16, height: 16, ["--src" as string]: "url(/nod/plus.svg)" }} aria-hidden="true" />
           </button>
@@ -595,8 +595,8 @@ export default function Inbox({ onOpen, pushed }: {
                 <div className={inbox.emptyList}>
                   <b>{filter === "favourites" ? "No favourites yet" : `${listName} is empty`}</b>
                   <p>{filter === "favourites"
-                    ? "Add the people and groups you talk to most, and find them here in one tap."
-                    : "Add chats to keep them together under this chip."}</p>
+                    ? "Add the chats you open most to reach them in one tap."
+                    : "Add chats to keep them together here."}</p>
                   <button className={inbox.emptyBtn} onClick={() => setListSheet(filter === "favourites" ? { kind: "favourites" } : { kind: "list", listId: activeList?.id })}>
                     {filter === "favourites" ? <IconHeart size={17} /> : <IconPlus size={17} />}
                     <span>{filter === "favourites" ? "Add favourites" : "Add chats"}</span>
@@ -613,13 +613,13 @@ export default function Inbox({ onOpen, pushed }: {
                 <div className={styles.inboxWelcome}>
                   <Logo size={40} />
                   <h2>Say hello</h2>
-                  <p>Find people you know on NOD, or invite someone to start your first conversation.</p>
+                  <p>Find people you know on nod, or invite someone to start your first chat.</p>
                   <button className={styles.primaryWide} onClick={() => setNewChat(true)}><IconUserGroup size={18} /> Find people</button>
                   <button className={styles.secondaryWide} onClick={() => setInviting(true)}><IconShare size={18} /> Invite friends</button>
                 </div>
               ) : (
                 <p className={styles.emptyInbox}>
-                  {query ? `Nothing matches “${query}”` : filter === "unread" ? "You're all caught up." : "No conversations yet."}
+                  {query ? `No results for “${query}”.` : filter === "unread" ? "No unread chats." : "No chats yet."}
                 </p>
               ))}
             </div>
@@ -634,16 +634,16 @@ export default function Inbox({ onOpen, pushed }: {
         <div className={`${inbox.archived} ${archivedView.leaving ? inbox.archivedLeaving : ""}`}>
           <StatusBar />
           <header className={inbox.archivedHead}>
-            <button className={`${styles.circleBtn} ${styles.glass}`} onClick={closeArchived} aria-label="Back to chats"><IconBack /></button>
+            <button className={`${styles.iconBtn} ${styles.glass}`} onClick={closeArchived} aria-label="Back to chats"><IconBack /></button>
             <h2>Archived</h2>
             <span />
           </header>
-          <p className={inbox.archivedNote}>These chats stay archived when new messages come in. Swipe left on one to unarchive it.</p>
+          <p className={inbox.archivedNote}>Archived chats stay here when new messages come in. Swipe left to unarchive.</p>
           <div className={inbox.archivedScroll} onScroll={() => { if (swiped) setSwiped(null); }}>
             <div className={styles.rows}>
               {archivedVisible.map((r, i) => renderRow(r, i, "archived"))}
             </div>
-            {archivedVisible.length === 0 && <p className={styles.emptyInbox}>No archived chats</p>}
+            {archivedVisible.length === 0 && <p className={styles.emptyInbox}>No archived chats.</p>}
           </div>
         </div>
       )}

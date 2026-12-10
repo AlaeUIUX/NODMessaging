@@ -26,7 +26,7 @@ interface Props {
   interactive: boolean;
 }
 
-const euro = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "EUR" });
+const euro = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 const clock = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 function Faces({ ids, size = 18 }: { ids: string[]; size?: number }) {
@@ -171,11 +171,11 @@ function AccessSheet({ message, ownerName, onClose, onRequest, onWithdraw }: {
           ) : (
             <>
               <b>Only {ownerName} can edit this checklist</b>
-              <p>{ownerName} turned off editing for everyone. Ask for access and you’ll be able to tick and add items once approved.</p>
+              <p>{ownerName} turned off editing for everyone. Once you’re approved, you can tick and add items.</p>
               {pending ? (
                 <>
-                  <p className={styles.pendingNote}>Your request is waiting for {ownerName}.</p>
-                  <button className={styles.secondaryWide} onClick={() => close(onWithdraw)}>Withdraw request</button>
+                  <p className={styles.pendingNote}>You asked {ownerName} for access.</p>
+                  <button className={styles.secondaryWide} onClick={() => close(onWithdraw)}>Stop asking</button>
                 </>
               ) : (
                 <button className={styles.primaryWide} onClick={() => close(onRequest)}>Ask {ownerName} for access</button>
@@ -206,11 +206,11 @@ function ChecklistCard({ message, card, interactive }: { message: Message; card:
   // session (another tab, or "Signed in as" in the Developer drawer).
   const requestAccess = () => {
     set((c) => ({ ...c, requests: c.requests.includes(me) ? c.requests : [...c.requests, me] }));
-    ui.toast(`Request sent to ${owner.name}`);
+    ui.toast(`Asked ${owner.name} for access.`);
   };
   const withdraw = () => {
     set((c) => ({ ...c, requests: c.requests.filter((r) => r !== me) }));
-    ui.toast("Request withdrawn");
+    ui.toast("No longer asking for access.");
   };
 
   // The owner hears about new requests, and requesters hear the answer.
@@ -292,7 +292,7 @@ function ChecklistCard({ message, card, interactive }: { message: Message; card:
         <span><IconChecklist size={14} /> Checklist</span>
         <span>{done} of {card.items.length}</span>
         {interactive && isOwner && card.requests.length > 0 && (
-          <em className={styles.requestCount}>{card.requests.length} {card.requests.length === 1 ? "request" : "requests"}</em>
+          <em className={styles.requestCount}>{card.requests.length} asking for access</em>
         )}
       </p>
       <h4 className={styles.cardTitle}>{card.title}</h4>
@@ -353,7 +353,7 @@ function ChecklistCard({ message, card, interactive }: { message: Message; card:
         ) : (
           <>
             <span><IconLock size={11} /> Only {owner.name} can edit</span>
-            {interactive && <button className={styles.cardLink} onClick={askForAccess}>{pending ? "Request pending" : "Ask for access"}</button>}
+            {interactive && <button className={styles.cardLink} onClick={askForAccess}>{pending ? "Asked for access" : "Ask for access"}</button>}
           </>
         )}
       </div>
@@ -362,31 +362,41 @@ function ChecklistCard({ message, card, interactive }: { message: Message; card:
 }
 
 /* ---------------------------------------------------------------------------
-   Reminder — live countdown, fires a notification (if allowed)
+   Reminder — the same shape as the other cards: kicker, what, when. It rings
+   in the chat for everyone it's for; a notification only if they allow one.
 --------------------------------------------------------------------------- */
 
 function ReminderCard({ message, card, interactive }: { message: Message; card: Of<"reminder">; interactive: boolean }) {
+  const { me } = useChat();
   const now = useNow(1000);
   const ui = useChatUi();
   const [perm, setPerm] = useState(() => getPermission("notifications"));
   const fired = card.firedAt !== null || now >= card.at;
   const author = userById(message.authorId);
+  const mine = message.authorId === me;
+  const forMe = card.audience === "everyone" || mine;
+  const who = card.audience === "everyone" ? "Everyone here" : mine ? "Only you" : `Only ${author.name}`;
+  // One quiet offer, only to the people it rings for, only while it's still to come, and
+  // only when it can be answered here (a browser that said no is changed in Settings, not on a card).
+  const offer = interactive && forMe && !fired && perm === "prompt";
+  const allow = async () => {
+    const ok = await ui.ask("notifications");
+    setPerm(ok ? "granted" : "denied");
+    if (ok) ui.toast(`You’ll get a notification at ${clock(card.at)}`);
+  };
   return (
     <div className={`${styles.card} ${fired ? styles.cardDim : ""}`}>
-      <div className={styles.reminderRow}>
-        <span className={`${styles.bell} ${!fired ? styles.bellLive : ""}`}><IconBell size={20} /></span>
-        <div>
-          <h4 className={styles.cardTitle}>{card.text}</h4>
-          <p className={styles.cardSub}>
-            {fired ? `Reminded at ${clock(card.firedAt ?? card.at)}` : `${clock(card.at)} · in ${relative(card.at - now)}`}
-            {" · "}{card.audience === "everyone" ? "Everyone here" : `Only ${author.name}`}
-          </p>
-        </div>
-      </div>
-      {interactive && perm !== "granted" && !fired && (
+      <p className={styles.cardKicker}>
+        <span><i className={`${styles.kickerIcon} ${!fired ? styles.bellLive : ""}`}><IconBell size={14} /></i> Reminder</span>
+        <span>{who}</span>
+      </p>
+      <h4 className={styles.cardTitle}>{card.text}</h4>
+      <p className={styles.reminderWhen}>
+        {fired ? `Rang at ${clock(card.firedAt ?? card.at)}` : `${clock(card.at)} · in ${relative(card.at - now)}`}
+      </p>
+      {offer && (
         <div className={styles.cardFoot}>
-          <span>Notifications are off — you’ll only see this in the chat.</span>
-          <button className={styles.cardLink} onClick={async () => setPerm((await ui.ask("notifications")) ? "granted" : "denied")}>Turn on</button>
+          <button className={`${styles.cardLink} ${styles.cardLinkStart}`} onClick={allow}>Notify me too</button>
         </div>
       )}
     </div>
@@ -413,7 +423,7 @@ function LocationCard({ message, card, interactive }: { message: Message; card: 
         </p>
         {live && (
           <p className={styles.locNote}>
-            {mine ? "Moves while NOD is open on your phone." : `Moves while ${userById(message.authorId).name} has NOD open.`}
+            {mine ? "Moves while nod is open." : `Moves while ${userById(message.authorId).name} has nod open.`}
           </p>
         )}
         <div className={styles.cardActions}>
@@ -496,7 +506,7 @@ function EventCard({ message, card, interactive }: { message: Message; card: Of<
       </div>
       <div className={styles.cardFoot}>
         <Faces ids={counts("going")} />
-        <span>{counts("going").length ? `${counts("going").length} going` : "Be the first to answer"}</span>
+        <span>{counts("going").length ? `${counts("going").length} going` : "No answers yet"}</span>
         {interactive && (
           <button className={styles.cardLink} onClick={() => downloadIcs(card)}>Add to calendar</button>
         )}
@@ -542,7 +552,7 @@ function PaymentCard({ message, card, interactive }: { message: Message; card: O
           ui.closeSheet();
           ui.toast(`Paid ${euro(card.amount)} to ${author.name}`);
         }} />
-        <p className={styles.demoNote}>Demo payments — no real money moves.</p>
+        <p className={styles.demoNote}>Demo payments. No real money moves.</p>
       </div>
     </Sheet>,
   );

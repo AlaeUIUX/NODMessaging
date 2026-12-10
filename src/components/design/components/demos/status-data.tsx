@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BigMoney, BLUE, BLUE_INK, ChecklistTrack, Gauge, NeedsBlocks, Row, Trend } from "@/components/chat/AnalyticsParts";
+import { NEEDS, NEEDS_INK, NEEDS_TONE, type NeedsCategory } from "@/components/chat/Analytics";
+import { BigMoney, BLUE, ChecklistTrack, Gauge, NeedsBlocks, Row, Trend } from "@/components/chat/AnalyticsParts";
 import { DonutChart, PartBars, StackedBar, TrendChart, type Part, type Point, type Trend as TrendKind } from "@/components/chat/Charts";
 import { IconCalendar, IconMoneySend, IconPoll, IconReceipt } from "@/components/chat/Icons";
 import { Segmented } from "@/components/chat/ui";
@@ -195,16 +196,20 @@ export function GaugeHero({ empty }: { empty?: boolean }) {
   );
 }
 
+/** The app's own kinds, colours and inks (Analytics.tsx), so the docs show what the dashboard shows. */
+const COUNTS: Record<NeedsCategory, number> = { Reminder: 2, Mention: 1, Votes: 4, RSVP: 3, Payment: 2, Request: 1 };
+const LABEL = (c: NeedsCategory) => (c === "Mention" ? "Mentions" : c === "Reminder" ? "Reminders" : c);
+
 export function BlocksHero({ only }: { only?: boolean }) {
-  const blocks = (only ? WAITING.map((p) => ({ ...p, value: p.key === "votes" ? 3 : 0 })) : WAITING).map((p, i) => ({
-    label: p.label,
-    value: p.value,
-    color: p.color,
-    ink: [BLUE_INK.base, BLUE_INK.a2, BLUE_INK.a3, BLUE_INK.a4][i],
+  const blocks = NEEDS.map((c) => ({
+    label: LABEL(c),
+    value: only ? (c === "Votes" ? 3 : 0) : COUNTS[c],
+    color: NEEDS_TONE[c],
+    ink: NEEDS_INK[c],
   }));
   return (
     <div className={s.panelWide}>
-      <p className={s.title}>Needs your attention</p>
+      <p className={s.title}>Needs you</p>
       <NeedsBlocks blocks={blocks} />
     </div>
   );

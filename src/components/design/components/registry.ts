@@ -42,7 +42,7 @@ const BASE: CompPage[] = [
     description: "Five shapes of button, each for one kind of job: a form's main action, a second choice, an inline action, an icon, and Send.",
     source: "src/components/chat/chat.module.css",
     importFrom: `import styles from "@/components/chat/chat.module.css"`,
-    styles: "chat.module.css · .primaryWide .secondaryWide .pillBtn .circleBtn .sendBtn",
+    styles: "chat.module.css · .primaryWide .secondaryWide .pillBtn .iconBtn .sendBtn",
   },
   {
     slug: "switch",

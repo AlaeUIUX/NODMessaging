@@ -31,7 +31,7 @@ export default function GroupMindPage() {
           "├── card",
           "│   ├── head            avatar, name, how many kept · Filter · Edit",
           "│   ├── FilterBar",
-          "│   └── masonry         BlockView tiles: tap to open, hold for Open and Save to my Mind",
+          "│   └── masonry         BlockView tiles: tap to open, hold for Open and Save to Mind",
           "└── From the chat       the last six files and links · Show in chat · Keep",
         ]} />
       </Section>

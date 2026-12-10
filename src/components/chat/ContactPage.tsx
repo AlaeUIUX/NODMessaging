@@ -185,7 +185,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
   const online = !!other && isOnline(other);
   const channels = group ? visibleChannels(group, me) : [];
   const presence = group
-    ? `${group.memberIds.length} ${group.memberIds.length === 1 ? "member" : "members"}${channels.length > 1 ? ` · ${channels.length} channels` : ""}`
+    ? `${group.memberIds.length} ${group.memberIds.length === 1 ? "person" : "people"}${channels.length > 1 ? ` · ${channels.length} channels` : ""}`
     : online ? "Active now" : "Active recently";
   const nameOf = (id: string) => (id === me ? "You" : userById(id).name);
 
@@ -350,7 +350,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
     }
     if (c.type === "project") {
       return {
-        label: "Board",
+        label: "Open board",
         // The board pushes its own history entry, so it opens once this page's entry is gone.
         run: () => close(() => {
           let done = false;
@@ -403,8 +403,8 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
       )}
     </>
   ) : (
-    <Empty icon={<IconSparkles size={22} />} title="All caught up">
-      Nothing open in this chat. Checklists, polls, plans and bills that still need something show up here.
+    <Empty icon={<IconSparkles size={22} />} title="Nothing open">
+      Checklists, polls, plans and requests that still need something show up here.
     </Empty>
   );
 
@@ -456,7 +456,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
       ))}
     </ul>
   ) : (
-    <Empty icon={<IconFile size={22} />} title="No files yet">Documents and other files shared here show up in this list.</Empty>
+    <Empty icon={<IconFile size={22} />} title="No files yet">Files shared in this chat show up here.</Empty>
   );
 
   /* ---- Links ---- */
@@ -482,7 +482,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
       ))}
     </ul>
   ) : (
-    <Empty icon={<IconLink size={22} />} title="No links yet">Links sent in messages are gathered here, with who sent them and when.</Empty>
+    <Empty icon={<IconLink size={22} />} title="No links yet">Links sent in this chat show up here.</Empty>
   );
 
   // A group keeps its files and links in its own Mind (with what was shared in the chat underneath).
@@ -518,7 +518,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
       })}
     </ul>
   ) : (
-    <p className={s.hint}>No messages match “{q}”.</p>
+    <p className={s.hint}>No results for “{q}”.</p>
   );
 
   const endSearch = () => { setSearching(false); setQuery(""); };
@@ -538,13 +538,13 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
     >
       <StatusBar />
       <header ref={topRef} className={`${s.top} ${compact ? s.topCompact : ""} ${group ? gs.groupTop : ""} ${group && scrolled ? gs.groupTopScrolled : ""}`}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => close()} aria-label="Back to chat">
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => close()} aria-label="Back to chat">
           <IconBack />
         </button>
         <span className={s.topTitle} aria-hidden={!compact}>{identity.label}</span>
         {group && onSettings ? (
           // Everyone in a group has settings (notifications, members, leaving); admins get the rest there too.
-          <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onSettings} aria-label="Group settings">
+          <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onSettings} aria-label="Group settings">
             <IconSettings />
           </button>
         ) : <span className={s.topSpacer} />}
@@ -689,14 +689,14 @@ function SpaceMembers({ chat, onInvite }: { chat: Chat; onInvite?: () => void })
   return (
     <section className={s.space} aria-labelledby="space-members">
       <h3 id="space-members" className={s.spaceHead}>
-        Members <em>{members.length}{online ? ` · ${online} online` : ""}</em>
+        People <em>{members.length}{online ? ` · ${online} online` : ""}</em>
       </h3>
       <ul className={`${s.list} ${s.group}`}>
         {onInvite && (
           <li>
             <button className={gs.channelItem} onClick={onInvite}>
               <span className={gs.inviteIcon}><IconUserAdd size={18} /></span>
-              <span className={s.memberText}><b>Invite people</b><span>Send invitations or share the link</span></span>
+              <span className={s.memberText}><b>Invite people</b><span>Send invites or share the link</span></span>
             </button>
           </li>
         )}

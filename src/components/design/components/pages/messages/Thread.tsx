@@ -121,7 +121,7 @@ export default function ThreadPage() {
           ["messages", "Message[]", "—", "Oldest first."],
           ["meId", "string", "—", "Who I am: my messages go right."],
           ["isGroupChat", "boolean", "—", "Bylines, faces and named typing."],
-          ["intro", "{ title, subtitle, glyph, tone, photo? }", "—", "Who it's with, at the very top."],
+          ["intro", "{ title, subtitle, glyph, tone, photo? }", "—", "Who it's with, at the top."],
           ["firstUnreadId", "string | null", "—", "The New line goes above this message."],
           ["typingUsers", "string[]", "—", "Who's typing now."],
           ["hasEarlier", "boolean", "—", "Show Load earlier messages instead of the intro."],

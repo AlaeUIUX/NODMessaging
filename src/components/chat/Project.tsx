@@ -186,7 +186,7 @@ export function ProjectBuilder({ onSend, onClose }: { onSend: Send; onClose: () 
         onChange={(e) => setLines(e.target.value)}
         aria-label="First tasks, one per line"
       />
-      <p className={styles.sheetNote}>End a line with @name or a day (today, fri, 12/10) to assign it and set a due date. You can add more on the board.</p>
+      <p className={styles.sheetNote}>End a line with @name or a day (today, fri, 12/10) to assign it or set a due date.</p>
     </Sheet>
   );
 }
@@ -385,7 +385,7 @@ function TaskSheet({ chatId, messageId, taskId, onClose, onShowInChat }: {
                     data-autofocus
                     onClick={() => close(() => { cardOp(board, { kind: "task.remove", id: taskId }); ui.toast("Task deleted"); })}
                   >
-                    Delete
+                    Delete task
                   </button>
                 </div>
               </div>
@@ -566,10 +566,10 @@ function ColumnHead({ name, count, renameNow, canDelete, menuOpen, onMenu, onRen
             ) : (
               <div className={s.confirm} role="alertdialog" aria-label={`Delete ${name}?`}>
                 <b>Delete “{name}”?</b>
-                <p>{count ? `Its ${tasks} will be deleted for everyone in this chat.` : "It has no tasks."}</p>
+                <p>{count ? `Its ${tasks} go with it, for everyone in this chat.` : "It has no tasks."}</p>
                 <div className={s.confirmRow}>
                   <button className={s.confirmCancel} autoFocus onClick={() => setMenu("closed")}>Cancel</button>
-                  <button className={s.confirmDelete} onClick={() => { setMenu("closed"); onDelete(); }}>Delete</button>
+                  <button className={s.confirmDelete} onClick={() => { setMenu("closed"); onDelete(); }}>Delete group</button>
                 </div>
               </div>
             )}
@@ -941,7 +941,7 @@ export function ProjectBoard({ message, boards, onSwitch, onNew, onClose, initia
     >
       <StatusBar />
       <header className={s.head}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => close()} aria-label="Back to chat">
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => close()} aria-label="Back to chat">
           <IconBack />
         </button>
         <div className={s.headTitle}>
@@ -958,7 +958,7 @@ export function ProjectBoard({ message, boards, onSwitch, onNew, onClose, initia
             {zoneCode ? `${zoneCode} · ` : ""}{openCount} open · {live.length - openCount} done{boards.length > 1 ? ` · ${boards.length} boards` : ""}
           </span>
         </div>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={addGroup} aria-label="New group">
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={addGroup} aria-label="New group">
           <IconPlus />
         </button>
       </header>
@@ -1008,7 +1008,7 @@ export function ProjectBoard({ message, boards, onSwitch, onNew, onClose, initia
             })}
             <button role="menuitem" className={`${s.pickRow} ${s.pickNew}`} onClick={() => { setPicking(false); onNew(); }}>
               <span className={s.pickIcon}><IconPlus size={16} /></span>
-              <span className={s.pickText}><b>New board</b><small>Another project in this chat</small></span>
+              <span className={s.pickText}><b>New board</b><small>Another board in this chat</small></span>
             </button>
           </div>
         </>
@@ -1091,7 +1091,7 @@ export function ProjectBoard({ message, boards, onSwitch, onNew, onClose, initia
                 {!list.length && !target && (
                   <p className={s.empty}>
                     {zoneCode ? `No ${zoneCode} tasks here.`
-                      : isDone ? "Finished tasks land here." : ci === 0 ? "Nothing here yet. Add the first task below." : "Hold a task and drag it here, or use its arrows."}
+                      : isDone ? "Finished tasks land here." : ci === 0 ? "No tasks yet. Add one below." : "Drag a task here, or use its arrows."}
                   </p>
                 )}
               </div>
@@ -1173,7 +1173,7 @@ export function TaskFromMessage({ message, chat, onClose }: { message: Message; 
             <ZonePicker zones={operation.zones} value={zone} onChange={setZone} />
           </>}
           <p className={styles.sheetNote}>
-            {operation ? "It goes on the Ops board, linked back to the message." : "It goes on this chat’s board, linked back to the message."}
+            {operation ? "It goes on the Ops board, linked to the message." : "It goes on this chat’s board, linked to the message."}
           </p>
         </>
       )}

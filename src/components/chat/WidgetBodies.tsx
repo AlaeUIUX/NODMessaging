@@ -199,7 +199,8 @@ function Spend({ w, d, open, sheet }: BodyProps) {
   const deltaLine = delta !== null && (
     <p className={g.delta}>
       <b className={delta <= 0 ? s.deltaGood : s.deltaBad}>{delta <= 0 ? "↓" : "↑"} {cash(Math.abs(delta))}</b>
-      {w.size === "small" ? ` vs ${prevMonthName(d.heroNow).slice(0, 3)}` : ` ${delta <= 0 ? "less" : "more"} than ${prevMonthName(d.heroNow)}`}
+      {/* Only a large widget has the width for the whole sentence; beside a chart it would be cut off. */}
+      {w.size !== "large" ? ` vs ${prevMonthName(d.heroNow).slice(0, 3)}` : ` ${delta <= 0 ? "less" : "more"} than ${prevMonthName(d.heroNow)}`}
     </p>
   );
   const label = <span className={g.cap}>Spent in {monthName(d.heroNow)}</span>;
@@ -303,7 +304,7 @@ function Balances({ w, d, me, sheet, open }: BodyProps) {
     <div className={g.sideBySide}>
       {mine ? owe() : owed()}
       <div className={LIST}>
-        {list.length === 0 ? <Empty done>{mine ? "You don’t owe anyone." : "Nobody owes you."}</Empty> : list.slice(0, 2).map((r) => (
+        {list.length === 0 ? <Empty done>{mine ? "You don’t owe anyone." : "No one owes you."}</Empty> : list.slice(0, 2).map((r) => (
           <Line key={r.key} title={r.title} sub={`${r.detail} · ${chatIdentity(r.chat, me, userById).label}`} right={rowMoney(r)} onClick={() => open(r.chat, r.message)} />
         ))}
       </div>
@@ -317,7 +318,7 @@ function Balances({ w, d, me, sheet, open }: BodyProps) {
 
 function Needs({ w, d, me, open }: BodyProps) {
   const n = d.needsEntries.length;
-  if (n === 0) return <div className={g.col}><Big tone="var(--ok)">0</Big><Empty done>Nothing is waiting on you.</Empty></div>;
+  if (n === 0) return <div className={g.col}><Big tone="var(--ok)">0</Big><Empty done>Nothing needs you.</Empty></div>;
   const parts = NEEDS.map((c) => ({ value: d.needsCounts[c], color: NEEDS_TONE[c] }));
   const kinds = NEEDS.filter((c) => d.needsCounts[c]).map((c) => `${d.needsCounts[c]} ${NEEDS_WORDS[c]}`);
   const list = (count: number) => (
@@ -435,7 +436,7 @@ function Polls({ w, d, now, me, open }: BodyProps) {
 }
 
 function Plans({ w, d, now, open }: BodyProps) {
-  if (d.plans.length === 0) return <Empty>Plans from your chats show up here.</Empty>;
+  if (d.plans.length === 0) return <Empty>Plans from your chats appear here.</Empty>;
   if (w.view === "next") {
     const stops = d.plans.flatMap((p) => p.next.map((x) => ({ ...x, plan: p }))).sort((a, b) => a.at - b.at);
     if (stops.length === 0) return <Empty done>Every stop is done.</Empty>;
@@ -486,7 +487,7 @@ function Tasks({ w, d, now, me, open }: BodyProps) {
   const { todo, inProgress, done } = d.byStage;
   const total = todo + inProgress + done;
   const mine = d.boardTasks.filter((t) => t.task.assignee === me && t.stage !== "done");
-  if (total === 0) return <Empty>Tasks assigned to you, on any board, show up here.</Empty>;
+  if (total === 0) return <Empty>Tasks assigned to you appear here.</Empty>;
 
   if (w.view === "due") {
     const dated = mine.filter((t) => t.task.due !== null).sort((a, b) => a.task.due! - b.task.due!);
@@ -621,7 +622,7 @@ export function groupBoardTasks(all: BoardTask[], view: string, now: number): Bo
 function Boards({ w, d, now, open }: BodyProps) {
   const all = w.board ? d.boardTasks.filter((t) => t.boardKey === w.board) : d.boardTasks;
   const boards = w.board ? d.boards.filter((b) => b.key === w.board) : d.boards;
-  if (all.length === 0) return <Empty>Tasks on your boards show up here.</Empty>;
+  if (all.length === 0) return <Empty>Tasks on your boards appear here.</Empty>;
   const openCount = all.filter((t) => t.stage !== "done").length;
   const groups = groupBoardTasks(all, w.view, now);
   const taskLine = (t: BoardTask, right?: ReactNode) => (
@@ -832,7 +833,7 @@ export function BoardsSheet({ tasks, view, title, now, onOpen, onClose }: {
 
 function Checklists({ w, d, open }: BodyProps) {
   const list = w.view === "all" ? d.checklistList : d.openChecklists;
-  if (d.checklistList.length === 0) return <Empty>Checklists from your chats show up here.</Empty>;
+  if (d.checklistList.length === 0) return <Empty>Checklists from your chats appear here.</Empty>;
   const overall = pct(d.listDone, d.listTotal);
   const row = (it: (typeof list)[number]) => {
     const done = it.message.card.items.filter((i) => i.doneBy).length;
@@ -890,7 +891,7 @@ function Next({ w, d, now, open }: BodyProps) {
   const live = first.at <= now;
   const hero = (
     <button className={g.colBtn} onClick={tap(() => open(first.chat, first.message))}>
-      <b className={`${g.countdown} ${live ? g.countdownLive : ""}`}>{live && <i className={g.liveDot} aria-hidden="true" />}{countdown(first.at, now, isReminder(first))}</b>
+      <b className={`${g.countdown} ${live ? g.countdownLive : ""}`}>{live && <i className={g.liveDot} aria-hidden="true" />}<span>{countdown(first.at, now, isReminder(first))}</span></b>
       <b className={g.clampBig}>{first.title}</b>
       <span className={g.cap}>{dayLabel(first.at, now)}{first.timed ? ` · ${clock(first.at)}` : ""}</span>
     </button>
@@ -1030,7 +1031,7 @@ function Messages({ w, d, me, now, openChat = NO_CHAT }: BodyProps) {
   const words = st.whose === "mine" ? "your messages" : st.whose === "others" ? "messages from others" : "messages";
   if (w.view === "chats" && st.byPerson) {
     // One chat: who talks most in it.
-    if (st.talkers.length === 0) return <Empty>No messages here in the last seven days.</Empty>;
+    if (st.talkers.length === 0) return <Empty>No messages here in the last 7 days.</Empty>;
     const max = st.talkers[0].n;
     const go = inChat ? () => openChat(inChat) : undefined;
     if (w.size === "small") {
@@ -1052,7 +1053,7 @@ function Messages({ w, d, me, now, openChat = NO_CHAT }: BodyProps) {
     );
   }
   if (w.view === "chats") {
-    if (st.chats.length === 0) return <Empty>No {words} in the last seven days.</Empty>;
+    if (st.chats.length === 0) return <Empty>No {words} in the last 7 days.</Empty>;
     const max = st.chats[0].n;
     if (w.size === "small") {
       const top = st.chats[0];

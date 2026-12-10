@@ -630,20 +630,20 @@ const failing = new Map<string, { before: Mind; fns: ((m: Mind) => Mind)[]; time
 export function failureText({ change, offline }: { change: MindChange; offline: boolean }) {
   if (offline) {
     const needs: Partial<Record<MindChange, string>> = {
-      move: "Moving", delete: "Deleting", deleteCollection: "Deleting a collection", collection: "Making a collection",
-      share: "Sharing", publish: "Publishing",
+      move: "move", delete: "delete", deleteCollection: "delete a collection", collection: "make a collection",
+      share: "share", publish: "publish",
     };
-    return `You’re offline. ${needs[change] ?? "Changing things"} needs a connection.`;
+    return `Can’t ${needs[change] ?? "save changes"} while offline.`;
   }
   const failed: Partial<Record<MindChange, string>> = {
     move: "Couldn’t move it. It’s back where it was.",
     delete: "Couldn’t delete it. It’s back.",
     deleteCollection: "Couldn’t delete the collection. It’s back.",
     collection: "Couldn’t make the collection.",
-    share: "Couldn’t change the sharing. It’s back as it was.",
+    share: "Couldn’t change sharing. It’s back as it was.",
     publish: "Couldn’t update Explore. It’s back as it was.",
   };
-  return failed[change] ?? "Couldn’t save your change. It’s back as it was.";
+  return failed[change] ?? "Couldn’t save. It’s back as it was.";
 }
 
 /**

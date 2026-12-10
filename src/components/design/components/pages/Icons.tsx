@@ -25,7 +25,7 @@ export default function IconsPage() {
       <Preview code={USAGE} minHeight={420} align="start"><IconGrid /></Preview>
 
       <Source slug="icons">
-        <p>Every icon is Tabler&apos;s outline set (MIT), wrapped once in <Code>Icons.tsx</Code> so the whole app shares one line weight. Click an icon above to copy its name.</p>
+        <p>Every icon is Tabler&apos;s outline set (MIT), wrapped once in <Code>Icons.tsx</Code> so the whole app shares one line weight. Select an icon above to copy its name.</p>
       </Source>
       <Usage slug="icons" code={USAGE}>
         <p>Icons draw in <Code>currentColor</Code> and are <Code>aria-hidden</Code>: colour them with the text around them, and name the button they sit in.</p>

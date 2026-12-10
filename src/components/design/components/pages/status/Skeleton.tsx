@@ -45,7 +45,7 @@ export default function SkeletonPage() {
       </Section>
 
       <Section title="Mind home">
-        <p>The folder cards, as many as there were last time, so the page doesn&apos;t grow when they arrive.</p>
+        <p>The collection cards, as many as there were last time, so the page doesn&apos;t grow when they arrive.</p>
         <Preview code={FOLDERS} minHeight={460} align="start"><SkeletonOf kind="folders" /></Preview>
       </Section>
 
@@ -92,7 +92,7 @@ export default function SkeletonPage() {
           ["className", "string", "—", "Extra class, for placing it."],
         ]} />
         <ApiTable name="RowSkeleton" props={[["rows", "number", "4", "How many rows."]]} />
-        <ApiTable name="FolderSkeleton" props={[["count", "number", "6", "How many folder cards: as many as last time."]]} />
+        <ApiTable name="FolderSkeleton" props={[["count", "number", "6", "How many collection cards: as many as last time."]]} />
         <p>ExploreSkeleton, BookSkeleton, VideoSkeleton and SharedSkeleton take no props.</p>
       </Section>
     </>

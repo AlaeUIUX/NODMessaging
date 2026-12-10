@@ -7,7 +7,7 @@ export const STATUS: CompPage[] = [
     slug: "toast",
     title: "Toast",
     group: "Feedback",
-    description: "A short note at the foot of the screen after you did something: what happened, and at most two things to do next.",
+    description: "A one-line note at the foot of the screen after an action: what happened, and at most two things to do next.",
     source: "src/components/chat/ChatView.tsx",
     importFrom: `import { useChatUi } from "@/components/chat/ui"`,
     styles: "chat.module.css · .toast .toastActions .toastBtn .toastLeaving",
@@ -115,9 +115,10 @@ export const STATUS: CompPage[] = [
     slug: "block-bar",
     title: "Block bar",
     group: "Data",
-    description: "A count per kind as blocks side by side, each as wide as its share: what's waiting on you.",
+    description: "A count per kind as blocks side by side, each as wide as its share: what needs you.",
     source: "src/components/chat/AnalyticsParts.tsx",
-    importFrom: `import { NeedsBlocks, BLUE, BLUE_INK } from "@/components/chat/AnalyticsParts"`,
+    importFrom: `import { NeedsBlocks } from "@/components/chat/AnalyticsParts"
+import { NEEDS, NEEDS_TONE, NEEDS_INK } from "@/components/chat/Analytics"`,
     styles: "activity.module.css · .blocks",
   },
   {

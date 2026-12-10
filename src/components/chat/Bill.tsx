@@ -147,7 +147,7 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
       blob = await downscaleImage(file);
     } catch {
       keepPhoto(null);
-      setScan({ phase: "failed", notSetUp: false, message: "That photo couldn’t be opened. Try a JPEG or PNG." });
+      setScan({ phase: "failed", notSetUp: false, message: "Couldn’t open that photo. Use a JPEG or PNG." });
       return;
     }
     keepPhoto(blob);
@@ -160,11 +160,11 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
       const json = await res.json().catch(() => null);
       if (ctl.signal.aborted) return;
       if (res.status === 501) {
-        setScan({ phase: "failed", notSetUp: true, message: "Receipt reading isn’t set up on this server yet" });
+        setScan({ phase: "failed", notSetUp: true, message: "Receipt reading isn’t available yet." });
         return;
       }
       if (!res.ok || !json?.items) {
-        setScan({ phase: "failed", notSetUp: false, message: json?.message ?? "That receipt couldn’t be read." });
+        setScan({ phase: "failed", notSetUp: false, message: json?.message ?? "Couldn’t read that receipt." });
         return;
       }
       setDraft(fromReceipt(json as ReceiptResult));
@@ -172,7 +172,7 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
       setStep("review");
     } catch {
       if (ctl.signal.aborted) return;
-      setScan({ phase: "failed", notSetUp: false, message: "Couldn’t reach the receipt reader." });
+      setScan({ phase: "failed", notSetUp: false, message: "Couldn’t connect to the receipt reader." });
     } finally {
       if (request.current === ctl) request.current = null;
     }
@@ -273,7 +273,11 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
       title={titles[step]}
       onClose={onClose}
       onClosing={stopReading}
-      action={step === "split" ? { label: "Send", disabled: !card, onClick: send } : undefined}
+      // The step's action lives in the top bar, as in the plan and event forms: always in reach, never over
+      // the form or above the keyboard. The button at the end of the form says the same, with the why.
+      action={step === "split" ? { label: "Send", disabled: !card, onClick: send }
+        : step === "review" ? { label: "Next", disabled: !reviewOk, onClick: () => setStep("split"), keepOpen: true }
+          : undefined}
     >
       {(close) => (
         <div ref={rootRef} className={s.flow}>
@@ -294,7 +298,7 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
               <div className={s.hero}>
                 <span className={s.heroIcon} aria-hidden="true"><IconReceipt size={26} /></span>
                 <b>Snap the receipt, split it fairly</b>
-                <p>NOD reads the lines. Everyone taps what they had, and tax and tip follow each share.</p>
+                <p>nod reads the lines. Everyone taps what they had; tax and tip follow each share.</p>
               </div>
               <div className={s.options}>
                 {draft && (
@@ -347,7 +351,7 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
                 <div className={s.scanFail} role="alert">
                   <span className={s.failIcon} aria-hidden="true"><IconAlert size={20} /></span>
                   <b>{scan.message}</b>
-                  <p>{scan.notSetUp ? "You can type it in instead, with the photo beside you, or try the sample." : "Try another photo, or type it in instead."}</p>
+                  <p>{scan.notSetUp ? "Type it in instead, or try the sample." : "Try another photo, or type it in instead."}</p>
                   <button className={styles.primaryWide} onClick={enterManually}>Enter it yourself</button>
                   {scan.notSetUp
                     ? <button className={styles.secondaryWide} onClick={trySample}>Use the sample receipt</button>
@@ -600,7 +604,7 @@ export function BillCardView({ message, card, interactive }: { message: Message;
             ui.closeSheet();
             ui.toast(`Paid ${amount} to ${payer.name}`);
           }} />
-          <p className={styles.demoNote}>Demo payments — no real money moves.</p>
+          <p className={styles.demoNote}>Demo payments. No real money moves.</p>
         </div>
       </Sheet>,
     );

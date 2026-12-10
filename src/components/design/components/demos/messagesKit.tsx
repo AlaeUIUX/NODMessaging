@@ -6,7 +6,9 @@ import { ChatUiProvider, useChatUi, type ChatUi } from "@/components/chat/ui";
 import { MediaGrid, MediaViewer, ReceiptSheet } from "@/components/chat/MediaViewer";
 import ReactionSheet from "@/components/chat/ReactionSheet";
 import { isGrouped } from "@/lib/chat/store";
-import type { Attachment, Message } from "@/lib/chat/types";
+import type { Attachment, AvatarTone, Message } from "@/lib/chat/types";
+import Avatar from "@/components/chat/Avatar";
+import styles from "@/components/chat/chat.module.css";
 import { ChatScreen, Sandbox } from "../Sandbox";
 import k from "./messages.module.css";
 
@@ -79,6 +81,19 @@ export function openMedia(ui: ChatUi, message: Message, index: number | "all") {
   else view(index);
 }
 
+/** A chat's header, over the status bar, as the app's glass bar is. */
+export function ChatHead({ glyph, tone, photo, name, sub }: { glyph: string; tone: AvatarTone; photo?: string; name: string; sub: string }) {
+  return (
+    <>
+    <div className={`${styles.edgeTop} ${k.edgeTop}`} />
+    <header className={k.head}>
+      <Avatar glyph={glyph} tone={tone} photo={photo} size={34} shape="circle" />
+      <span><b>{name}</b><small>{sub}</small></span>
+    </header>
+    </>
+  );
+}
+
 /** Where a message sits in its run, as the thread works it out. */
 function positions(list: Message[]): BubblePos[] {
   return list.map((m, i) => {
@@ -102,23 +117,27 @@ function gap(prev: Message | undefined, m: Message, pos: BubblePos) {
  * puts them on a phone screen, so the sheets they open (reactions, read by,
  * photos) have a screen to cover.
  */
-export function Bubbles({ make, group = true, status, phone, height = 520, wide, open }: {
+export function Bubbles({ make, group = true, status, phone, wide, open }: {
   make: (now: number) => Message[];
   group?: boolean;
   /** Message ids that show their delivery line. */
   status?: string[];
   phone?: boolean;
-  height?: number;
   wide?: boolean;
   /** Opens a sheet on one message once it's up: its reactions, who read it, or its photos. */
   open?: { kind: "reactions" | "receipts" | "photos"; id: string };
 }) {
   const mounted = useMounted();
-  if (!mounted) return <div style={{ width: phone ? 340 : 360, maxWidth: "100%", height: phone ? height : 160 }} aria-hidden="true" />;
+  if (!mounted) return <div style={{ width: phone ? 402 : 360, maxWidth: "100%", height: phone ? 890 : 160 }} aria-hidden="true" />;
   return (
     <Sandbox>
       {phone ? (
-        <ChatScreen chatId="general" height={height}><Rows make={make} group={group} status={status} open={open} /></ChatScreen>
+        <ChatScreen chatId="general">
+          <div className={k.frame}>
+            <ChatHead glyph="NT" tone="ochre" name="NOD Team" sub="5 people" />
+            <div className={k.scroll}><Rows make={make} group={group} status={status} open={open} /></div>
+          </div>
+        </ChatScreen>
       ) : (
         <div className={k.bubbles} data-wide={wide || undefined}>
           <ChatScreen chatId="general" plain><Rows make={make} group={group} status={status} /></ChatScreen>

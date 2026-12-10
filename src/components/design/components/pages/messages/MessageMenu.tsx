@@ -51,7 +51,7 @@ export default function MessageMenuPage() {
       <Usage slug="message-menu" code={USAGE}>
         <p>
           It covers the chat screen, blurs it, and lifts a copy of the bubble to where it was. Pass the bubble&apos;s
-          rectangle and the screen&apos;s size, relative to the screen; it nudges the copy just enough to fit the
+          rectangle and the screen&apos;s size, relative to the screen; it nudges the copy as little as it can to fit the
           reactions above and the actions below. Set <Code>focused</Code> on the row while it&apos;s open, so the original
           hides under the copy. Every action closes the menu first, then runs.
         </p>

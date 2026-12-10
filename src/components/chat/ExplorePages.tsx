@@ -37,7 +37,7 @@ export function creator(id: string): { name: string; tone: AvatarTone; photo?: s
   return { name: u.fullName, tone: u.tone, photo: u.photo, username: u.username };
 }
 export const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
-const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
+const things = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 const pictureOf = (item: PublicItem) => item.image ?? item.attachment?.url ?? item.attachment?.dataUrl ?? null;
 
 /** What a page can do: Explore holds the state and the stack of pages. */
@@ -318,7 +318,7 @@ export function CollectionStrip({ pc, added, onOpen, onCreator, holdProps }: {
   const c = creator(pc.by);
   return (
     <article className={`${x.colStrip} ${x.holdable}`} {...holdProps}>
-      <button className={x.colStripMain} onClick={onOpen} aria-label={`Look inside ${pc.name}`}>
+      <button className={x.colStripMain} onClick={onOpen} aria-label={`Open ${pc.name}`}>
         <Cover pc={pc} />
       </button>
       <div className={x.colStripText}>
@@ -621,7 +621,7 @@ function Page({ title, leaving, onBack, right, floating, children }: {
   return (
     <div className={`${styles.screen} ${styles.chatScreen} ${x.exPage} ${leaving ? styles.leaving : ""}`}>
       <header className={`${x.exBar} ${scrolled ? x.exBarOn : ""}`}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
         <b aria-hidden={!scrolled}>{title}</b>
         <span className={x.exBarRight}>{right}</span>
       </header>
@@ -701,7 +701,7 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
       title={pc.name}
       leaving={leaving}
       onBack={nav.back}
-      right={<button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => nav.share(pc.name)} aria-label="Share"><IconShare size={18} /></button>}
+      right={<button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.share(pc.name)} aria-label="Share"><IconShare size={18} /></button>}
       floating={(
         <div className={x.floatBar}>
           {own ? (
@@ -737,7 +737,7 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
       </div>
 
       {tags.length > 1 && (
-        <div ref={tagsRef} className={x.tagRow} role="group" aria-label="Narrow it down">
+        <div ref={tagsRef} className={x.tagRow} role="group" aria-label="Filter by tag">
           <button className={`${styles.chip} ${!tag ? styles.chipOn : ""}`} onClick={() => setTag(null)}>All {pc.items.length}</button>
           {tags.map((t) => (
             <button key={t} className={`${styles.chip} ${tag === t ? styles.chipOn : ""}`} onClick={() => setTag(tag === t ? null : t)}>{t.replace(/-/g, " ")}</button>
@@ -774,7 +774,7 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
       title={item.title || KIND_LABEL[item.kind]}
       leaving={leaving}
       onBack={nav.back}
-      right={<button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => nav.openCollection(from.id)} aria-label={`Open ${from.name}`}><IconMore size={18} /></button>}
+      right={<button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.openCollection(from.id)} aria-label={`Open ${from.name}`}><IconMore size={18} /></button>}
     >
       <div className={x.thingMedia} style={{ ["--tone" as string]: from.tone }}>
         {plain ? <div className={x.thingCard}><BlockView block={asBlock(item)} shape="detail" /></div> : <ThingFace item={item} big />}
@@ -782,7 +782,7 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
       {item.geo && item.image && <div className={x.thingMap}><MapPreview geo={item.geo} /></div>}
 
       <div className={x.thingActions}>
-        <button className={`${styles.circleBtn} ${x.thingRound}`} onClick={() => nav.send(item, from)} aria-label="Send to a chat"><IconShare size={18} /></button>
+        <button className={`${styles.iconBtn} ${x.thingRound}`} onClick={() => nav.send(item, from)} aria-label="Send to a chat"><IconShare size={18} /></button>
         {own ? <span className={x.thingOwn}>From your collection</span> : saved ? (
           <button className={`${x.saveBig} ${x.saveBigDone}`} onClick={() => nav.change(item, from)}>
             <IconCheck size={17} /> Saved to <Emoji char={saved.colEmoji} /> {saved.colName}
@@ -808,7 +808,7 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
         )}
         {item.url && (
           <a className={x.thingLink} href={item.geo ? `https://www.openstreetmap.org/?mlat=${item.geo.lat}&mlon=${item.geo.lng}#map=17/${item.geo.lat}/${item.geo.lng}` : item.url} target="_blank" rel="noreferrer">
-            {item.geo ? <><IconLocation size={15} /> Open the map</> : item.kind === "book" ? <><IconBook size={15} /> See the book</> : <><IconLink size={15} /> Open {item.source ?? "the link"}</>}
+            {item.geo ? <><IconLocation size={15} /> Open map</> : item.kind === "book" ? <><IconBook size={15} /> Open book</> : <><IconLink size={15} /> Open {item.source ?? "link"}</>}
           </a>
         )}
         <span className={x.savedBy}>
@@ -858,7 +858,7 @@ export function CreatorPage({ who, nav, leaving }: { who: string; nav: ExploreNa
   const list = collectionsBy(who);
   const me = who === nav.me;
   return (
-    <Page title={c.name} leaving={leaving} onBack={nav.back} right={<button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => nav.share(c.name)} aria-label="Share"><IconShare size={18} /></button>}>
+    <Page title={c.name} leaving={leaving} onBack={nav.back} right={<button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.share(c.name)} aria-label="Share"><IconShare size={18} /></button>}>
       <div className={x.creatorHead}>
         <Face id={who} size={88} />
         <h1>{c.name}</h1>
@@ -879,7 +879,7 @@ export function CreatorPage({ who, nav, leaving }: { who: string; nav: ExploreNa
             <small>{things(pc.items.length)}{pc.saves ? ` · ${count(pc.saves)} saves` : ""}</small>
           </button>
         ))}
-        {!list.length && <p className={styles.emptyInbox}>Nothing public yet.</p>}
+        {!list.length && <p className={styles.emptyInbox}>No published collections yet.</p>}
       </div>
     </Page>
   );
@@ -912,7 +912,7 @@ export function InterestsSheet({ initial, onDone, onClose }: { initial: string[]
               </div>
             </div>
           ))}
-          <button className={x.skip} onClick={() => close(() => onDone([]))}>Skip for now</button>
+          <button className={x.skip} onClick={() => close(() => onDone([]))}>Skip</button>
         </>
       )}
     </Sheet>

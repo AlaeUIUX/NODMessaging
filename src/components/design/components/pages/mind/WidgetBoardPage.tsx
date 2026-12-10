@@ -40,7 +40,7 @@ export default function WidgetBoardPage() {
       </Usage>
 
       <Section title="Editing">
-        <p>Edit widgets (or Edit dashboard from the menu) makes every widget jiggle and gives it three tools: the grip to move it (arrow keys work too), the sliders to edit it, and minus to remove it. In edit mode a short press picks a widget up, so a swipe still scrolls.</p>
+        <p>Edit widgets (or Edit Dashboard from the menu) makes every widget jiggle and gives it three tools: the grip to move it (arrow keys work too), the sliders to edit it, and minus to remove it. In edit mode a short press picks a widget up, so a swipe still scrolls.</p>
         <Preview code={EDIT} minHeight={740}><Dashboard startEditing /></Preview>
       </Section>
 
@@ -65,7 +65,7 @@ export default function WidgetBoardPage() {
           ["scroll", "RefObject<HTMLElement>", "—", "What scrolls, so a carried widget can scroll it near the edges."],
           ["render", "(w: Widget) => ReactNode", "—", "What's inside each one: a WidgetBody."],
           ["titleOf", "(w: Widget) => string", "—", "Its name in its header."],
-          ["fresh", "string | null", "—", "Just added: it pops in."],
+          ["fresh", "string | null", "—", "Newly added: it pops in."],
           ["onTap", "(w: Widget) => void", "—", "Tapped, not editing: open its list."],
           ["onMenu", "(w: Widget, el: HTMLElement) => void", "—", "Held: open its hold menu from el."],
           ["closeMenu", "() => void", "—", "A hold turned into a drag: close the menu."],

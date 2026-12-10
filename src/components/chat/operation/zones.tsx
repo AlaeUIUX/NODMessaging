@@ -281,9 +281,9 @@ export function ZoneMenu({ groupId, zoneId, onClose }: { groupId: string; zoneId
 
 const STATUS_OPTIONS: { id: ZoneStatus; text: string }[] = [
   { id: "ok", text: "Running as planned" },
-  { id: "busy", text: "Coping, but stretched: keep an eye on it" },
-  { id: "issue", text: "Something is wrong here" },
-  { id: "closed", text: "Not in use right now" },
+  { id: "busy", text: "Stretched: needs watching" },
+  { id: "issue", text: "Something’s wrong here" },
+  { id: "closed", text: "Not in use" },
 ];
 
 export function StatusSheet({ groupId, zoneId, onClose }: { groupId: string; zoneId: string; onClose: () => void }) {
@@ -302,7 +302,7 @@ export function StatusSheet({ groupId, zoneId, onClose }: { groupId: string; zon
               key={x.id}
               className={p.menuItem}
               aria-pressed={current === x.id}
-              onClick={() => close(() => { if (x.id !== current) { act.setZoneStatus(z.id, x.id); ui.toast(`${z.code} set to ${STATUS_LABEL[x.id]}`); } })}
+              onClick={() => close(() => { if (x.id !== current) { act.setZoneStatus(z.id, x.id); ui.toast(`${z.code} set to ${STATUS_LABEL[x.id]}.`); } })}
             >
               <StatusChip status={x.id} />
               <span className={p.menuText}>{x.text}</span>
@@ -352,7 +352,7 @@ export function AssignSheet({ groupId, zoneId, onClose }: { groupId: string; zon
         disabled: !picked.length,
         onClick: () => {
           picked.forEach((u) => act.assign(u, zoneId));
-          ui.toast(`Move request sent to ${picked.length} · ${z.code}`);
+          ui.toast(`Move to ${z.code} sent to ${picked.length === 1 ? userById(picked[0]).name : `${picked.length} people`}.`);
         },
       }}
     >
@@ -373,7 +373,7 @@ export function AssignSheet({ groupId, zoneId, onClose }: { groupId: string; zon
           {notIn.map((u) => <PickRow key={u} o={o} userId={u} on={picked.includes(u)} why="On shift · not checked in" onClick={() => toggle(u)} />)}
         </div>
       </>}
-      {!list.length && !notIn.length && <p className={p.emptyBox}>Nobody to send right now: everyone else is Command, a lead or already here.</p>}
+      {!list.length && !notIn.length && <p className={p.emptyBox}>No one to send. Everyone else is Command, a lead or already here.</p>}
     </Sheet>
   );
 }
@@ -395,7 +395,7 @@ export function ScanSheet({ groupId, onClose }: { groupId: string; onClose: () =
         <>
           <div className={p.scanner}>
             <span className={p.scanFrame}><IconQr size={40} /></span>
-            <small>Point at the QR code on the zone’s sign. Camera scanning comes later; pick the code you see.</small>
+            <small>Point at the QR code on the zone’s sign. Camera scanning isn’t available yet: pick the code you see.</small>
           </div>
           {o.op.zones.length ? (
             <div className={p.codesBig}>
@@ -406,7 +406,7 @@ export function ScanSheet({ groupId, onClose }: { groupId: string; onClose: () =
                   onClick={() => close(() => {
                     if (mine === z.id) return;
                     act.checkIn(z.id, "qr");
-                    ui.toast(`Checked in to ${z.code} · ${z.name}`);
+                    ui.toast(`Checked in to ${z.code} · ${z.name}.`);
                   })}
                   aria-label={`${z.code} ${z.name}${mine === z.id ? ", you're here" : ""}`}
                 >
@@ -432,7 +432,7 @@ export function WhereCard({ o }: { o: Op }) {
         <span className={p.whereIcon}><IconLocation size={19} /></span>
         <span className={p.whereMain}>
           <b>Not checked in</b>
-          <small>Check in where you are so Command can see you.</small>
+          <small>Check in so Command can see you.</small>
         </span>
         <button className={p.btnSm} onClick={() => ui.openSheet(<ScanSheet groupId={o.group.id} onClose={ui.closeSheet} />)}>
           <IconQr size={15} />Scan
@@ -548,7 +548,7 @@ export function MapLegend() {
       <span><i style={{ background: "var(--ink)" }} />Zone</span>
       <span><i style={{ background: "var(--bad-mark)" }} />Issue</span>
       <span><i style={{ background: "var(--ink-3)" }} />Closed</span>
-      <span>Size = people there</span>
+      <span>Size: people there</span>
     </div>
   );
 }
@@ -590,7 +590,7 @@ export function WhoHere({ o, zoneId }: { o: Op; zoneId: string }) {
             {g.ids.map((u) => (
               <span key={u} className={p.whoPerson} title={userById(u).fullName}>
                 <Av id={u} size={38} />
-                <small>{nameOf(u, o.me)}{u === lead && <em> · Lead</em>}</small>
+                <small>{nameOf(u, o.me)}{u === lead && <em>Lead</em>}</small>
               </span>
             ))}
           </div>
@@ -660,7 +660,7 @@ export function NewTaskSheet({ groupId, zoneId, onClose }: { groupId: string; zo
   const add = () => {
     if (!ready) return;
     act.addTask({ title: title.trim(), zoneId: zone, priority, dueMins: Number(due) });
-    ui.toast(`Added to ${z.code} · ${o.boardMessage?.card.name ?? "Ops board"}`);
+    ui.toast(`Added to ${o.boardMessage?.card.name ?? "Ops board"} for ${z.code}.`);
   };
   return (
     <Sheet title="New task" onClose={onClose} action={{ label: "Add", disabled: !ready, onClick: add }}>
@@ -675,7 +675,7 @@ export function NewTaskSheet({ groupId, zoneId, onClose }: { groupId: string; zo
             onKeyDown={(e) => { if (e.key === "Enter" && ready) close(add); }}
             aria-label="Task"
           />
-          {!o.boardMessage && <p className={p.sheetHint}>This Operation has no Ops board yet, so there’s nowhere to put tasks.</p>}
+          {!o.boardMessage && <p className={p.sheetHint}>No Ops board yet, so tasks can’t be added.</p>}
           <p className={p.label}>Zone</p>
           <div className={styles.chipGrid} role="radiogroup" aria-label="Zone">
             {o.op.zones.map((x) => (
@@ -703,8 +703,8 @@ export function FeedList({ o, filter = WHOLE_LOG }: { o: Op; filter?: LogFilter 
   const now = useNow(30_000);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const items = [...o.live.feed].reverse().filter((e) => passesLog(filter, e, now));
-  if (!o.live.feed.length) return <p className={p.emptyBox}>Nothing yet. Check-ins, requests, broadcasts and finished tasks show up here.</p>;
-  if (!items.length) return <p className={p.emptyBox}>Nothing in the log matches these filters.</p>;
+  if (!o.live.feed.length) return <p className={p.emptyBox}>Nothing yet. Check-ins, requests, broadcasts and finished tasks appear here.</p>;
+  if (!items.length) return <p className={p.emptyBox}>No results for these filters.</p>;
   return (
     <div className={p.log}>
       {logSections(items, now).map((sec, i) => {
@@ -768,7 +768,7 @@ function FeedRow({ o, e, now }: { o: Op; e: FeedEvent; now: number }) {
       body = <>{name(b.by)} {b.level === "critical" ? <span className={p.feedBad}>sent a critical alert</span> : "broadcast"} “{b.text}” <span className={p.feedMeta}>{rr.read}/{rr.aud} read</span></>;
       break;
     }
-    case "remind": actor = e.by; icon = <IconBell size={11} />; body = <>{name(e.by)} reminded {e.count} who hadn’t read</>; break;
+    case "remind": actor = e.by; icon = <IconBell size={11} />; body = <>{name(e.by)} reminded {e.count} {e.count === 1 ? "person" : "people"} who hadn’t read</>; break;
     case "task": actor = e.by; icon = <IconTask size={11} />; body = <>{name(e.by)} finished {e.title}{e.zoneId ? <> in {zl(e.zoneId)}</> : null}</>; break;
     case "day": {
       actor = e.by;
@@ -840,7 +840,7 @@ export function DayReport({ groupId, onClose }: { groupId: string; onClose: () =
     const to = hours(shift.to);
     const peak = Math.max(0, ...live.headcount.filter((h) => h.h !== "Now" && Number(h.h) >= from && Number(h.h) < to).map((h) => h.value));
     return shownIndex < liveIndex
-      ? `The ${shift.name.toLowerCase()} shift closed at ${shift.to}${peak ? ` · ${peak} on site at peak` : ""}. Requests, tasks and broadcasts are counted for the whole day under ${op.shifts[liveIndex]?.name ?? "the live shift"}.`
+      ? `The ${shift.name.toLowerCase()} shift closed at ${shift.to}${peak ? `, with ${peak} on site at peak` : ""}. Requests, tasks and broadcasts count for the whole day, under ${op.shifts[liveIndex]?.name ?? "the live shift"}.`
       : `The ${shift.name.toLowerCase()} shift starts at ${shift.from}.`;
   })() : null;
 
@@ -893,7 +893,7 @@ export function DayReport({ groupId, onClose }: { groupId: string; onClose: () =
             ))}
           </ol>
         </>}
-        <p className={p.sheetHint}>Export to PDF or CSV · Soon</p>
+        <p className={p.sheetHint}>Export to PDF or CSV isn’t available yet.</p>
       </>}
     </Sheet>
   );

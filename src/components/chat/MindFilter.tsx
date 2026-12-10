@@ -223,7 +223,7 @@ export function FilterMenu({ anchor, items, filter, onChange, onClose }: {
           <p className={styles.mindMenuHead}>Tags</p>
           {tags.length
             ? tags.map((t) => option(`t:${t}`, `#${t}`, f.tags.includes(t), () => set({ ...f, tags: flip(f.tags, t) })))
-            : <p className={styles.mindMenuNote}>No tags in here yet. Add them when you make something, or from its page.</p>}
+            : <p className={styles.mindMenuNote}>No tags here yet. Add them when you make an item, or from its page.</p>}
           <div className={styles.menuSep} />
           <p className={styles.mindMenuHead}>Modified</p>
           {SINCE.map((s) => option(`s:${s.id}`, s.label, f.since === s.id, () => set({ ...f, since: s.id })))}

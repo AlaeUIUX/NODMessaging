@@ -119,38 +119,38 @@ export function setPermission(kind: PermissionKind, state: PermissionState) {
 
 const COPY: Record<PermissionKind, { title: string; body: string; allow: string[]; icon: ReactNode }> = {
   notifications: {
-    title: "“NOD” Would Like to Send You Notifications",
-    body: "Reminders, mentions and replies arrive even when NOD is closed. You can change this any time in Settings.",
+    title: "“nod” Would Like to Send You Notifications",
+    body: "Reminders, mentions and replies arrive even when nod is closed. Change this any time in Settings.",
     allow: ["Allow"],
     icon: <IconBell size={26} />,
   },
   location: {
-    title: "Allow “NOD” to use your location?",
-    body: "Your location is only shared when you send it, and live sharing always ends on its own.",
+    title: "Allow “nod” to use your location?",
+    body: "Your location is shared only when you send it. Live sharing ends on its own.",
     allow: ["Allow Once", "Allow While Using App"],
     icon: <IconLocation size={26} />,
   },
   camera: {
-    title: "“NOD” Would Like to Access the Camera",
-    body: "Take photos and share them straight into a conversation.",
+    title: "“nod” Would Like to Access the Camera",
+    body: "Take photos and send them into a chat.",
     allow: ["OK"],
     icon: <IconCamera size={26} />,
   },
   contacts: {
-    title: "“NOD” Would Like to Access Your Contacts",
-    body: "NOD checks which of your contacts are here, so you can message them. Numbers stay private and nobody is told.",
+    title: "“nod” Would Like to Access Your Contacts",
+    body: "nod checks which of your contacts are on nod, so you can message them. Numbers stay private, and no one is told.",
     allow: ["OK"],
     icon: <IconUserGroup size={26} />,
   },
   photos: {
-    title: "“NOD” Would Like to Access Your Photos",
-    body: "Pick photos to share. NOD never uploads anything you don’t send.",
+    title: "“nod” Would Like to Access Your Photos",
+    body: "Pick photos to send. nod uploads only what you send.",
     allow: ["Allow Full Access", "Select Photos…"],
     icon: <IconImage size={26} />,
   },
   microphone: {
-    title: "“NOD” Would Like to Access the Microphone",
-    body: "Talk on the radio and dictate messages. NOD only listens while you hold the button.",
+    title: "“nod” Would Like to Access the Microphone",
+    body: "Talk on the radio and dictate messages. nod listens only while you hold the button.",
     allow: ["OK"],
     icon: <IconMic size={26} />,
   },
@@ -469,7 +469,7 @@ export function relative(ms: number) {
   const s = Math.round(Math.abs(ms) / 1000);
   if (s < 60) return `${s}s`;
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min`;
+  if (m < 60) return `${m}m`;
   const h = Math.round(m / 60);
   if (h < 48) return `${h}h`;
   return `${Math.round(h / 24)}d`;

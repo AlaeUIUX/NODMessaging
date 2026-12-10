@@ -62,7 +62,8 @@
 }
 .reqKindIssue { background: var(--bad-soft); color: var(--bad); }
 .reqTitle { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.reqTitle b { font: var(--t-headline); letter-spacing: -.01em; overflow-wrap: anywhere; }
+/* One line: the zone chip under it says where, the note says the rest. */
+.reqTitle b { font: var(--t-headline); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reqTitle small { font: var(--t-caption1); color: var(--ink-3); }
 .reqAge { padding-top: 2px; font: var(--t-caption1); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ageStale { color: var(--warn); font-weight: var(--w-emph); }

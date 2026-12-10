@@ -17,10 +17,11 @@ import inbox from "@/components/chat/inbox.module.css";
 import nav from "@/components/chat/nav.module.css";
 import type { ChatList } from "@/lib/chat/chatFlags";
 import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
+import { formatPhone } from "@/lib/chat/people";
 import { typingLine, useChat, userById } from "@/lib/chat/store";
 import type { Chat, DeliveryStatus } from "@/lib/chat/types";
+import { Phone } from "../Phone";
 import { ChatScreen, Sandbox } from "../Sandbox";
-import c from "../components.module.css";
 import b from "./browse.module.css";
 
 /* ---------------------------------------------------------------------------
@@ -161,11 +162,11 @@ function InboxList({ withHold }: { withHold: boolean }) {
 
   return (
     <div className={styles.rows}>
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const s = state[r.chat.id] ?? {};
         const shown = { ...r, alert: s.read ? 0 : r.alert, marked: s.read === false && r.alert === 0, tweak: { ...r.tweak, pinned: s.pinned ?? r.tweak.pinned } };
         return (
-          <div key={r.chat.id}>
+          <div key={r.chat.id} className={styles.rowEnter} style={{ ["--i" as string]: i }}>
             <SwipeRow
               onTap={() => ui.toast(`Opens ${nameOf(r.chat, me)}`)}
               onHold={(el) => {
@@ -186,13 +187,42 @@ function InboxList({ withHold }: { withHold: boolean }) {
   );
 }
 
+/* ---------------------------------------------------------------------------
+   The inbox screen, as Inbox.tsx lays it out, in the docs' phone
+--------------------------------------------------------------------------- */
+
+/**
+ * A phone with the sandbox's chats in it; sheets and toasts open on its screen.
+ * The app's screens draw their own status bar too: with the phone's on, theirs is emptied.
+ */
+export function InPhone({ children, statusBar = true }: { children: ReactNode; statusBar?: boolean }) {
+  return <Sandbox><Phone statusBar={statusBar} className={statusBar ? b.ownStatus : undefined}><ChatScreen plain>{children}</ChatScreen></Phone></Sandbox>;
+}
+
+/** The inbox screen: the header, the chips and the rows scrolling under them, the tab bar over the bottom. */
+function InboxFrame({ children, status, chips = true, dock = true }: { children: ReactNode; status?: ReactNode; chips?: boolean; dock?: boolean }) {
+  return (
+    <div className={`${styles.screen} ${styles.inboxScreen}`}>
+      {status}
+      <InboxHead />
+      <div className={styles.inboxBody}>
+        <div className={styles.inboxScroll}>
+          {chips && <Chips />}
+          {children}
+        </div>
+      </div>
+      {dock && <><div className={styles.edgeBottom} /><TabBar /></>}
+    </div>
+  );
+}
+
 export function InboxRowDemo() {
-  return <Sandbox><ChatScreen height={480}><InboxList withHold /></ChatScreen></Sandbox>;
+  return <InPhone><InboxFrame><InboxList withHold /></InboxFrame></InPhone>;
 }
 
 /** The preview line's states, one row each, nothing to swipe. */
 export function RowStatesDemo() {
-  return <Sandbox><ChatScreen height={460}><StaticRows /></ChatScreen></Sandbox>;
+  return <InPhone><InboxFrame chips={false}><StaticRows /></InboxFrame></InPhone>;
 }
 function StaticRows() {
   const { me } = useChat();
@@ -206,9 +236,18 @@ function StaticRows() {
   if (!rows) return <div className={b.loading} />;
   return (
     <div className={styles.rows}>
-      {rows.map((r) => (
-        <div key={r.chat.id} className={b.staticRow}><RowFace r={r} me={me} /></div>
-      ))}
+      {rows.map((r, i) => <StaticRow key={r.chat.id} r={r} me={me} i={i} />)}
+    </div>
+  );
+}
+
+/** A row with nothing to swipe: the SwipeRow's own classes, so it sits exactly as the inbox's rows do. */
+function StaticRow({ r, me, i = 0, rowRef }: { r: RowData & { tweak: Tweak }; me: string; i?: number; rowRef?: (el: HTMLDivElement | null) => void }) {
+  return (
+    <div className={styles.rowEnter} style={{ ["--i" as string]: i }}>
+      <div ref={rowRef} className={`${styles.inboxRowWrap} ${inbox.swipeWrap}`}>
+        <div className={`${styles.inboxRow} ${inbox.swipeRow}`}><RowFace r={r} me={me} /></div>
+      </div>
     </div>
   );
 }
@@ -258,14 +297,14 @@ function HoldOpener() {
   return (
     <>
       <div className={styles.rows}>
-        <div ref={setEl} className={b.staticRow}><RowFace r={r} me={me} /></div>
+        <StaticRow r={r} me={me} rowRef={setEl} />
       </div>
       <button type="button" className={`${styles.pillBtn} ${styles.glass} ${b.lowBtn}`} onClick={open}>Hold NOD Team</button>
     </>
   );
 }
 export function ChatHoldDemo() {
-  return <Sandbox><ChatScreen height={600}><HoldOpener /></ChatScreen></Sandbox>;
+  return <InPhone><InboxFrame chips={false} dock={false}><HoldOpener /></InboxFrame></InPhone>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -279,8 +318,8 @@ function Opener({ label, open }: { label: string; open: (ui: ReturnType<typeof u
 
 export function MoreSheetDemo() {
   return (
-    <Sandbox>
-      <ChatScreen height={460}>
+    <InPhone>
+      <InboxFrame chips={false} dock={false}>
         <StaticRows />
         <Opener
           label="More on Charles"
@@ -296,8 +335,8 @@ export function MoreSheetDemo() {
             />
           )}
         />
-      </ChatScreen>
-    </Sandbox>
+      </InboxFrame>
+    </InPhone>
   );
 }
 
@@ -324,7 +363,7 @@ function AddToList({ onClose }: { onClose: () => void }) {
   );
 }
 export function AddToListDemo() {
-  return <Sandbox><ChatScreen height={500}><StaticRows /><Opener label="Add Reema to a list" open={(ui) => <AddToList onClose={ui.closeSheet} />} /></ChatScreen></Sandbox>;
+  return <InPhone><InboxFrame chips={false} dock={false}><StaticRows /><Opener label="Add Reema to a list" open={(ui) => <AddToList onClose={ui.closeSheet} />} /></InboxFrame></InPhone>;
 }
 
 function NewList({ onClose }: { onClose: () => void }) {
@@ -342,7 +381,7 @@ function NewList({ onClose }: { onClose: () => void }) {
   );
 }
 export function ListSheetDemo() {
-  return <Sandbox><ChatScreen height={600}><StaticRows /><Opener label="New list" open={(ui) => <NewList onClose={ui.closeSheet} />} /></ChatScreen></Sandbox>;
+  return <InPhone><InboxFrame dock={false}><StaticRows /><Opener label="New list" open={(ui) => <NewList onClose={ui.closeSheet} />} /></InboxFrame></InPhone>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -394,71 +433,69 @@ function TabBar({ dots }: { dots?: Partial<Record<Tab, "unread" | "sort" | "requ
 
 export function TabBarDemo({ dots }: { dots?: boolean }) {
   return (
-    <div className={c.screen} style={{ height: 200 }}>
-      <div className={b.behind} aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => <span key={i} />)}
-      </div>
+    <InPhone>
+      <InboxFrame dock={false}><StaticRows /></InboxFrame>
       <div className={styles.edgeBottom} />
       <TabBar dots={dots ? { chats: "unread", mind: "sort" } : undefined} />
-    </div>
+    </InPhone>
   );
 }
 
-function Header() {
+/** The inbox's header: your avatar (Settings), "Your inbox", the plus and the search bar. */
+function InboxHead() {
   const { me } = useChat();
   const u = userById(me);
-  const [filter, setFilter] = useState("all");
   const mounted = useMounted();
+  return (
+    <header className={styles.profile}>
+      <div className={styles.profileRow}>
+        <div className={styles.profileId}>
+          <button type="button" className={`${styles.profileAvatar} ${styles.avatarBtn}`} aria-label="Settings">
+            {mounted && <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" />}
+            <span className={styles.orgBadge}><Logo size={12} /></span>
+          </button>
+          <div className={styles.profileText}>
+            <b>Your inbox</b>
+            <span>
+              <Mask src="/nod/phone.svg" w={12} h={12} />
+              {mounted ? formatPhone(u.phone) || (u.username ? `@${u.username}` : "") : ""}
+            </span>
+          </div>
+        </div>
+        <button type="button" className={styles.plusBtn} aria-label="New message">
+          <Mask src="/nod/plus.svg" w={16} h={16} />
+        </button>
+      </div>
+      <label className={styles.searchBar}>
+        <Mask src="/nod/search.svg" w={16} h={16} />
+        <input placeholder="Search chats" aria-label="Search chats" />
+      </label>
+    </header>
+  );
+}
+
+/** The filter chips at the top of the rows, with the plus for a new list. */
+function Chips() {
+  const [filter, setFilter] = useState("all");
   const chips = [{ id: "all", label: "All" }, { id: "unread", label: "Unread", badge: "3" }, { id: "favourites", label: "Favourites" }, { id: "dms", label: "DMs" }, { id: "groups", label: "Groups" }];
   return (
-    <div className={`${styles.screen}`}>
-      <StatusBar />
-      <header className={styles.profile}>
-        <div className={styles.profileRow}>
-          <div className={styles.profileId}>
-            <button type="button" className={`${styles.profileAvatar} ${styles.avatarBtn}`} aria-label="Settings">
-              {mounted && <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" />}
-              <span className={styles.orgBadge}><Logo size={12} /></span>
-            </button>
-            <div className={styles.profileText}>
-              <b>Your inbox</b>
-              <span>{mounted && u.username ? `@${u.username}` : ""}</span>
-            </div>
-          </div>
-          <button type="button" className={styles.plusBtn} aria-label="New message">
-            <Mask src="/nod/plus.svg" w={16} h={16} />
-          </button>
-        </div>
-        <label className={styles.searchBar}>
-          <Mask src="/nod/search.svg" w={16} h={16} />
-          <input placeholder="Search chats" aria-label="Search chats" />
-        </label>
-      </header>
-      <div className={styles.inboxBody}>
-        <div className={styles.inboxScroll}>
-          <div className={styles.chips} role="tablist">
-            {chips.map((x) => (
-              <button key={x.id} type="button" role="tab" aria-selected={filter === x.id} className={`${styles.chip} ${filter === x.id ? styles.chipOn : ""}`} onClick={() => setFilter(x.id)}>
-                {x.label}
-                {x.badge && <span className={styles.chipBadge}>{x.badge}</span>}
-              </button>
-            ))}
-            <button type="button" className={`${styles.chip} ${inbox.chipAdd}`} aria-label="New list"><IconPlus /></button>
-          </div>
-        </div>
-      </div>
+    <div className={styles.chips} role="tablist">
+      {chips.map((x) => (
+        <button key={x.id} type="button" role="tab" aria-selected={filter === x.id} className={`${styles.chip} ${filter === x.id ? styles.chipOn : ""}`} onClick={() => setFilter(x.id)}>
+          {x.label}
+          {x.badge && <span className={styles.chipBadge}>{x.badge}</span>}
+        </button>
+      ))}
+      <button type="button" className={`${styles.chip} ${inbox.chipAdd}`} aria-label="New list"><IconPlus /></button>
     </div>
   );
 }
+
 export function InboxHeaderDemo() {
-  return <Sandbox><div className={c.screen} style={{ height: 260 }}><Header /></div></Sandbox>;
+  return <InPhone><InboxFrame><StaticRows /></InboxFrame></InPhone>;
 }
 
+/** The app's own status bar, in place of the docs phone's. */
 export function StatusBarDemo({ left }: { left?: string }) {
-  return (
-    <div className={c.screen} style={{ height: 120 }}>
-      <StatusBar left={left} />
-    </div>
-  );
+  return <InPhone statusBar={false}><InboxFrame status={<StatusBar left={left} />}><StaticRows /></InboxFrame></InPhone>;
 }
-

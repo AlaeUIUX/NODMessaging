@@ -167,7 +167,7 @@ export default function NewChat({ onOpen, onClose, onInvite, onNewGroup, onNewOp
                 {!allowed && (
                   <button className={styles.actionRow} onClick={() => setAsking(true)}>
                     <span className={styles.actionIcon}><IconContacts size={20} /></span>
-                    <span className={styles.contactText}><b>Find people you know</b><small>Allow contacts to see who’s on NOD</small></span>
+                    <span className={styles.contactText}><b>Find people you know</b><small>Allow contacts to see who’s on nod</small></span>
                     <IconChevron size={16} />
                   </button>
                 )}
@@ -183,7 +183,7 @@ export default function NewChat({ onOpen, onClose, onInvite, onNewGroup, onNewOp
 
             {matches.length > 0 && (
               <>
-                <p className={styles.sheetLabel}>Contacts on NOD{!q ? ` · ${contacts.length}` : ""}</p>
+                <p className={styles.sheetLabel}>Contacts on nod{!q ? ` · ${contacts.length}` : ""}</p>
                 {q ? <div className={styles.listGroup}>{matches.map((u) => person(u, close))}</div> : Object.keys(byLetter).sort().map((letter) => (
                   <div key={letter}>
                     <p className={styles.letter}>{letter}</p>
@@ -193,25 +193,25 @@ export default function NewChat({ onOpen, onClose, onInvite, onNewGroup, onNewOp
               </>
             )}
             {!q && contacts.length === 0 && (
-              <p className={styles.sheetNote}>Nobody here yet. Allow contacts to find people you know, or search for someone’s @username or number.</p>
+              <p className={styles.sheetNote}>No contacts yet. Allow contacts, or search by @username or number.</p>
             )}
 
             {others.length > 0 && (
               <>
-                <p className={styles.sheetLabel}>More people on NOD</p>
+                <p className={styles.sheetLabel}>More people on nod</p>
                 <div className={styles.listGroup}>{others.map((u) => person(u, close, "Not in your contacts"))}</div>
               </>
             )}
 
             {invites.length > 0 && (
               <>
-                <p className={styles.sheetLabel}>Invite to NOD · {invites.length}</p>
+                <p className={styles.sheetLabel}>Invite to nod · {invites.length}</p>
                 <div className={styles.listGroup}>{invites.map(inviteRow)}</div>
               </>
             )}
 
             {q && !matches.length && !others.length && !invites.length && (
-              <p className={styles.emptyInbox}>No one matches “{query}”.</p>
+              <p className={styles.emptyInbox}>No results for “{query}”.</p>
             )}
           </>
         )}

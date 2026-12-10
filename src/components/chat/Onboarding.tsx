@@ -32,9 +32,9 @@ type Step = "welcome" | "phone" | "code" | "profile" | "contacts";
 
 const SLIDES = [
   { title: "Talk it through", body: "Chat one to one, or start a group for a team, a trip or a project.", art: <ArtChat /> },
-  { title: "Decide in the thread", body: "Polls, checklists, plans, boards and payments live right in the conversation.", art: <ArtPoll /> },
+  { title: "Decide in the chat", body: "Polls, checklists, plans, boards and requests live in the chat.", art: <ArtPoll /> },
   { title: "Keep what matters", body: "Save anything from a chat into Mind: your own collections of notes, links and to-dos, tagged so you find them again.", art: <ArtMind /> },
-  { title: "See what needs you", body: "Your dashboard gathers your spending, votes, tasks and what’s coming up this week.", art: <ArtDash /> },
+  { title: "See what needs you", body: "The Dashboard gathers your spending, polls, tasks and what’s coming up this week.", art: <ArtDash /> },
 ];
 
 /** The five people the demo started with; the EWC crew sits behind "More people…". */
@@ -164,7 +164,7 @@ export default function Onboarding({ mode, onDone, onCancel }: {
   }, [step, confirming]);
 
   return (
-    <div ref={root} className={`${styles.screen} ${s.onboarding} ${mode === "add" ? s.onboardingAdd : ""}`} role={mode === "add" ? "dialog" : undefined} aria-modal={mode === "add" || undefined} aria-label={mode === "add" ? "Add an identity" : "Welcome to NOD"}>
+    <div ref={root} className={`${styles.screen} ${s.onboarding} ${mode === "add" ? s.onboardingAdd : ""}`} role={mode === "add" ? "dialog" : undefined} aria-modal={mode === "add" || undefined} aria-label={mode === "add" ? "Add an identity" : "Welcome to nod"}>
       <StatusBar />
       <div key={step} className={`${s.step} ${back ? s.stepBack : ""}`}>
         {step === "welcome" && <Welcome onStart={() => go("phone")} />}
@@ -174,12 +174,12 @@ export default function Onboarding({ mode, onDone, onCancel }: {
             <nav className={s.nav}>
               {mode === "add"
                 ? <button className={s.navText} onClick={onCancel}>Cancel</button>
-                : <button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => go("welcome", true)} aria-label="Back"><IconBack /></button>}
+                : <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => go("welcome", true)} aria-label="Back"><IconBack /></button>}
             </nav>
             <div className={s.body}>
               <span className={s.medallion}><IconSmartphone size={30} /></span>
               <h1 className={s.title}>{mode === "add" ? "Add an identity" : "Your phone number"}</h1>
-              <p className={s.lede}>{mode === "add" ? "Sign in with another number. You can switch between them from Settings." : "We’ll text you a code to make sure it’s you."}</p>
+              <p className={s.lede}>{mode === "add" ? "Sign in with another number. Switch between them in Settings." : "We’ll text you a code to make sure it’s you."}</p>
               <div className={s.phoneBox}>
                 <button className={s.countryRow} onClick={() => setPicking(true)}>
                   <Emoji char={country.flag} />
@@ -209,7 +209,7 @@ export default function Onboarding({ mode, onDone, onCancel }: {
                 </div>
                 {/* The EWC crew: 24 more people, tucked away so the welcome stays short. */}
                 <details className={pp.obMore}>
-                  <summary>More people… <small>{OPS_CREW.length} on the EWC crew</small><IconChevronDown size={13} /></summary>
+                  <summary>More people <small>{OPS_CREW.length} on the EWC crew</small><IconChevronDown size={13} /></summary>
                   {CREW_GROUPS.map((g) => (
                     <div key={g.id} className={pp.obGroup} role="group" aria-label={g.name}>
                       <p className={pp.obLabel}>{g.name}</p>
@@ -225,7 +225,7 @@ export default function Onboarding({ mode, onDone, onCancel }: {
             </div>
             <footer className={s.foot}>
               <button className={styles.primaryWide} disabled={digits.length < 6} onClick={() => setConfirming(true)}>Continue</button>
-              <p className={s.fine}>By continuing you agree to NOD’s Terms and Privacy Policy.</p>
+              <p className={s.fine}>By continuing you agree to nod’s Terms and Privacy Policy.</p>
             </footer>
             {confirming && (
               <div className={s.confirmScrim} onClick={() => setConfirming(false)}>
@@ -260,7 +260,7 @@ export default function Onboarding({ mode, onDone, onCancel }: {
         {step === "code" && (
           <>
             <nav className={s.nav}>
-              <button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => go("phone", true)} aria-label="Back" disabled={ok}><IconBack /></button>
+              <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => go("phone", true)} aria-label="Back" disabled={ok}><IconBack /></button>
             </nav>
             <div className={s.body}>
               <span className={s.medallion}><IconMessage size={30} /></span>
@@ -302,12 +302,12 @@ export default function Onboarding({ mode, onDone, onCancel }: {
               <button
                 className={`${s.sms} ${styles.glassStrong}`}
                 onClick={() => { setTyped(code); setSms(false); verify(code); }}
-                aria-label={`Text message: your NOD code is ${code}. Tap to fill it in.`}
+                aria-label={`Text message: your nod code is ${code}. Tap to fill it in.`}
               >
                 <span className={s.smsIcon}><IconMessage size={16} /></span>
                 <span className={s.smsText}>
                   <b>Messages <small>now</small></b>
-                  <span>NOD code: {code.slice(0, 3)} {code.slice(3)}. Don’t share it with anyone.</span>
+                  <span>nod code: {code.slice(0, 3)} {code.slice(3)}. Don’t share it with anyone.</span>
                 </span>
               </button>
             )}
@@ -336,7 +336,7 @@ export default function Onboarding({ mode, onDone, onCancel }: {
               />
               <p className={s.idNote}>
                 <IconSmartphone size={14} />
-                <span>Your NOD ID is your number, <b>{formatPhone(phone)}</b>. Skip this and that’s what people see.</span>
+                <span>Your nod ID is your number, <b>{formatPhone(phone)}</b>. Skip this and that’s what people see.</span>
               </p>
             </div>
             <footer className={s.foot}>
@@ -351,10 +351,10 @@ export default function Onboarding({ mode, onDone, onCancel }: {
             <div className={s.body}>
               <span className={s.medallion}><IconUserGroup size={30} /></span>
               <h1 className={s.title}>Find people you know</h1>
-              <p className={s.lede}>NOD can check your contacts to show who’s already here. Numbers stay private, and nobody is told you joined.</p>
+              <p className={s.lede}>nod can check your contacts to show who’s already here. Numbers stay private, and nobody is told you joined.</p>
               {contactsOk && (
                 <div className={s.found}>
-                  <b>{known.length ? `${known.length} people you know are on NOD` : "None of your contacts are here yet"}</b>
+                  <b>{known.length ? (known.length === 1 ? "1 person you know is on nod" : `${known.length} people you know are on nod`) : "None of your contacts are here yet"}</b>
                   <div className={s.foundFaces}>
                     {known.slice(0, 6).map((u) => (
                       <span key={u.id}>
@@ -369,7 +369,7 @@ export default function Onboarding({ mode, onDone, onCancel }: {
             </div>
             <footer className={s.foot}>
               {contactsOk ? (
-                <button className={styles.primaryWide} onClick={finish}>Start using NOD</button>
+                <button className={styles.primaryWide} onClick={finish}>Start using nod</button>
               ) : (
                 <>
                   <button className={styles.primaryWide} onClick={() => (getPermission("contacts") === "granted" ? setContactsOk(true) : setAsking(true))}>Allow access</button>

@@ -8,6 +8,7 @@ import siteStyles from "@/components/brand/site.module.css";
 import { ThemeScript, useSiteTheme } from "@/components/brand/theme";
 import { IconCheck, IconClock, IconCopy, IconLink, IconListView } from "@/components/chat/Icons";
 import chat from "@/components/chat/chat.module.css";
+import { DocsPhoneProvider } from "./components/Phone";
 import { COMPONENTS, USED_GROUPS } from "./components/registry";
 import { DOC_PAGES, type DocGroup } from "./pages";
 import s from "./docs.module.css";
@@ -85,7 +86,7 @@ export default function DocsFrame({ fontClass, children }: { fontClass: string; 
             </div>
           </aside>
         )}
-        <main className={s.main} id="docs-main">{children}</main>
+        <main className={s.main} id="docs-main"><DocsPhoneProvider>{children}</DocsPhoneProvider></main>
         {!home && <Toc key={path} />}
       </div>
     </div>

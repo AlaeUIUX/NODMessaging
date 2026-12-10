@@ -137,13 +137,13 @@ export function RequestView({ groupId, request: r, compact, interactive = true }
       return;
     }
     act.decide(r.id, true, r.people);
-    ui.toast(r.kind === "move" ? "Move approved · waiting for answers" : `Approved · ${z.code}`);
+    ui.toast(r.kind === "move" ? "Move approved. Waiting for answers." : `${requestTitle(op, r)} approved.`);
   };
-  const decline = () => { act.decide(r.id, false); ui.toast("Declined"); };
+  const decline = () => { act.decide(r.id, false); ui.toast(`${requestTitle(op, r)} declined.`); };
   const answer = (accept: boolean) => {
     act.answer(r.id, accept);
-    if (!accept) { ui.toast("Command knows you can’t"); return; }
-    ui.toast(`Checked in to ${z.code} · ${z.name}`);
+    if (!accept) { ui.toast("Command knows you can’t go."); return; }
+    ui.toast(`Checked in to ${z.code} · ${z.name}.`);
     // Only to a zone channel that's there for me: one I can't see (or that was closed) would show nothing.
     const channel = info.channels.find((c) => c.id === z.channelId);
     if (channel && canSee(info, channel, me)) ui.switchChannel?.(z.channelId);
@@ -217,11 +217,11 @@ export function RequestView({ groupId, request: r, compact, interactive = true }
       {interactive && r.status === "approved" && (r.kind === "supplies" || r.kind === "issue") && mayDecide && (
         <div className={s.actions}>
           {r.kind === "issue" && live && zoneStatus(live, z.id) !== "issue" && (
-            <button className={s.btnGhost} onClick={() => { act.setZoneStatus(z.id, "issue"); ui.toast(`${z.code} set to Issue`); }}>
+            <button className={s.btnGhost} onClick={() => { act.setZoneStatus(z.id, "issue"); ui.toast(`${z.code} set to Issue.`); }}>
               <IconAlert size={16} />Set {z.code} to Issue
             </button>
           )}
-          <button className={s.btn} onClick={() => { act.markDone(r.id); ui.toast("Marked done"); }}><IconCheck size={16} />Mark done</button>
+          <button className={s.btn} onClick={() => { act.markDone(r.id); ui.toast("Marked done."); }}><IconCheck size={16} />Mark done</button>
         </div>
       )}
 
@@ -259,7 +259,7 @@ function ZoneRemoved({ op, request: r, me, compact, now }: { op: OperationInfo; 
         <span className={`${s.chip} ${done ? s.rs_done : s.rs_declined}`}>{done ? <><IconCheck size={11} />Done</> : "Closed"}</span>
       </div>
       {r.note && <p className={s.reqNote}>{r.note}</p>}
-      <p className={s.reqMeta}><IconInfo size={13} />{done ? "Its zone has since been removed" : "Its zone was removed, so nothing is left to do here"}</p>
+      <p className={s.reqMeta}><IconInfo size={13} />{done ? "Its zone has since been removed" : "Its zone was removed. Nothing left to do."}</p>
     </article>
   );
 }
@@ -304,7 +304,7 @@ export function ChoosePeople({ groupId, requestId, onClose }: { groupId: string;
         disabled: !open || !picked.length,
         onClick: () => {
           act.decide(requestId, true, picked);
-          ui.toast(`Approved · ${picked.length} asked to move to ${z?.code ?? "the zone"}`);
+          ui.toast(`Approved. ${picked.length === 1 ? firstName(picked[0]) : `${picked.length} people`} asked to move to ${z?.code ?? "the zone"}.`);
         },
       }}
     >
@@ -327,7 +327,7 @@ export function ChoosePeople({ groupId, requestId, onClose }: { groupId: string;
             ))}
           </div>
         ) : (
-          <p className={s.emptyBox}>Nobody checked in elsewhere right now. Ask a lead on the radio, or assign someone from the zone page.</p>
+          <p className={s.emptyBox}>No one is checked in elsewhere. Ask a lead on the radio, or assign someone from the zone page.</p>
         )}
       </>}
     </Sheet>
@@ -364,7 +364,7 @@ export function RequestSheet({ groupId, zoneId, kind: initial, onClose }: { grou
   const togglePhoto = async () => {
     if (photo) { setPhoto(false); return; }
     if (await ui.ask("camera")) setPhoto(true);
-    else ui.toast("Camera access is off");
+    else ui.toast("Camera access is off.");
   };
   const send = () => {
     if (!z) return;
@@ -374,7 +374,7 @@ export function RequestSheet({ groupId, zoneId, kind: initial, onClose }: { grou
       ...(kind === "issue" && photo ? { photo: true } : {}),
     });
     const lead = z.leadId && z.leadId !== me && kind !== "staff" ? firstName(z.leadId) : null;
-    ui.toast(lead ? `Sent to ${lead} and Command` : "Sent to Command");
+    ui.toast(lead ? `Sent to ${lead} and Command.` : "Sent to Command.");
   };
 
   return (
@@ -409,14 +409,14 @@ export function RequestSheet({ groupId, zoneId, kind: initial, onClose }: { grou
         </button>
       )}
       <div className={s.field}>
-        <span>Urgency<small>Urgent goes to the top of Command’s queue</small></span>
+        <span>Urgency<small>Urgent goes first</small></span>
         <Segmented<OpRequest["urgency"]>
           value={urgency}
           onChange={(v) => { setUrgency(v); setUrgencyTouched(true); }}
           options={[{ id: "normal", label: "Normal" }, { id: "urgent", label: "Urgent" }]}
         />
       </div>
-      <p className={s.hint}><IconCloud size={14} />Bad signal? It’s queued on your phone and sends when you’re back.</p>
+      <p className={s.hint}><IconCloud size={14} />Bad signal? It waits on your phone and sends when you’re back.</p>
     </Sheet>
   );
 }
@@ -437,9 +437,9 @@ export function BroadcastView({ groupId, broadcast: b, interactive = true }: { g
   const everyone = aud > 0 && read >= aud;
   const remind = () => {
     const n = act.remind(b.id);
-    ui.toast(n ? `Reminded ${n} ${n === 1 ? "person" : "people"}` : "Everyone has read it");
+    ui.toast(n ? `Reminded ${n} ${n === 1 ? "person" : "people"}.` : "Everyone has read it.");
   };
-  const gotIt = () => { act.ack(b.id); ui.toast("Command can see you’ve read it"); };
+  const gotIt = () => { act.ack(b.id); ui.toast("Command sees you’ve read it."); };
 
   return (
     <article className={`${s.bc} ${critical ? s.bcCritical : ""}`} aria-label={critical ? "Critical broadcast" : "Broadcast"}>
@@ -460,7 +460,7 @@ export function BroadcastView({ groupId, broadcast: b, interactive = true }: { g
       {b.reminded && !everyone && <p className={s.reqMeta}>Reminded {agoText(now - b.reminded)}</p>}
       {interactive && forMe && !b.acks[me] && (
         <div className={s.bcAck}>
-          <span>{critical ? "Critical: needs your Got it" : "Let Command know you’ve read it"}</span>
+          <span>{critical ? "Critical: tap Got it" : "Let Command know you’ve read it"}</span>
           <button className={s.btnSm} onClick={gotIt}><IconCheck size={14} />Got it</button>
         </div>
       )}
@@ -489,7 +489,7 @@ export function BroadcastSheet({ groupId, onClose }: { groupId: string; onClose:
 
   const send = () => {
     act.sendBroadcast(text.trim(), level, audience);
-    ui.toast(level === "critical" ? "Critical broadcast sent · breaks through mute" : `Broadcast sent to ${reach}`);
+    ui.toast(`${level === "critical" ? "Critical broadcast" : "Broadcast"} sent to ${reach} ${reach === 1 ? "person" : "people"}.`);
   };
 
   return (
@@ -537,7 +537,7 @@ export function BroadcastSheet({ groupId, onClose }: { groupId: string; onClose:
         <Segmented<OpBroadcast["level"]> value={level} onChange={setLevel} options={[{ id: "normal", label: "Normal" }, { id: "critical", label: "Critical" }]} />
         {level === "critical"
           ? <p className={s.criticalNote}><IconAlert size={15} />Full screen on every phone it reaches. Ignores mute and Do Not Disturb, and stays until each person taps Got it.</p>
-          : <p className={s.hint}><IconFlag size={14} />Posts in #broadcasts and notifies, unless someone has muted the Operation.</p>}
+          : <p className={s.hint}><IconFlag size={14} />Posts in #broadcasts and notifies everyone who hasn’t muted the Operation.</p>}
       </>}
     </Sheet>
   );

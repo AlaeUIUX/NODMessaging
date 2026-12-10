@@ -296,7 +296,7 @@ export function TicTacToeCard({ message, card, interactive }: { message: Message
   }, [botsTurn, boardKey]);
 
   const status = result
-    ? result.winner === "draw" ? "It's a draw" : `${nameOf(result.winner, me)} ${result.winner === me ? "win" : "wins"}!`
+    ? result.winner === "draw" ? "It's a draw" : `${nameOf(result.winner, me)} ${result.winner === me ? "win" : "wins"}`
     : turn === null ? (me === x ? "Waiting for someone to join…" : "Tap a square to join as O")
     : turn === me ? "Your move"
     : `${nameOf(turn, me)} ${bot && turn === bot ? "is thinking…" : "to move"}`;
@@ -422,7 +422,7 @@ export function WheelCard({ message, card, interactive }: { message: Message; ca
             <b>{card.options[last.index]}</b> · spun by {nameOf(last.by, me)}
           </span>
         ) : (
-          <span>{spinning ? "Round and round…" : "Nobody has spun yet"}</span>
+          <span>{spinning ? "Spinning…" : "No spins yet"}</span>
         )}
         {card.spins.length > 1 && !spinning && <span className={styles.cardMuted}>{card.spins.length} spins</span>}
       </div>
@@ -520,7 +520,7 @@ export function ArtifactGallery({ onPick, onClose }: { onPick: (k: ArtifactKind)
         <>
           <div className={styles.galleryHero}>
             <span className={styles.galleryBadge}><IconSparkles size={16} /></span>
-            <p>Little apps that live inside a message. Built by NOD today, and by the community next.</p>
+            <p>Small apps that live inside a message. Built by nod today, by the community next.</p>
           </div>
 
           <p className={styles.sheetLabel}>Ready to play</p>
@@ -555,7 +555,7 @@ export function ArtifactGallery({ onPick, onClose }: { onPick: (k: ArtifactKind)
             })}
           </div>
           <p className={styles.sheetNote}>
-            Artifacts are tiny web apps with shared state. Publish one, and anyone can drop it into a chat.
+            Artifacts are tiny web apps with shared state. Publish one, and anyone can send it into a chat.
           </p>
         </>
       )}

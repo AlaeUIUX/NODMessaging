@@ -62,7 +62,7 @@ export function AvatarPicker({ draft, onChange, tones = true }: { draft: Profile
       {draft.photo ? (
         <button className={s.textBtn} onClick={() => onChange({ photo: undefined })}>Remove photo</button>
       ) : !tones ? (
-        <button className={s.textBtn} onClick={() => fileRef.current?.click()}>Upload a photo</button>
+        <button className={s.textBtn} onClick={() => fileRef.current?.click()}>Add a photo</button>
       ) : (
         <div className={s.tones} role="radiogroup" aria-label="Avatar colour">
           {(Object.keys(TONES) as AvatarTone[]).map((t) => (

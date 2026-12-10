@@ -5,14 +5,13 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 40px;
   background: var(--chat-bg, var(--bg));
   --composer-h: 64px;
 }
 .frame[data-composer="off"] { --composer-h: 0px; }
-/* The app's thread leaves room for its taller header and the status bar; this one is shorter. */
-.frame [data-thread] { padding-top: 64px; }
-.frame[data-pins] [data-thread] { padding-top: 120px; }
+/* The app's thread leaves room for its taller header; this one is shorter. Both sit under the status bar. */
+.frame [data-thread] { padding-top: calc(var(--inset-top) + 64px); }
+.frame[data-pins] [data-thread] { padding-top: calc(var(--inset-top) + 118px); }
 
 .head {
   position: absolute;
@@ -23,15 +22,26 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px 10px;
-  background: color-mix(in srgb, var(--chat-bg, var(--bg)) 78%, transparent);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: 0 1px 0 var(--line);
+  /* Transparent: the app's own edge blur (.edgeTop) sits under it, so bubbles dissolve as they pass. */
+  padding: calc(var(--inset-top) + 2px) 16px 10px;
 }
+/* The app's edges, sized for this shorter header. */
+.edgeTop { height: calc(var(--inset-top) + 84px) !important; }
+.frame[data-pins] .edgeTop { height: calc(var(--inset-top) + 136px) !important; }
 .head b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
 .head small { display: block; font-size: 12px; line-height: 16px; color: var(--ink-3); }
-.pins { position: absolute; top: 62px; left: 10px; right: 10px; z-index: 19; }
+/* Bubbles on a phone: they scroll under the header. */
+.scroll {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: calc(var(--inset-top) + 64px) 12px calc(var(--inset-bottom) + 20px);
+}
+.scroll::-webkit-scrollbar { display: none; }
+.pins { position: absolute; top: calc(var(--inset-top) + 56px); left: 10px; right: 10px; z-index: 19; }
 
 /* A hint at the foot of a thread with no composer. */
 .hint {
@@ -60,7 +70,7 @@
 
 /* A composer on its own, at the foot of a short screen. */
 .composerStage { position: absolute; inset: 0; background: var(--chat-bg, var(--bg)); }
-.composerStage > p { margin: 0; padding: 72px 24px 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.composerStage > p { margin: 0; padding: calc(var(--inset-top) + 32px) 24px 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--ink-3); }
 
 /* Ticks in a row, each with its name. */
 .ticks { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -138,8 +148,8 @@
 .itemRow { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
 .itemRow + .itemRow { box-shadow: inset 0 1px 0 var(--line); }
 .itemRow > span:last-child { display: flex; flex-direction: column; min-width: 0; }
-.itemRow b { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.itemRow small { font-size: 13px; line-height: 18px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemRow > span:last-child b { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemRow > span:last-child small { font-size: 13px; line-height: 18px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A sideways row of chips (DragScroll). */
 .drag { display: flex; gap: 8px; width: 340px; max-width: 100%; padding: 4px 2px; overflow-x: auto; scrollbar-width: none; }

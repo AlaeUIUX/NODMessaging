@@ -40,12 +40,12 @@ const MIN = 60_000;
 const ZONE = Object.fromEntries(EWC_ZONES.map((z) => [z.id, z]));
 const useMounted = () => useSyncExternalStore(() => () => {}, () => true, () => false);
 
-/** The sandboxed EWC Operation and chat store, and a screen, round a demo. `phone` frames it. */
-function Ops({ children, phone, height }: { children: ReactNode; phone?: boolean; height?: number }) {
+/** The sandboxed EWC Operation and chat store round a demo, on the docs' phone. */
+function Ops({ children }: { children: ReactNode }) {
   return (
     <OpSandbox>
       <Sandbox>
-        <ChatScreen chatId={EWC_ID} plain={!phone} height={height}>
+        <ChatScreen chatId={EWC_ID}>
           <Quiet>{children}</Quiet>
         </ChatScreen>
       </Sandbox>
@@ -182,11 +182,11 @@ function Tiles({ variant }: { variant: "row" | "tile" }) {
 }
 
 export function ZoneRows() {
-  return <Ops phone height={520}><Tiles variant="row" /></Ops>;
+  return <Ops><Tiles variant="row" /></Ops>;
 }
 
 export function ZoneGrid() {
-  return <Ops phone height={560}><Tiles variant="tile" /></Ops>;
+  return <Ops><Tiles variant="tile" /></Ops>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -200,7 +200,7 @@ function Floor({ areas }: { areas?: boolean }) {
   const shown: Op = areas ? { ...op, op: { ...op.op, map: undefined } } : op;
   const z = pin ? ZONE[pin] : null;
   return (
-    <div className={o.wide}>
+    <div className={o.panel}>
       <FloorMap o={shown} onPick={(id) => setPin((x) => (x === id ? null : id))} picked={pin} />
       {!areas && <MapLegend />}
       {!areas && (z ? <ZoneTile o={op} zone={z} /> : <p className={p.hint}>Tap a pin to see the zone.</p>)}
@@ -232,7 +232,7 @@ function Where({ checkedIn }: { checkedIn: boolean }) {
 
 export function WhereHero() {
   return (
-    <Ops phone height={420}>
+    <Ops>
       <div className={o.stackCol}><Where checkedIn /><Where checkedIn={false} /></div>
     </Ops>
   );
@@ -302,11 +302,11 @@ function Req({ k, compact, interactive = true }: { k: string; compact?: boolean;
 }
 
 export function RequestHero() {
-  return <Ops phone height={460}><Req k="staff" /></Ops>;
+  return <Ops><Req k="staff" /></Ops>;
 }
 
 export function RequestKinds() {
-  return <Ops phone height={620}><div className={o.cards}><Req k="supplies" /><Req k="issue" /></div></Ops>;
+  return <Ops><div className={o.cards}><Req k="supplies" /><Req k="issue" /></div></Ops>;
 }
 
 export function RequestAfter() {
@@ -417,7 +417,7 @@ function ZonesFiltered() {
 }
 
 export function FilterHero() {
-  return <Ops phone height={600}><ZonesFiltered /></Ops>;
+  return <Ops><ZonesFiltered /></Ops>;
 }
 
 function LogFiltered() {
@@ -439,7 +439,7 @@ function LogFiltered() {
 }
 
 export function FilterLog() {
-  return <Ops phone height={600}><LogFiltered /></Ops>;
+  return <Ops><LogFiltered /></Ops>;
 }
 
 export function FilterChipsOnly() {
@@ -466,7 +466,7 @@ function Log() {
 }
 
 export function LogHero() {
-  return <Ops phone height={600}><Log /></Ops>;
+  return <Ops><Log /></Ops>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -483,7 +483,7 @@ function MenuOpener({ start }: { start?: boolean }) {
     <>
       <div className={o.menuBar}>
         <b>EWC 2026 · Riyadh</b>
-        <button type="button" className={`${styles.circleBtn} ${styles.glass}`} aria-label="Zones, channels and people" onClick={() => { setClosed(false); setOpen(true); }}>
+        <button type="button" className={`${styles.iconBtn} ${styles.glass}`} aria-label="Zones, channels and people" onClick={() => { setClosed(false); setOpen(true); }}>
           <IconMenu size={18} />
         </button>
       </div>
@@ -501,7 +501,7 @@ function MenuOpener({ start }: { start?: boolean }) {
 }
 
 export function MenuHero() {
-  return <Ops phone height={620}><MenuOpener start /></Ops>;
+  return <Ops><MenuOpener start /></Ops>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -547,7 +547,7 @@ function RadioBtn() {
       <b>EWC 2026 · Riyadh</b>
       <span className={o.line}>
         <RadioButton groupId={EWC_ID} onOpen={() => ui.toast("Opens the radio")} />
-        <button type="button" className={`${styles.circleBtn} ${styles.glass}`} aria-label="Zones, channels and people"><IconMenu size={18} /></button>
+        <button type="button" className={`${styles.iconBtn} ${styles.glass}`} aria-label="Zones, channels and people"><IconMenu size={18} /></button>
       </span>
     </div>
   );
@@ -565,17 +565,16 @@ export function SetupFields() {
   const mounted = useMounted();
   const [now] = useState(() => Date.now());
   const [value, setValue] = useState<Pick<OperationSetup, "venue" | "startsAt" | "days">>(() => ({ venue: "Boulevard Riyadh City", startsAt: midnight(now), days: 3 }));
-  if (!mounted) return <div className={o.form} />;
   return (
-    <div className={o.form}>
-      <NewOperationFields value={value} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />
-    </div>
+    <Ops>
+      {mounted && <div className={o.form}><NewOperationFields value={value} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} /></div>}
+    </Ops>
   );
 }
 
 export function TemplateDemo() {
   const [t, setT] = useState<OperationInfo["template"]>("esports");
-  return <div className={o.form}><TemplatePicker value={t} onChange={setT} /></div>;
+  return <Ops><div className={o.form}><TemplatePicker value={t} onChange={setT} /></div></Ops>;
 }
 
 export function StepperDemo() {
@@ -609,8 +608,8 @@ function SheetOpener({ label, make, start = true }: { label: string; make: (clos
   );
 }
 
-function SheetDemo({ label, make, height = 640, start }: { label: string; make: (close: () => void, toast: (t: string) => void) => ReactNode; height?: number; start?: boolean }) {
-  return <Ops phone height={height}><SheetOpener label={label} make={make} start={start} /></Ops>;
+function SheetDemo({ label, make, start }: { label: string; make: (close: () => void, toast: (t: string) => void) => ReactNode; start?: boolean }) {
+  return <Ops><SheetOpener label={label} make={make} start={start} /></Ops>;
 }
 
 const g = EWC_ID;
@@ -631,15 +630,15 @@ const mkTurnInto = (close: () => void, toast: (t: string) => void) => <TurnIntoO
 export const RequestSheetStaff = () => <SheetDemo label="Need people" make={mkStaff} />;
 export const RequestSheetSupplies = () => <SheetDemo label="Need supplies" make={mkSupplies} />;
 export const RequestSheetIssue = () => <SheetDemo label="Report an issue" make={mkIssue} />;
-export const BroadcastSheetDemo = () => <SheetDemo label="New broadcast" make={mkBroadcast} height={680} />;
-export const ZoneMenuDemo = () => <SheetDemo label="Hold B2 · Stage B" make={mkMenu} height={560} />;
+export const BroadcastSheetDemo = () => <SheetDemo label="New broadcast" make={mkBroadcast} />;
+export const ZoneMenuDemo = () => <SheetDemo label="Hold B2 · Stage B" make={mkMenu} />;
 export const AssignSheetDemo = () => <SheetDemo label="Assign people" make={mkAssign} />;
-export const StatusSheetDemo = () => <SheetDemo label="Set status" make={mkStatus} height={560} />;
+export const StatusSheetDemo = () => <SheetDemo label="Set status" make={mkStatus} />;
 export const NewTaskSheetDemo = () => <SheetDemo label="New task" make={mkTask} />;
-export const ZoneSheetEdit = () => <SheetDemo label="Edit A1" make={mkZoneEdit} height={680} />;
-export const ZoneSheetNew = () => <SheetDemo label="Add a zone" make={mkZoneNew} height={680} />;
+export const ZoneSheetEdit = () => <SheetDemo label="Edit A1" make={mkZoneEdit} />;
+export const ZoneSheetNew = () => <SheetDemo label="Add a zone" make={mkZoneNew} />;
 export const CrewSheetDemo = () => <SheetDemo label="New crew" make={mkCrew} />;
-export const TurnIntoDemo = () => <SheetDemo label="Turn into an Operation" make={mkTurnInto} height={700} />;
+export const TurnIntoDemo = () => <SheetDemo label="Turn into an Operation" make={mkTurnInto} />;
 
 /* ---------------------------------------------------------------------------
    The radio, full screen
@@ -659,5 +658,5 @@ function RadioOpener() {
 }
 
 export function RadioDemo() {
-  return <Ops phone height={680}><RadioOpener /></Ops>;
+  return <Ops><RadioOpener /></Ops>;
 }

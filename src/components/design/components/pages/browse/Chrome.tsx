@@ -39,7 +39,7 @@ export function TabBarPage() {
       </Usage>
 
       <Section title="Dots">
-        <p>A tab can carry a dot: Chats when something is unread, Mind while things wait to be sorted or someone asks for access. Screen readers hear it as part of the tab&apos;s name: Chats, unread messages. A tab can also get a small nudge (<Code>ping</Code>), as Mind does when you save something from a chat.</p>
+        <p>A tab can carry a dot: Chats when something is unread, Mind while items wait to be sorted or someone asks for access. Screen readers hear it as part of the tab&apos;s name: Chats, unread messages. A tab can also get a small nudge (<Code>ping</Code>), as Mind does when you save something from a chat.</p>
         <Preview code={`<NavDock tab="chats" onTab={setTab} dots={{ chats: "unread", mind: "sort" }} />`} minHeight={240}><TabBarDemo dots /></Preview>
       </Section>
 

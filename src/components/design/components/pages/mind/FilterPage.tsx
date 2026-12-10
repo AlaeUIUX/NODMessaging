@@ -1,6 +1,6 @@
 import { Code, Section } from "../../../kit";
 import { ApiTable, Guidance } from "../../Api";
-import { FilterChips, ScopeHeader } from "../../demos/mindMenus";
+import { FilterButton, FilterChips } from "../../demos/mindMenus";
 import { Source, Usage } from "../../Parts";
 import { Preview } from "../../Preview";
 
@@ -24,11 +24,11 @@ const BAR = `<FilterBar
 export default function FilterPage() {
   return (
     <>
-      <Preview code={HERO} minHeight={640}><ScopeHeader /></Preview>
+      <Preview code={HERO} minHeight={660}><FilterButton /></Preview>
 
       <Source slug="mind-filter" />
       <Usage slug="mind-filter" code={USAGE}>
-        <p>Tap the filter button in the header above. The menu offers only the tags and kinds that are actually in <Code>items</Code>, and stays open while you pick: each tap runs <Code>onChange</Code>. <Code>passes</Code> tells you whether an item stays in view. A tag matches if an item has any of the ones picked.</p>
+        <p>Tap the filter button above: the chips under it are the filter bar. The menu offers only the tags and kinds that are in <Code>items</Code>, and stays open while you pick: each tap runs <Code>onChange</Code>. <Code>passes</Code> tells you whether an item stays in view. A tag matches if an item has any of the ones picked.</p>
       </Usage>
 
       <Section title="Filter bar">

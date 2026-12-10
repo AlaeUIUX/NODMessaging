@@ -3,7 +3,7 @@ import { ApiTable, Guidance, Tree } from "../../Api";
 import { Source, Usage } from "../../Parts";
 import { Preview } from "../../Preview";
 import {
-  ChannelBarDemo, ChannelSheetDemo, GroupBannerDemo, GroupSettingsDemo, InvitationRowDemo, InviteDemo, InvitePeopleDemo,
+  ChannelBarDemo, ChannelSheetDemo, GroupBannerDemo, GroupSettingsDemo, InviteDemo,
   LogoInPlaceDemo, LogoMarkDemo, MuteDemo, NewChatDemo, NewGroupDemo, PaletteDemo, ProfileDemo, QrDemo, RoleBadgesDemo,
   SettingsRowsDemo, SubPageDemo,
 } from "../../demos/browsePeople";
@@ -94,59 +94,6 @@ export function SettingsRowPage() {
           ["action", "ReactNode", "—", "On the right of the bar: Save, Edit."],
           ["leaving", "boolean", "false", "Plays the slide out."],
           ["children", "ReactNode", "—", "Its groups."],
-        ]} />
-      </Section>
-    </>
-  );
-}
-
-/* ===========================================================================
-   Group invitations
-   =========================================================================== */
-
-const INVITE_ROW = `{invitations.map((group) => (
-  <InvitationRow key={group.id} group={group} onJoin={() => openChat(group)} />
-))}`;
-
-const INVITE_SHEET = `<InvitePeopleSheet groupId="general" onClose={close} onToast={toast} />`;
-
-export function GroupInvitesPage() {
-  return (
-    <>
-      <Preview code={INVITE_ROW} minHeight={240}><InvitationRowDemo /></Preview>
-
-      <Source slug="group-invites" />
-      <Usage slug="group-invites" code={INVITE_SHEET}>
-        <p><Code>InvitePeopleSheet</Code> asks people into a group: copy its link, or pick people to get an invitation. <Code>InvitationRow</Code> is what they see, in New chat under Invitations: who asked, how many are in it, Ignore or Join. Both read the group from the store, so Join and Ignore answer it there.</p>
-      </Usage>
-
-      <Section title="Asking people in">
-        <p>Anyone with the link joins straight away; people you pick get an invitation to accept. Someone already asked shows as Invited. The action counts them: Invite 2.</p>
-        <Preview code={INVITE_SHEET}><InvitePeopleDemo /></Preview>
-      </Section>
-
-      <Section title="Guidelines">
-        <Guidance
-          dos={[
-            "Say who asked: Reema invited you to Weekend in Vienna.",
-            "Keep Ignore quiet and Join blue. Ignoring doesn't tell anyone.",
-          ]}
-          donts={[
-            "Add people to a group without asking. They get an invitation.",
-            "Show an invitation anywhere but New chat and the plus badge.",
-          ]}
-        />
-      </Section>
-
-      <Section title="API reference">
-        <ApiTable name="InvitationRow" props={[
-          ["group", "Chat", "—", "The group with an invitation for you. Renders nothing if there isn't one."],
-          ["onJoin", "() => void", "—", "After you've joined: open it."],
-        ]} />
-        <ApiTable name="InvitePeopleSheet" props={[
-          ["groupId", "string", "—", "The group, read live from the store."],
-          ["onClose", "() => void", "—", "After it has animated out."],
-          ["onToast", "(text: string) => void", "—", "Link copied, invitations sent."],
         ]} />
       </Section>
     </>
@@ -249,7 +196,7 @@ export function MutePage() {
       <Source slug="mute" />
       <Usage slug="mute" code={`<MuteSheet me={me} chatId={chat.id} name={name} onClose={close} onToast={toast} />`}>
         <p>Three choices, a radio group: Everything, Only @mentions, Nothing. Anything quieter than Everything asks for how long. Done saves the rule for that person and that chat, and the toast says what it is now: <Code>NOD Team: Only @mentions until 18:30</Code>.</p>
-        <p>In these docs the sheet saves under a made-up person and the demo takes the rule away again straight after, so nothing is left in your prototype; the demo just says what you chose.</p>
+        <p>In these docs the sheet saves under a made-up person and the demo takes the rule away again straight after, so nothing is left in your prototype; the demo only says what you chose.</p>
       </Usage>
 
       <Section title="A channel">
@@ -265,7 +212,7 @@ export function MutePage() {
           ]}
           donts={[
             "Hide how long. Every quieter choice says until when.",
-            "Hide a muted chat. It stays where it is, just quiet.",
+            "Hide a muted chat. It stays where it is, quiet.",
           ]}
         />
       </Section>
@@ -364,7 +311,7 @@ export function GroupBannerPage() {
       </Section>
 
       <Section title="Role badges">
-        <p>Who does what in a group: Admin for whoever made it or was made one, then each role they hold, each in its colour. Members have no badge. They sit on the right of a member&apos;s row.</p>
+        <p>Who does what in a group: Admin for whoever made it or was made one, then each role they hold, each in its colour. A Member has no badge. Badges sit on the right of a person&apos;s row.</p>
         <Preview code={ROLES} minHeight={360}><RoleBadgesDemo /></Preview>
       </Section>
 
@@ -438,7 +385,7 @@ export function ProfilePage() {
           ]}
           donts={[
             "Make a photo required.",
-            "Stop people typing a capital: just lower it.",
+            "Stop people typing a capital: lower it.",
           ]}
         />
       </Section>

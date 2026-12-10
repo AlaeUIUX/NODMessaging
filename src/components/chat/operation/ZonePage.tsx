@@ -30,7 +30,7 @@ export function ZonePage({ groupId, zoneId, onClose }: { groupId: string; zoneId
   if (!z) {
     return (
       <PageLayer label="Zone" onClose={onClose}>
-        <div className={p.section}><p className={p.emptyBox}>This zone isn’t part of the Operation any more.</p></div>
+        <div className={p.section}><p className={p.emptyBox}>This zone was removed from the Operation.</p></div>
       </PageLayer>
     );
   }
@@ -86,12 +86,12 @@ export function ZonePage({ groupId, zoneId, onClose }: { groupId: string; zoneId
       <section className={p.section} aria-label="Check in">
         {isHere && presence ? (
           <div className={p.hereRow}>
-            <span><IconLocation size={16} />You’re here since {clock(presence.since)}</span>
-            <button className={p.btnSmGhost} onClick={() => { act.checkIn(null); ui.toast(`Left ${z.code}`); }}>Leave</button>
+            <span><IconLocation size={16} />Here since {clock(presence.since)}</span>
+            <button className={p.btnSmGhost} onClick={() => { act.checkIn(null); ui.toast(`Left ${z.code}.`); }}>Leave</button>
           </div>
         ) : (
           <div className={p.hereBtns}>
-            <button className={p.btn} onClick={() => { act.checkIn(z.id, "tap"); ui.toast(`Checked in to ${z.code} · ${z.name}`); }}>
+            <button className={p.btn} onClick={() => { act.checkIn(z.id, "tap"); ui.toast(`Checked in to ${z.code} · ${z.name}.`); }}>
               <IconLocation size={17} />I’m here
             </button>
             <button className={p.btnGhost} onClick={() => ui.openSheet(<ScanSheet groupId={groupId} onClose={ui.closeSheet} />)}>

@@ -75,7 +75,7 @@ export function Inbox({ s, onOpen }: { s: OpState; onOpen: () => void }) {
 /* ---- creating an Operation ---- */
 
 const TEMPLATES = {
-  esports: { name: "Esports venue", zones: ["A1 Main Arena", "A2 Player Lounge", "B1 Broadcast Studio", "B2 Stage B", "C1 Gate 3 · Entrance", "C2 Merch Store", "D1 Media Room", "D2 VIP Lounge"], crews: ["Command", "AV & Broadcast", "Security", "Hospitality", "Runners"] },
+  esports: { name: "Esports", zones: ["A1 Main Arena", "A2 Player Lounge", "B1 Broadcast Studio", "B2 Stage B", "C1 Gate 3 · Entrance", "C2 Merch Store", "D1 Media Room", "D2 VIP Lounge"], crews: ["Command", "AV & Broadcast", "Security", "Hospitality", "Runners"] },
   conference: { name: "Conference", zones: ["A1 Main Hall", "A2 Breakout 1", "A3 Breakout 2", "B1 Registration", "B2 Expo Floor", "C1 Speaker Room"], crews: ["Command", "AV", "Registration", "Hospitality"] },
   blank: { name: "Blank", zones: [], crews: ["Command"] },
 } as const;

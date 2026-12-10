@@ -516,7 +516,7 @@ export default memo(function MessageRow({
         {showStatus && (
           message.status === "failed" ? (
             <div className={`${styles.statusLine} ${styles.failed}`}>
-              Not delivered · <button onClick={() => onRetry(message)}>Retry</button>
+              Couldn’t send · <button onClick={() => onRetry(message)}>Retry</button>
             </div>
           ) : (
             isGroup && message.status === "read" ? (

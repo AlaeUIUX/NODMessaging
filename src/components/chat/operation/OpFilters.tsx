@@ -29,8 +29,8 @@ export const isNarrowingZones = (f: ZoneFilter) => f.sort !== "setup" || f.only.
 const ZONE_SORT: { id: ZoneSort; label: string }[] = [
   { id: "setup", label: "As set up" },
   { id: "urgency", label: "Most urgent" },
-  { id: "least", label: "Least populated" },
-  { id: "most", label: "Most populated" },
+  { id: "least", label: "Fewest people" },
+  { id: "most", label: "Most people" },
 ];
 const ZONE_ONLY: { id: ZoneOnly; label: string }[] = [
   { id: "issue", label: "Issues" },
@@ -172,7 +172,7 @@ export function ZoneFilterMenu({ anchor, filter, onChange, onClose }: { anchor: 
           {isNarrowingZones(f) && (
             <>
               <div className={styles.menuSep} />
-              <button className={`${styles.menuItem} ${styles.mindMenuClear}`} onClick={() => set(ALL_ZONES)}>Clear</button>
+              <button className={`${styles.menuItem} ${styles.mindMenuClear}`} onClick={() => set(ALL_ZONES)}>Clear filters</button>
             </>
           )}
         </>
@@ -211,7 +211,7 @@ function Chips({ chips, onClear }: { chips: { key: string; label: string; off: (
   return (
     <div className={styles.mindFilterBar}>
       {chips.map((c) => (
-        <button key={c.key} className={styles.mindFilterChip} onClick={c.off} aria-label={`Stop: ${c.label}`}>
+        <button key={c.key} className={styles.mindFilterChip} onClick={c.off} aria-label={`Remove filter: ${c.label}`}>
           {c.label}<IconClose size={12} />
         </button>
       ))}

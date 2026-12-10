@@ -27,7 +27,7 @@ export default function BroadcastSheetPage() {
           ]}
           donts={[
             "Send Critical for anything but safety or the event stopping. The button says Send critical so nobody does it by accident.",
-            "Use a broadcast for a conversation. Reply in the channel.",
+            "Use a broadcast for a back-and-forth. Reply in the channel.",
           ]}
         />
       </Section>

@@ -150,7 +150,7 @@ function DevDrawer({ stage, onStage }: { stage: string; onStage: (v: string) => 
             <button onClick={askForAccess}>Someone asks for access</button>
           </div>
           <p className={styles.devPersona}>
-            Locked, the app counts as closed: its notifications land on the lock screen (with notifications allowed). A request someone makes waits in Mind › Asking for access either way.
+            Locked counts as closed: notifications go to the lock screen, if allowed. Access requests wait in Mind › Asking for access either way.
           </p>
         </div>
         <div>
@@ -371,7 +371,7 @@ function Device() {
   const [storageWarned, setStorageWarned] = useState(false);
   if (saveFailed && !storageWarned) {
     setStorageWarned(true);
-    setBanner({ id: -1, chatId: "", title: "Storage is full", body: "New messages stay in this tab, but they won't be there after a reload." });
+    setBanner({ id: -1, chatId: "", title: "Storage is full", body: "New messages are kept only until you reload this tab." });
   }
 
   /** Drops a banner in for five seconds, whatever the mutes say (see showBanner). Locked, it goes to the lock screen instead. */

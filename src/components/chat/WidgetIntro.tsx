@@ -129,22 +129,22 @@ function Move() {
 const STEPS: { title: string; body: string; scene: ReactNode }[] = [
   {
     title: "Little windows on your chats",
-    body: "Each widget keeps an eye on one thing: what you spent, your boards, the polls waiting for your vote, the week ahead.",
+    body: "Each widget watches one thing: your spending, your boards, polls waiting for your vote, the week ahead.",
     scene: <Windows />,
   },
   {
     title: "Small, medium or large",
-    body: "Small shows the number. Medium adds the chart. Large gives you the whole picture, with what’s behind it.",
+    body: "Small shows the number. Medium adds the chart. Large adds what’s behind it.",
     scene: <Sizes />,
   },
   {
     title: "One widget, many views",
-    body: "Change what a widget shows anytime: a board by priority, by deadline, or what’s missing an owner or a date.",
+    body: "Change what a widget shows: a board by priority, by deadline, or tasks missing an owner or a date.",
     scene: <Views />,
   },
   {
     title: "Hold it to move it",
-    body: "Hold any widget to edit or remove it. Keep holding and drag: a blue slot shows where it will land, and the rest make room.",
+    body: "Hold a widget to edit or remove it. Keep holding to drag it; a blue slot shows where it lands.",
     scene: <Move />,
   },
 ];
@@ -181,9 +181,9 @@ export function WidgetIntro({ step, onStep, onDone }: { step: number; onStep: (n
         ))}
       </div>
       <button className={`${styles.primaryWide} ${w.next}`} data-autofocus onClick={() => (last ? onDone() : onStep(step + 1))}>
-        {last ? "Choose my first widget" : "Next"}
+        {last ? "Choose a widget" : "Next"}
       </button>
-      {!last && <button className={w.skip} onClick={onDone}>Skip the intro</button>}
+      {!last && <button className={w.skip} onClick={onDone}>Skip intro</button>}
     </div>
   );
 }

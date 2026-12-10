@@ -484,7 +484,7 @@ div.where { cursor: default; }
 .whoPeople { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .whoPerson { width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .whoPerson small { max-width: 100%; font: var(--t-caption2); color: var(--ink-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.whoPerson small em { font-style: normal; color: var(--ink-3); }
+.whoPerson small em { display: block; font-style: normal; color: var(--ink-3); }
 
 /* ---- tasks ---- */
 

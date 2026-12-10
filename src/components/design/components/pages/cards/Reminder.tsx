@@ -25,7 +25,8 @@ export default function ReminderPage() {
 
       <Source slug="reminder" />
       <Usage slug="reminder" code={USAGE}>
-        <p>The bell rocks while it’s waiting and the line counts down: <Code>15:30 · in 3 hours</Code>. Once it rings the card dims and says when. If notifications are off, the card says so and offers Turn on.</p>
+        <p>It reads like every other card: the kicker says Reminder and who it rings for, then what, then when, <Code>15:30 · in 3h</Code>. The bell in the kicker rocks while it waits. Once it rings, the card dims and says <Code>Rang at 15:30</Code>.</p>
+        <p>It always rings in the chat. A notification is extra, so the card offers one quietly: Notify me too, only to the people it rings for, only before it rings, and only if they haven’t answered the browser’s question yet.</p>
       </Usage>
 
       <Section title="Making one">
@@ -42,6 +43,7 @@ export default function ReminderPage() {
           donts={[
             "Set a reminder for a meeting people answer. That’s an event.",
             "Ring everyone for something only you need.",
+            "Explain on the card what isn’t switched on. Offer it once, in a few words, or say nothing.",
           ]}
         />
       </Section>

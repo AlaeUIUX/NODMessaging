@@ -146,14 +146,14 @@ export function ShareSheet({ share, onClose, onSend }: { share: ShareRef; onClos
               {found.map((u) => (
                 <button key={u.id} type="button" className={sh.row} onClick={() => { setPerson(u.id, role); setQ(""); }}>
                   <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={34} shape="circle" />
-                  <span className={sh.rowText}><b>{u.fullName}</b><small>{u.username ? `@${u.username}` : "On NOD"}</small></span>
+                  <span className={sh.rowText}><b>{u.fullName}</b><small>{u.username ? `@${u.username}` : "On nod"}</small></span>
                   <span className={sh.addPill}>Add</span>
                 </button>
               ))}
               {email && (
                 <button type="button" className={sh.row} onClick={() => { setEmail(email, role); setQ(""); }}>
                   <span className={sh.mailIcon}><IconMail size={17} /></span>
-                  <span className={sh.rowText}><b>{email}</b><small>Not on NOD yet: they get access when they join</small></span>
+                  <span className={sh.rowText}><b>{email}</b><small>Not on nod yet. They get access when they join.</small></span>
                   <span className={sh.addPill}>Invite</span>
                 </button>
               )}
@@ -208,7 +208,7 @@ export function ShareSheet({ share, onClose, onSend }: { share: ShareRef; onClos
             {emails.map(([e, r]) => (
               <div key={e} className={sh.row}>
                 <span className={sh.mailIcon}><IconMail size={17} /></span>
-                <span className={sh.rowText}><b>{e}</b><small>Invited · not on NOD yet</small></span>
+                <span className={sh.rowText}><b>{e}</b><small>Invited · not on nod yet</small></span>
                 <MiniRole value={r} onChange={(v) => setEmail(e, v)} label={`What ${e} can do`} />
                 <button type="button" className={sh.remove} onClick={() => setEmail(e, null)} aria-label={`Remove ${e}`}><IconClose size={12} /></button>
               </div>
@@ -216,20 +216,35 @@ export function ShareSheet({ share, onClose, onSend }: { share: ShareRef; onClos
           </div>
 
           <p className={styles.sheetLabel}>General access</p>
-          <div className={sh.access}>
-            <Segmented
-              value={sharing.link === "off" ? "off" : "on"}
-              options={[{ id: "off", label: "Restricted" }, { id: "on", label: "Anyone with the link" }]}
-              onChange={(v) => set((s0) => ({ ...s0, link: v === "off" ? "off" : s0.link === "off" ? "view" : s0.link }))}
-            />
-            <div className={sh.accessLine}>
-              <span className={sh.accessIcon}>{sharing.link === "off" ? <IconPadlock size={17} /> : <IconGlobe size={17} />}</span>
-              <span className={sh.rowText}>
-                <b>{sharing.link === "off" ? "Only people with access" : "Anyone on NOD with the link"}</b>
-                <small>{sharing.link === "off" ? "Others who get the link can ask you for access." : "That includes everyone in a chat you send it to."}</small>
-              </span>
-              {sharing.link !== "off" && <MiniRole value={sharing.link} onChange={(v) => set((s0) => ({ ...s0, link: v }))} label="What anyone with the link can do" />}
-            </div>
+          {/* Two rows to pick from, as iOS lists a choice: the icon and a tick mark the one that's on. */}
+          <div className={sh.accessList} role="radiogroup" aria-label="General access">
+            {([
+              { id: "off", icon: <IconPadlock size={17} />, title: "Restricted", note: "Only people with access. Others who get the link can ask you." },
+              { id: "on", icon: <IconGlobe size={17} />, title: "Anyone with the link", note: "Anyone on nod, including everyone in a chat you send it to." },
+            ] as const).map((o) => {
+              const on = (sharing.link === "off") === (o.id === "off");
+              return (
+                <div key={o.id} className={sh.accessOpt}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={`${sh.accessPick} ${on ? sh.accessOn : ""}`}
+                    onClick={() => set((s0) => ({ ...s0, link: o.id === "off" ? "off" : s0.link === "off" ? "view" : s0.link }))}
+                  >
+                    <span className={sh.accessIcon}>{o.icon}</span>
+                    <span className={sh.rowText}><b>{o.title}</b><small>{o.note}</small></span>
+                    <span className={sh.accessTick} aria-hidden="true">{on && <IconCheck size={17} />}</span>
+                  </button>
+                  {o.id === "on" && sharing.link !== "off" && (
+                    <div className={sh.accessRole}>
+                      <span>They can</span>
+                      <MiniRole value={sharing.link} onChange={(v) => set((s0) => ({ ...s0, link: v }))} label="What anyone with the link can do" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <div className={styles.mindField}>
             <span>{s.block ? "Let people save a copy" : "Let people make a copy"}</span>
@@ -241,7 +256,7 @@ export function ShareSheet({ share, onClose, onSend }: { share: ShareRef; onClos
               {copied ? <IconCheck size={17} /> : <IconLink size={17} />}{copied ? "Link copied" : "Copy link"}
             </button>
             <button type="button" className={`${sh.btn} ${sh.btnPrimary}`} onClick={() => close(onSend)}>
-              <IconMessage size={17} />Send in a chat
+              <IconMessage size={17} />Send to a chat
             </button>
           </div>
         </>
@@ -304,7 +319,7 @@ export function SendSheet({ share, onClose, onSent }: { share: ShareRef; onClose
   };
 
   return (
-    <Sheet title="Send in a chat" onClose={onClose} action={{ label: "Send", disabled: !chat, onClick: go }}>
+    <Sheet title="Send to a chat" onClose={onClose} action={{ label: "Send", disabled: !chat, onClick: go }}>
       <div className={sh.what}>
         <span className={sh.whatIcon} style={{ ["--tone" as string]: s.collection.tone }}><Emoji char={what.emoji} /></span>
         <span className={sh.whatText}><b>{what.title}</b><small>{what.kind} · {what.meta}</small></span>
@@ -320,7 +335,7 @@ export function SendSheet({ share, onClose, onSent }: { share: ShareRef; onClose
           return (
             <button key={c.id} type="button" role="radio" aria-checked={on} className={`${sh.row} ${on ? sh.rowOn : ""}`} onClick={() => setPick(on ? null : c.id)}>
               <Avatar glyph={id.glyph} tone={id.tone} photo={id.photo} size={36} shape={c.kind === "dm" ? "circle" : "square"} />
-              <span className={sh.rowText}><b>{id.label}</b><small>{c.kind === "dm" ? "Direct message" : `${c.memberIds.length} members`}</small></span>
+              <span className={sh.rowText}><b>{id.label}</b><small>{c.kind === "dm" ? "Direct message" : `${c.memberIds.length} people`}</small></span>
               <span className={`${sh.check} ${on ? sh.checkOn : ""}`} aria-hidden="true">{on && <IconCheck size={12} />}</span>
             </button>
           );
@@ -329,12 +344,12 @@ export function SendSheet({ share, onClose, onSent }: { share: ShareRef; onClose
       </div>
       {chat && (
         <>
-          <input className={styles.plainInput} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a message (optional)" aria-label="Add a message" />
+          <input className={styles.plainInput} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a message" aria-label="Add a message" />
           {lacking.length > 0 ? (
             <div className={sh.access}>
               <div className={sh.accessLine}>
                 <span className={sh.accessIcon}><IconPadlock size={17} /></span>
-                <span className={sh.rowText}><b>Give {who} access</b><small>Without it, they’d only see a request button.</small></span>
+                <span className={sh.rowText}><b>Give {who} access</b><small>Without it, they can only ask for access.</small></span>
               </div>
               <Segmented value={role} options={ROLES} onChange={setRole} />
             </div>
@@ -402,7 +417,7 @@ export function MindPickSheet({ chatId, mode, onSend, onClose }: {
     <Sheet title={mode === "collection" ? "Send a collection" : "Send from Mind"} onClose={onClose} action={{ label: "Send", disabled: !pick, onClick: go }}>
       <div className={sh.field}>
         <IconSearch size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === "collection" ? "Search your collections" : "Search your Mind"} aria-label="Search your Mind" autoComplete="off" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === "collection" ? "Search your collections" : "Search Mind"} aria-label="Search Mind" autoComplete="off" />
       </div>
       {mode === "item" && (
         <div ref={chipsRef} className={sh.pickChips} role="group" aria-label="Collection">
@@ -441,14 +456,14 @@ export function MindPickSheet({ chatId, mode, onSend, onClose }: {
           );
         })}
         {(mode === "collection" ? !shownCols.length : !items.length) && (
-          <p className={sh.note}>{query ? `Nothing in your Mind matches “${q.trim()}”.` : "Nothing here yet."}</p>
+          <p className={sh.note}>{query ? `No results for “${q.trim()}”.` : "Nothing here yet."}</p>
         )}
       </div>
       {pick && s && (lacking.length > 0 ? (
         <div className={sh.access}>
           <div className={sh.accessLine}>
             <span className={sh.accessIcon}><IconPadlock size={17} /></span>
-            <span className={sh.rowText}><b>Give {who} access</b><small>Without it, they’d only see a request button.</small></span>
+            <span className={sh.rowText}><b>Give {who} access</b><small>Without it, they can only ask for access.</small></span>
           </div>
           <Segmented value={role} options={ROLES} onChange={setRole} />
         </div>
@@ -604,10 +619,10 @@ export function MindShareCard({ card, interactive }: { message: Message; card: M
           <div className={sh.actions}>
             {requested ? (
               <>
-                <span className={sh.waiting}>Request sent</span>
-                <button className={styles.pillBtn} onClick={() => withdrawRequest(ref, me)}>Withdraw</button>
+                <span className={sh.waiting}>Asked for access</span>
+                <button className={styles.pillBtn} onClick={() => withdrawRequest(ref, me)}>Stop asking</button>
               </>
-            ) : <button className={`${styles.pillBtn} ${sh.primary}`} onClick={() => requestAccess(ref, me, "view")}>Request access</button>}
+            ) : <button className={`${styles.pillBtn} ${sh.primary}`} onClick={() => requestAccess(ref, me, "view")}>Ask for access</button>}
           </div>
         )}
       </div>
@@ -646,7 +661,7 @@ export function MindShareCard({ card, interactive }: { message: Message; card: M
       {canCopy && (s.block
         ? <button className={styles.pillBtn} onClick={() => open(true)}><IconCopy size={14} /> Save a copy</button>
         : copied ? <span className={sh.waiting}><IconCheck size={13} /> In your Mind</span>
-        : <button className={styles.pillBtn} onClick={() => { const c = cloneCollection(ref, me); if (c) ui.toast(`A copy is in your Mind: ${c.emoji} ${c.name}`); }}><IconCopy size={14} /> Make a copy</button>)}
+        : <button className={styles.pillBtn} onClick={() => { const c = cloneCollection(ref, me); if (c) ui.toast(`Copied to Mind: ${c.emoji} ${c.name}`); }}><IconCopy size={14} /> Make a copy</button>)}
       {owner && <button className={styles.pillBtn} onClick={settings}><IconShare size={14} /> Sharing</button>}
     </div>
   );
@@ -752,7 +767,7 @@ function NoAccess({ share, me }: { share: ShareRef; me: string }) {
       {requested ? (
         <>
           <p className={styles.pendingNote}>You asked to {requested.role === "edit" ? "edit" : "view"}. {owner} hasn’t answered yet.</p>
-          <button className={styles.secondaryWide} onClick={() => withdrawRequest(share, me)}>Withdraw request</button>
+          <button className={styles.secondaryWide} onClick={() => withdrawRequest(share, me)}>Stop asking</button>
         </>
       ) : (
         <>
@@ -840,7 +855,7 @@ export function SharedPage({ share, onClose, onToast }: { share: ShareRef; onClo
             {access === "edit" && <button className={`${x.addPill} ${x.addPillBar}`} onClick={edit}><IconEdit size={15} /> Edit</button>}
             {access !== "owner" && copyAllowed(s) && (copied
               ? <button className={`${x.addPill} ${x.addPillBar}`} disabled><IconCheck size={13} /> In your Mind</button>
-              : <button className={`${x.addPill} ${x.addPillBar} ${access === "edit" ? sh.second : ""}`} onClick={() => { const c = cloneCollection(share, me); if (c) onToast(`A copy is in your Mind: ${c.emoji} ${c.name}`); }}><IconCopy size={15} /> Make a copy</button>)}
+              : <button className={`${x.addPill} ${x.addPillBar} ${access === "edit" ? sh.second : ""}`} onClick={() => { const c = cloneCollection(share, me); if (c) onToast(`Copied to Mind: ${c.emoji} ${c.name}`); }}><IconCopy size={15} /> Make a copy</button>)}
           </div>
           {access !== "owner" && <small className={x.pageHint}>{access === "edit" ? `What you change shows for ${nameOf(share.owner)} and everyone it’s shared with.` : `It stays ${nameOf(share.owner)}’s: you’re seeing it as it is now.`}{copyAllowed(s) ? " A copy is yours to change." : ""}</small>}
         </div>
@@ -855,11 +870,11 @@ export function SharedPage({ share, onClose, onToast }: { share: ShareRef; onClo
   return (
     <div className={`${styles.screen} ${styles.chatScreen} ${x.page} ${leaving ? styles.leaving : ""}`} style={{ ["--tone" as string]: tone }}>
       <header className={x.pageBar}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={back} aria-label="Back"><IconBack /></button>
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={back} aria-label="Back"><IconBack /></button>
         <b>{s && access ? s.collection.name : "Shared"}</b>
         {s && access ? (
           <button
-            className={`${styles.circleBtn} ${styles.glass} ${isFiltering(filter) ? sh.filterOn : ""}`}
+            className={`${styles.iconBtn} ${styles.glass} ${isFiltering(filter) ? sh.filterOn : ""}`}
             onClick={(e) => setSheet(<FilterMenu anchor={e.currentTarget} items={collectionItems(s.mind, s.collection)} filter={filter} onChange={setFilter} onClose={closeSheet} />)}
             aria-label={isFiltering(filter) ? "Filter, on" : "Filter"}
             aria-haspopup="menu"
@@ -920,7 +935,7 @@ export function SharedItemSheet({ share, onClose, onToast, saving: startSaving =
                 </button>
               </div>
             </>
-          ) : <button className={styles.secondaryWide} onClick={() => setSaving(true)}>Save a copy to my Mind</button>)}
+          ) : <button className={styles.secondaryWide} onClick={() => setSaving(true)}>Save a copy</button>)}
         </>
       ))}
     </Sheet>
@@ -975,12 +990,12 @@ export const requestsIn = (mind: Mind, collectionId: string) => {
   return (c.sharing?.requests.length ?? 0) + c.items.reduce((n, id) => n + (mind.blocks[id]?.sharing?.requests.length ?? 0), 0);
 };
 
-/** "now", "5 min ago", "2 h ago", "Yesterday", "Mon 23 Nov". */
+/** "just now", "5m", "2h", "Yesterday", "Mon 23 Nov". */
 function askedAgo(at: number) {
   const min = Math.round((Date.now() - at) / 60_000);
-  if (min < 1) return "now";
-  if (min < 60) return `${min} min ago`;
-  if (min < 24 * 60) return `${Math.round(min / 60)} h ago`;
+  if (min < 1) return "just now";
+  if (min < 60) return `${min}m`;
+  if (min < 24 * 60) return `${Math.round(min / 60)}h`;
   if (min < 48 * 60) return "Yesterday";
   return new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
@@ -1005,13 +1020,13 @@ export function RequestsSheet({ me, onClose, onOpenShare, onToast }: {
   const { mind } = useMind(me);
   const list = pendingRequests(mind, me);
   return (
-    <Sheet title="Requests" onClose={onClose}>
+    <Sheet title="Asking for access" onClose={onClose}>
       {(close) => (
         <>
           <p className={sh.requestsLede}>
             {list.length
-              ? `${list.length === 1 ? "One person is" : `${list.length} requests are`} waiting for an answer. Allowing gives them what they asked for; declining tells them no.`
-              : "No one is asking for access right now. When someone does, they show up here and on the Mind tab."}
+              ? `${list.length} waiting for an answer.`
+              : "No one is asking for access. When someone asks, it appears here and on the Mind tab."}
           </p>
           {list.length > 0 && (
             <div className={sh.list}>

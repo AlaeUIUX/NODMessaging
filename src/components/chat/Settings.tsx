@@ -77,7 +77,7 @@ export function SubPage({ title, onBack, action, children, leaving }: { title: s
     <div className={`${styles.screen} ${styles.chatScreen} ${s.settings} ${s.subPage} ${leaving ? styles.leaving : ""}`}>
       <StatusBar />
       <header className={s.bar}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
         <h2>{title}</h2>
         <span className={s.barAction}>{action}</span>
       </header>
@@ -143,7 +143,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
     <div className={`${styles.screen} ${styles.chatScreen} ${s.settings} ${leaving ? styles.leaving : ""}`} role="dialog" aria-label="Settings">
       <StatusBar />
       <header className={s.bar}>
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to chats"><IconBack /></button>
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to chats"><IconBack /></button>
         <h2>Settings</h2>
         <span className={s.barAction} />
       </header>
@@ -179,7 +179,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
         </Group>
 
         <Group>
-          <Row icon={<Tile tone="accent"><IconShare size={16} /></Tile>} title="Invite friends" sub="Share a link to NOD" onClick={onInvite} />
+          <Row icon={<Tile tone="accent"><IconShare size={16} /></Tile>} title="Invite friends" sub="Share a link to nod" onClick={onInvite} />
         </Group>
 
         <Group label="Preferences">
@@ -193,7 +193,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
 
         <Group label="Help">
           <Row icon={<Tile tone="graphite"><IconHelp size={16} /></Tile>} title="Help & feedback" onClick={() => setSheet("help")} />
-          <Row icon={<Tile tone="graphite"><IconInfo size={16} /></Tile>} title="About NOD" onClick={() => open("about")} />
+          <Row icon={<Tile tone="graphite"><IconInfo size={16} /></Tile>} title="About nod" onClick={() => open("about")} />
         </Group>
 
         {/* Log out only leaves this identity (you switch to the next one), so it stays plain. Logging out of
@@ -211,7 +211,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
             />
           )}
         </Group>
-        <p className={s.version}>NOD · Interactive prototype · 0.1.0</p>
+        <p className={s.version}>nod · Interactive prototype · 0.1.0</p>
       </div>
 
       {page?.id === "profile" && <ProfilePage leaving={page.leaving} onBack={close} onSaved={() => { close(); onToast("Profile updated"); }} />}
@@ -230,7 +230,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
               <Avatar glyph={initials(user.fullName)} tone={user.tone} photo={user.photo} size={56} shape="circle" />
               <b>Log out of {user.username ? `@${user.username}` : user.fullName}?</b>
               <p>
-                Your chats and Mind stay in NOD. Log back in with {formatPhone(user.phone) || "your number"}
+                Your chats and Mind stay in nod. Log back in with {formatPhone(user.phone) || "your number"}
                 {accounts.length > 1 ? `, and you’ll switch to ${userById(accounts.find((x) => x !== me)!).name} now.` : "."}
               </p>
               <button className={`${styles.primaryWide} ${s.dangerBtn}`} onClick={() => closeSheet(logOut)}>Log out</button>
@@ -244,13 +244,13 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
             <div className={s.logout}>
               <Stack ids={accounts} size={48} />
               <b>Log out of all {accounts.length} identities?</b>
-              <p>{listed} will be logged out on this device. Their chats and Mind stay in NOD; log back in with each number.</p>
+              <p>{listed} will be logged out on this device. Their chats and Mind stay in nod; log back in with each number.</p>
               <button className={`${styles.primaryWide} ${s.dangerBtn}`} onClick={() => closeSheet(logOutAll)}>Log out of all</button>
             </div>
           )}
         </Sheet>
       )}
-      {sheet === "help" && <HelpSheet onClose={() => setSheet(null)} onSent={() => onToast("Thanks, the NOD team will read it")} />}
+      {sheet === "help" && <HelpSheet onClose={() => setSheet(null)} onSent={() => onToast("Sent to the nod team")} />}
     </div>
   );
 }
@@ -288,11 +288,11 @@ function ProfilePage({ leaving, onBack, onSaved }: { leaving: boolean; onBack: (
         <div className={`${s.field} ${s.fieldLocked}`} aria-disabled="true">
           <span>Phone number</span>
           <span className={s.lockedValue}>
-            <input value={formatPhone(user.phone) || "No number"} disabled readOnly tabIndex={-1} aria-label="Your NOD ID, can't be changed" />
+            <input value={formatPhone(user.phone) || "No number"} disabled readOnly tabIndex={-1} aria-label="Your nod ID, can't be changed" />
             <IconLock size={15} />
           </span>
         </div>
-        <p className={s.groupNote}>Your phone number is your NOD ID. People who have it in their contacts can find you. Changing it isn’t part of the demo.</p>
+        <p className={s.groupNote}>Your phone number is your nod ID. People with it in their contacts can find you. It can’t be changed in the demo.</p>
       </section>
     </SubPage>
   );
@@ -316,13 +316,13 @@ function NotificationsPage({ leaving, onBack }: { leaving: boolean; onBack: () =
   };
   return (
     <SubPage title="Notifications" onBack={onBack} leaving={leaving}>
-      <Group note={on ? "Banners show up even when NOD is in the background." : "No banners. Reminders, plan stops and tasks still show in the chat and in Analytics."}>
+      <Group note={on ? "Banners show even when nod is in the background." : "No banners. Reminders, plan stops and tasks still show in the chat and on the Dashboard."}>
         <Row icon={<Tile tone="clay"><IconBell size={16} /></Tile>} title="Allow notifications" trailing={<Toggle on={on} onChange={flip} label="Allow notifications" />} />
       </Group>
       <div className={on ? undefined : s.dimmed}>
         <Group label="Show a banner for">
           <Row title="Reminders" sub="When a reminder for you comes due" trailing={<Toggle on={prefs.notifyReminders} onChange={(v) => set({ notifyReminders: v })} label="Reminders" />} />
-          <Row title="Plan stops" sub="Ten minutes before a stop you’re part of" trailing={<Toggle on={prefs.notifyPlans} onChange={(v) => set({ notifyPlans: v })} label="Plan stops" />} />
+          <Row title="Plan stops" sub="10 minutes before a stop you’re part of" trailing={<Toggle on={prefs.notifyPlans} onChange={(v) => set({ notifyPlans: v })} label="Plan stops" />} />
           <Row title="Tasks due" sub="When a task on a board is due for you" trailing={<Toggle on={prefs.notifyTasks} onChange={(v) => set({ notifyTasks: v })} label="Tasks due" />} />
         </Group>
         <Group note={prefs.previews ? "Banners say what it’s about, e.g. “Send the investor preview”." : "Banners only say something’s due, and where."}>
@@ -377,7 +377,7 @@ function PrivacyPage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
       <Group label="Who can invite me to groups" note={prefs.spaceInvites === "everyone" ? "Anyone can invite you to a group. You choose whether to join." : "Nobody can invite you to a group. You can still join with an invite link."}>
         <div className={s.segRow}><Segmented value={prefs.spaceInvites} options={[{ id: "everyone", label: "Everyone" }, { id: "nobody", label: "Nobody" }]} onChange={(v) => set({ spaceInvites: v })} /></div>
       </Group>
-      <Group label="App permissions" note="What you allowed when NOD asked. Your phone lets NOD ask only once, so Settings takes you to your phone’s Settings to turn one on or off.">
+      <Group label="App permissions" note="What you allowed when nod asked. Your phone lets nod ask only once, so you change these in your phone’s Settings.">
         {PERMS.map((p) => {
           const st = getPermission(p.kind);
           return (
@@ -393,7 +393,7 @@ function PrivacyPage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
       </Group>
       {system && (
         <Sheet title="Settings" onClose={() => setSystem(null)}>
-          <Group label="NOD" note="On a phone this is the Settings app, where Settings in NOD sends you. Back in NOD, the change is already there.">
+          <Group label="nod" note="On a phone this is the Settings app. Back in nod, the change is already there.">
             <Row
               icon={<Tile tone={system.tone}>{system.icon}</Tile>}
               title={system.label}
@@ -441,7 +441,7 @@ function LanguagePage({ leaving, onBack }: { leaving: boolean; onBack: () => voi
   const [prefs, set] = usePrefs(me);
   return (
     <SubPage title="Language" onBack={onBack} leaving={leaving}>
-      <Group note="NOD is in English for now. Your choice is kept, and the app follows it as translations arrive.">
+      <Group note="nod is in English for now. Your choice is kept for when translations arrive.">
         {LANGUAGES.map((l) => (
           <Row
             key={l.id}
@@ -461,7 +461,7 @@ function CurrencyPage({ leaving, onBack }: { leaving: boolean; onBack: () => voi
   const [prefs, set] = usePrefs(me);
   return (
     <SubPage title="Currency" onBack={onBack} leaving={leaving}>
-      <Group note="The Dashboard adds up what you spend, owe and are owed in this currency. Bills in other currencies keep their own, and their totals are converted at reference rates, marked ≈.">
+      <Group note="The Dashboard adds up what you spend, owe and are owed in this currency. Amounts in other currencies keep their own and are converted for totals at reference rates, marked ≈.">
         {MAIN_CURRENCIES.map((c) => (
           <Row
             key={c}
@@ -497,7 +497,7 @@ function StoragePage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
   const files = useMemo(() => Object.values(state.data.messages).flat().flatMap((m) => m.attachments).filter((a) => a.stored === "idb"), [state.data.messages]);
   return (
     <SubPage title="Data & storage" onBack={onBack} leaving={leaving}>
-      <Group label="On this device" note="NOD keeps everything in this browser. Nothing leaves it except what you send.">
+      <Group label="On this device" note="nod keeps everything in this browser. Nothing leaves it except what you send.">
         <Row title="Chats and messages" value={kb(sizes.chats)} trailing={<span />} />
         <Row title="Mind" value={kb(sizes.mind)} trailing={<span />} />
         <Row title="Photos and files" value={`${files.length} ${files.length === 1 ? "file" : "files"}`} trailing={<span />} />
@@ -514,15 +514,15 @@ function StoragePage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
           {(close) => (
             <div className={s.logout}>
               <b>{confirm === "media" ? `Remove ${files.length} ${files.length === 1 ? "file" : "files"} from this device?` : "Start the demo over?"}</b>
-              <p>{confirm === "media" ? "This can’t be undone." : "Everything NOD keeps in this browser is removed, and the app starts from its welcome."}</p>
+              <p>{confirm === "media" ? "This can’t be undone." : "Everything nod keeps in this browser is removed, and the app starts from the welcome screen."}</p>
               <button
                 className={`${styles.primaryWide} ${s.dangerBtn}`}
                 onClick={() => close(async () => {
-                  if (confirm === "media") { await clearMedia(); onToast("Photos and files cleared"); }
+                  if (confirm === "media") { await clearMedia(); onToast("Photos and files removed"); }
                   else await resetDemoData();
                 })}
               >
-                {confirm === "media" ? "Clear" : "Reset"}
+                {confirm === "media" ? "Remove files" : "Reset demo"}
               </button>
             </div>
           )}
@@ -534,16 +534,16 @@ function StoragePage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
 
 function AboutPage({ leaving, onBack }: { leaving: boolean; onBack: () => void }) {
   return (
-    <SubPage title="About NOD" onBack={onBack} leaving={leaving}>
+    <SubPage title="About nod" onBack={onBack} leaving={leaving}>
       <div className={s.about}>
         <span className={s.aboutLogo}><Logo size={40} /></span>
-        <b>NOD</b>
+        <b>nod</b>
         <p>Talk it through. Keep what matters.</p>
         <small>Interactive prototype · 0.1.0</small>
       </div>
       <Group>
         <Row title="Chats and groups" sub="One-to-one, or a group with channels for any team or trip" trailing={<span />} />
-        <Row title="Decide in the thread" sub="Polls, checklists, plans, boards, payments and invoices" trailing={<span />} />
+        <Row title="Decide in the chat" sub="Polls, checklists, plans, boards and requests" trailing={<span />} />
         <Row title="Mind" sub="Your own collections, filled from any chat" trailing={<span />} />
         <Row title="Dashboard" sub="Your widgets: spending, boards, and everything that needs you" trailing={<span />} />
       </Group>
@@ -557,8 +557,8 @@ function HelpSheet({ onClose, onSent }: { onClose: () => void; onSent: () => voi
   return (
     <Sheet title="Help & feedback" onClose={onClose} action={{ label: "Send", disabled: !text.trim(), onClick: onSent }}>
       <Segmented value={topic} options={[{ id: "idea", label: "An idea" }, { id: "bug", label: "Something’s off" }, { id: "question", label: "A question" }]} onChange={setTopic} />
-      <textarea className={`${styles.plainInput} ${s.helpText}`} data-autofocus rows={5} placeholder={topic === "bug" ? "What happened, and what did you expect?" : topic === "question" ? "What would you like to know?" : "What would make NOD better for you?"} value={text} onChange={(e) => setText(e.target.value)} />
-      <p className={styles.demoNote}>In the demo this goes nowhere; the real app would send it to the team.</p>
+      <textarea className={`${styles.plainInput} ${s.helpText}`} data-autofocus rows={5} placeholder={topic === "bug" ? "What happened, and what did you expect?" : topic === "question" ? "What would you like to know?" : "What would make nod better for you?"} value={text} onChange={(e) => setText(e.target.value)} />
+      <p className={styles.demoNote}>Demo only: nothing is sent.</p>
     </Sheet>
   );
 }

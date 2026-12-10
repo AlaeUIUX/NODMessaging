@@ -74,7 +74,7 @@ export default function GroupMind({ group, files, links, onJump, onToast }: {
         source={id}
         title={title}
         onClose={ui.closeSheet}
-        onSaved={() => onToast(`Saved ${title} for everyone`)}
+        onSaved={() => onToast(`Saved to ${title}`)}
       />,
     );
   };
@@ -105,7 +105,7 @@ export default function GroupMind({ group, files, links, onJump, onToast }: {
       onClose={ui.closeSheet}
       actions={[
         { id: "open", label: "Open", icon: <IconOpen />, run: () => openItem(b) },
-        { id: "save", label: "Save to my Mind", icon: <IconBookmark />, run: () => openItem(b, true) },
+        { id: "save", label: "Save to Mind", icon: <IconBookmark />, run: () => openItem(b, true) },
       ]}
     />,
   ));
@@ -127,7 +127,7 @@ export default function GroupMind({ group, files, links, onJump, onToast }: {
           <Avatar glyph={who.glyph} tone={who.tone} photo={who.photo} size={40} />
           <span className={gm.title}>
             <b>{title}</b>
-            <small>{total ? `${total} ${total === 1 ? "thing" : "things"} kept for everyone` : "Nothing kept yet"}{editor ? "" : " · Admins keep it"}</small>
+            <small>{total ? `${total} ${total === 1 ? "item" : "items"} kept for everyone` : "Nothing kept yet"}{editor ? "" : " · Admins keep it"}</small>
           </span>
           {total > 0 && (
             <button
@@ -150,12 +150,12 @@ export default function GroupMind({ group, files, links, onJump, onToast }: {
 
         {total === 0 ? (
           <div className={gm.empty}>
-            <b>Keep things here for the whole group</b>
-            <p>{editor ? "Brand files, the links everyone asks for, the docs that explain how you work. Tap Edit, or keep something from the chat below." : "When an admin keeps files, links or notes for the group, they show up here."}</p>
+            <b>Keep items here for the whole group</b>
+            <p>{editor ? "Brand files, common links, how-to docs. Tap Edit, or keep one from the chat below." : "Files, links and notes admins keep for the group show up here."}</p>
           </div>
         ) : (
           <section className={gm.section}>
-            {shown.length ? masonry(shown) : <p className={gm.none}>Nothing kept here matches the filter.</p>}
+            {shown.length ? masonry(shown) : <p className={gm.none}>Nothing matches the filter.</p>}
           </section>
         )}
       </section>
@@ -199,7 +199,7 @@ function ItemSheet({ groupId, id, picking: startPicking, onClose, onToast }: { g
   const { me } = useChat();
   const { mind } = useMind(groupMindId(groupId));
   const mine = useMind(me);
-  // Opened from "Save to my Mind": straight to choosing where.
+  // Opened from "Save to Mind": straight to choosing where.
   const [picking, setPicking] = useState(!!startPicking);
   const b = mind?.blocks[id];
   if (!b) return null;
@@ -228,7 +228,7 @@ function ItemSheet({ groupId, id, picking: startPicking, onClose, onToast }: { g
               </div>
             </>
           ) : (
-            <button className={`${styles.primaryWide} ${gm.rowBtn}`} onClick={() => setPicking(true)}><IconBookmark size={16} /> Save to my Mind</button>
+            <button className={`${styles.primaryWide} ${gm.rowBtn}`} onClick={() => setPicking(true)}><IconBookmark size={16} /> Save to Mind</button>
           )}
         </>
       )}

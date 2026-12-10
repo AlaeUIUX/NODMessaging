@@ -328,21 +328,19 @@
 .mismatch button:not(:disabled):active { transform: scale(.98); }
 
 /* The step's main button stays in reach while the fields scroll under it. */
-.dock {
-  position: sticky;
-  bottom: -12px;
-  z-index: 1;
-  margin: 4px -20px -12px;
-  padding: 12px 20px;
-  background: linear-gradient(180deg, transparent, var(--glass-strong) 18px);
-}
+/* The form's last thing, scrolling with it: on a small phone, or with the keyboard up, a button pinned to
+   the bottom covered the fields. The same action is always in the top bar (Next, Send). */
+.dock { margin-top: 8px; padding-bottom: 4px; }
 
 /* ---- who had what ---- */
 .splitHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .splitHead > p { margin: 0; }
 .splitHead > button { flex-shrink: 0; min-height: 40px; }
-.claimList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* One column the sheet's width: a row of people scrolls inside its card, and never widens the sheet
+   (with 26 people in a group, the auto column grew to the whole row and the sheet scrolled sideways). */
+.claimList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .claimItem {
+  min-width: 0;
   padding: 12px 12px 8px;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ink) 4%, transparent);
@@ -353,6 +351,8 @@
 .claimHead > span:last-child { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .claimHead small { display: block; font: var(--t-caption1); color: var(--ink-3); }
 .claimPeople { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+/* More people than fit: the row fades at its end, so it reads as one to scroll. */
+.claimPeople:has(> :nth-child(6)) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
 .claimPeople::-webkit-scrollbar { display: none; }
 .claimPeople button {
   position: relative;

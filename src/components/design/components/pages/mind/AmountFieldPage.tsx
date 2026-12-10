@@ -25,7 +25,7 @@ export default function AmountFieldPage() {
         <Guidance
           dos={[
             "Start on the person's last currency, else their region's.",
-            "Show money with formatMoney, so €2,400 and 2.400 € follow the visitor's locale.",
+            "Show money with formatMoney, so €2,400 and 2.400 € follow the person's locale.",
             "Give currencies their flag and code, never a symbol alone: $ is several currencies.",
           ]}
           donts={[

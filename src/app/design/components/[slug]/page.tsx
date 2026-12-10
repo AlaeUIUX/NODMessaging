@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { IconBack, IconChevron } from "@/components/chat/Icons";
 import { PageActions } from "@/components/design/DocsFrame";
+import { DevicePicker } from "@/components/design/components/Phone";
 import { docStyles as s, Note } from "@/components/design/kit";
 import { COMP_CONTENT } from "@/components/design/components";
 import { compBySlug, COMPONENTS } from "@/components/design/components/registry";
@@ -37,7 +38,10 @@ export default async function ComponentPage({ params }: Props) {
         <h1 className={s.h1} style={{ marginTop: 14 }}>{page.title}</h1>
         <p className={s.lede}>{page.description}</p>
         <div className={c.headRow}>
-          <PageActions title={page.title} />
+          <div className={c.headActions}>
+            <PageActions title={page.title} />
+            <DevicePicker />
+          </div>
           <nav className={c.arrows} aria-label="Components">
             {prev ? <Link href={`/design/components/${prev.slug}`} aria-label={`Previous: ${prev.title}`}><IconBack size={16} /></Link> : <span><IconBack size={16} /></span>}
             {next ? <Link href={`/design/components/${next.slug}`} aria-label={`Next: ${next.title}`}><IconChevron size={16} /></Link> : <span><IconChevron size={16} /></span>}

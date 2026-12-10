@@ -23,7 +23,7 @@ export default function RingPage() {
       <Source slug="op-staffing-ring" />
       <Usage slug="op-staffing-ring" code={USAGE}>
         <p>Pass the numbers and the level from <Code>staffing()</Code> in <Code>lib/chat/operation</Code>, so the ring and every other screen agree on what &quot;short&quot; means. The ring fills to the share on site and stops at full; the count in the middle says the rest.</p>
-        <p>Green when full, amber when short, red when critical, and a quiet blue-grey when there are more than needed: spare people aren&apos;t a problem, just worth knowing.</p>
+        <p>Green when full, amber when short, red when critical, and a quiet blue-grey when there are more than needed: spare people aren&apos;t a problem, but worth knowing.</p>
       </Usage>
 
       <Section title="Sizes">

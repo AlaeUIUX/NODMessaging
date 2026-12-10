@@ -135,7 +135,7 @@ function summarize(message: Message, me: string, now: number): Omit<ActivityItem
       const votes = new Set(c.options.flatMap((o) => o.votes)).size;
       return {
         category, title: c.question, stats: [{ kind: "type", text: plural(votes, "vote") }],
-        detail: !open ? "Closed" : voted ? "You voted" : "Awaiting your vote", needsMe: open && !voted, resolved: !open,
+        detail: !open ? "Closed" : voted ? "You voted" : "Waiting for your vote", needsMe: open && !voted, resolved: !open,
       };
     }
     case "event": {
@@ -145,7 +145,7 @@ function summarize(message: Message, me: string, now: number): Omit<ActivityItem
       return {
         category, title: c.title,
         stats: [{ kind: "type", text: shortDate(c.startsAt) }, { kind: "people", text: `${going} going` }],
-        detail: !open ? "Past" : mine === "going" ? "You're in" : mine ? "You responded" : "Awaiting your RSVP",
+        detail: !open ? "Past" : mine === "going" ? "You're in" : mine ? "You responded" : "Waiting for your RSVP",
         needsMe: open && !mine, resolved: !open,
       };
     }
@@ -157,7 +157,7 @@ function summarize(message: Message, me: string, now: number): Omit<ActivityItem
       const live = c.live && (c.until ?? 0) > now;
       return {
         category, title: c.place, stats: [{ kind: "type", text: c.live ? "Live" : "Static" }],
-        detail: !c.live ? "Shared" : live ? "Sharing live" : "Live ended", needsMe: false, resolved: !live,
+        detail: !c.live ? "Shared" : live ? "Sharing live" : "Sharing ended", needsMe: false, resolved: !live,
       };
     }
     case "plan": {
@@ -256,8 +256,9 @@ export const NEEDS_ACTION: Record<NeedsCategory, string> = { Reminder: "Done", M
 /** How a count reads: "2 to reply". */
 export const NEEDS_WORDS: Record<NeedsCategory, string> = { Reminder: "due", Mention: "to reply", Votes: "to vote", RSVP: "to answer", Payment: "to pay", Request: "to review" };
 const CARD_NEEDS_CATEGORY: Partial<Record<Card["type"], NeedsCategory>> = { poll: "Votes", event: "RSVP", plan: "RSVP", payment: "Payment", bill: "Payment" };
-export const NEEDS_TONE: Record<NeedsCategory, string> = { Reminder: BLUE.a6, Mention: BLUE.a5, Votes: BLUE.base, RSVP: BLUE.a2, Payment: BLUE.a3, Request: BLUE.a4 };
-export const NEEDS_INK: Record<NeedsCategory, string> = { Reminder: BLUE_INK.a6, Mention: BLUE_INK.a5, Votes: BLUE_INK.base, RSVP: BLUE_INK.a2, Payment: BLUE_INK.a3, Request: BLUE_INK.a4 };
+/* Requests are ink: the palest blue step was too soft against the card (1.3:1) to read as a block. */
+export const NEEDS_TONE: Record<NeedsCategory, string> = { Reminder: BLUE.a6, Mention: BLUE.a5, Votes: BLUE.base, RSVP: BLUE.a2, Payment: BLUE.a3, Request: "var(--ink)" };
+export const NEEDS_INK: Record<NeedsCategory, string> = { Reminder: BLUE_INK.a6, Mention: BLUE_INK.a5, Votes: BLUE_INK.base, RSVP: BLUE_INK.a2, Payment: BLUE_INK.a3, Request: "var(--bg)" };
 export const NEEDS_ICON: Record<NeedsCategory, ReactNode> = {
   Reminder: <IconBell size={15} />, Mention: <IconAt size={15} />, Votes: <IconPoll size={15} />,
   RSVP: <IconCalendar size={15} />, Payment: <IconMoneySend size={15} />, Request: <IconChecklist size={15} />,
@@ -676,7 +677,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
     setFresh(w.id);
     setTimeout(() => setFresh((x) => (x === w.id ? null : x)), 900);
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-    if (first) flash("Your first widget. Hold it to change it or move it.");
+    if (first) flash("First widget added. Hold it to edit or move.");
   };
   const startAdding = () => setAdding(widgets.list.length ? "add" : "intro");
 
@@ -748,9 +749,9 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                 <span><span className={g.sketchBits}><i /><i /></span></span>
                 <span><span className={g.sketchPlus}><i><IconPlus size={18} /></i></span></span>
               </div>
-              <h2>Make this page yours</h2>
-              <p>Pick what you want to keep an eye on (money, boards, polls, plans) and it becomes a widget you can size and move.</p>
-              <button className={styles.primaryWide} onClick={startAdding}>Set up your dashboard</button>
+              <h2>Make Dashboard yours</h2>
+              <p>Pick what to keep an eye on: money, boards, polls, plans. Each becomes a widget you can size and move.</p>
+              <button className={styles.primaryWide} onClick={startAdding}>Set up Dashboard</button>
             </div>
           ) : (
             <WidgetBoard
@@ -780,7 +781,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
           onClose={() => setMenu(null)}
           actions={[
             { id: "edit", label: "Edit widget", icon: <IconSliders size={18} />, run: () => setEditingWidget(menu.w) },
-            { id: "all", label: "Edit dashboard", icon: <IconGrid size={18} />, run: () => setEditing(true) },
+            { id: "all", label: "Edit Dashboard", icon: <IconGrid size={18} />, run: () => setEditing(true) },
             "sep",
             { id: "remove", label: "Remove widget", icon: <IconMinus size={18} />, danger: true, run: () => remove(menu.w) },
           ]}
@@ -793,7 +794,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
           ctx={ctx}
           intro={adding === "intro"}
           onAdd={add}
-          onStarter={() => { widgets.starter(); flash("Here’s a suggested set. Hold any widget to change it."); }}
+          onStarter={() => { widgets.starter(); flash("Suggested widgets added. Hold one to edit."); }}
           onClose={() => setAdding(null)}
         />
       )}
@@ -812,9 +813,9 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
       )}
 
       {sheet === "needs" && (
-        <Sheet title="Needs your attention" onClose={() => setSheet(null)}>
+        <Sheet title="Needs you" onClose={() => setSheet(null)}>
           {(close) => data.needsEntries.length === 0 ? (
-            <p className={s.hint}>Nothing is waiting on you. Mentions, due reminders, votes, RSVPs and payments show up here.</p>
+            <p className={s.hint}>Nothing needs you. Mentions, due reminders, votes, RSVPs and payments appear here.</p>
           ) : (
             <div className={s.list}>
               {(allNeeds ? data.needsEntries : data.needsEntries.slice(0, SHOWN + 3)).map((it) => (
@@ -858,7 +859,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
       {sheet === "polls" && (
         <Sheet title="Polls" onClose={() => setSheet(null)}>
           {(close) => data.polls.length === 0 ? (
-            <p className={s.hint}>Polls from your chats show up here, with how the vote is going.</p>
+            <p className={s.hint}>No polls yet. Polls from your chats appear here.</p>
           ) : (
             <div className={s.list}>
               {data.polls.map((p) => (
@@ -866,7 +867,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                   key={p.key}
                   icon={<IconPoll size={15} />}
                   title={p.question}
-                  detail={`${p.open ? (p.voted ? "You voted" : "Awaiting your vote") : "Closed"} · ${p.options[0]?.votes ? `${p.options[0].label} leads` : "No votes yet"} · ${chatIdentity(p.chat, me, userById).label}`}
+                  detail={`${p.open ? (p.voted ? "You voted" : "Waiting for your vote") : "Closed"} · ${p.options[0]?.votes ? `${p.options[0].label} leads` : "No votes yet"} · ${chatIdentity(p.chat, me, userById).label}`}
                   detailColor={p.open && !p.voted ? "var(--warn)" : undefined}
                   action={p.open && !p.voted ? "Vote" : undefined}
                   onOpen={() => close(() => open(p.chat, p.message))}
@@ -880,7 +881,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
       {sheet === "plans" && (
         <Sheet title="Plans" onClose={() => setSheet(null)}>
           {(close) => data.plans.length === 0 ? (
-            <p className={s.hint}>Plans from your chats show up here, stop by stop.</p>
+            <p className={s.hint}>No plans yet. Plans from your chats appear here.</p>
           ) : (
             <div className={s.list}>
               {data.plans.map((p) => (
@@ -952,7 +953,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
               })}
             </div>
           ) : chatStats.chats.length === 0 ? (
-            <p className={s.hint}>No messages in the last seven days.</p>
+            <p className={s.hint}>No messages in the last 7 days.</p>
           ) : (
             <div className={s.list}>
               {chatStats.chats.map(({ chat, n }) => {
@@ -1020,7 +1021,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
               {bucket.received > 0 && (
                 <>
                   <p className={s.shs}>Paid back to you · {cash(bucket.received)}</p>
-                  <p className={s.fxNote}>Your share is what counts as spent, so money paid back isn’t taken off it. It’s here so you can see what came back.</p>
+                  <p className={s.fxNote}>Only your share counts as spent, so money paid back isn’t taken off it.</p>
                 <div className={s.list}>
                   {bucket.receivedRows.map((r) => (
                     <Row
@@ -1062,7 +1063,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                   ))}
                 </div>
               ) : (
-                <p className={s.empty}>You don&rsquo;t owe anyone in {bucket.currency} right now.</p>
+                <p className={s.empty}>You don&rsquo;t owe anyone in {bucket.currency}.</p>
               )}
             </>
           )}
@@ -1091,7 +1092,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                   ))}
                 </div>
               ) : (
-                <p className={s.empty}>Nobody owes you {bucket.currency} right now.</p>
+                <p className={s.empty}>No one owes you {bucket.currency}.</p>
               )}
             </>
           )}
@@ -1101,7 +1102,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
       {sheet === "checklists" && (
         <Sheet title="All checklists" onClose={() => setSheet(null)}>
           {(close) => data.checklistList.length === 0 ? (
-            <p className={s.hint}>Checklists from your chats, and how far along they are.</p>
+            <p className={s.hint}>No checklists yet. Checklists from your chats appear here.</p>
           ) : (
             <>
               {data.openChecklists.length > 0 && <p className={s.shs}>In progress · {data.openChecklists.length}</p>}

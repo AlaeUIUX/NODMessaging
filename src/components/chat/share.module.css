@@ -96,6 +96,15 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .access { display: grid; gap: 12px; flex-shrink: 0; padding: 12px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .accessLine { display: flex; align-items: center; gap: 12px; }
 .accessLine .rowText small { white-space: normal; }
+/* The share sheet's two choices, one grouped list like iOS: a hairline between, a tick on the one that's on. */
+.accessList { display: flex; flex-direction: column; flex-shrink: 0; padding: 0 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.accessOpt + .accessOpt::before { content: ""; display: block; height: 1px; margin-left: 46px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.accessPick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.accessPick .rowText small { white-space: normal; }
+.accessPick .accessIcon { transition: background var(--t-fast), color var(--t-fast); }
+.accessOn .accessIcon { background: var(--accent-soft); color: var(--accent); }
+.accessTick { width: 17px; flex-shrink: 0; display: grid; place-items: center; color: var(--accent); }
+.accessRole { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 0 46px; padding: 10px 0 12px; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); font: var(--t-footnote); color: var(--ink-3); }
 
 .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; flex-shrink: 0; }
 .btn {

@@ -145,7 +145,8 @@ function useTapped() {
 }
 
 /** The phone the prototype sits in: the pill names it and its size; open it to pick another, SE to 18 Pro. */
-function PhonePicker({ phone, onPhone }: { phone: PhoneModel; onPhone: (id: string) => void }) {
+/** The phone pill and its list. `className` restyles the pill (the design docs use their own pill). */
+export function PhonePicker({ phone, onPhone, className }: { phone: PhoneModel; onPhone: (id: string) => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -191,7 +192,7 @@ function PhonePicker({ phone, onPhone }: { phone: PhoneModel; onPhone: (id: stri
       <button
         ref={button}
         type="button"
-        className={`${l.stagePill} ${l.pickerButton}`}
+        className={`${className ?? l.stagePill} ${l.pickerButton}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}

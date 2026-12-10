@@ -129,9 +129,10 @@ export function billShares(card: BillCard): Record<string, number> {
 
 export const unclaimedItems = (card: BillCard) => card.items.filter((it) => !(card.claims[it.id]?.length));
 
-/** Formats cents in the bill's currency. */
+/** Formats cents in the bill's currency: €40, €12.50 (cents only when they aren't zero). */
 export function money(cents: number, currency = "EUR") {
-  return (cents / 100).toLocaleString(undefined, { style: "currency", currency });
+  const whole = cents % 100 === 0;
+  return (cents / 100).toLocaleString(undefined, { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
 }
 
 /* ---------------------------------------------------------------------------

@@ -65,7 +65,7 @@ export function AddToListSheet({ chatName, inFavourites, lists, chatId, onToggle
   onClose: () => void;
 }) {
   return (
-    <Sheet title={`Add ${chatName} to…`} onClose={onClose} action={{ label: "Done", onClick: () => {} }}>
+    <Sheet title={`Add ${chatName} to a list`} onClose={onClose} action={{ label: "Done", onClick: () => {} }}>
       {(close) => (
         <div className={inbox.sheetList}>
           <button className={inbox.sheetItem} role="checkbox" aria-checked={inFavourites} onClick={() => onToggleFavourite(!inFavourites)}>
@@ -134,7 +134,7 @@ export function ListSheet({ mode, chats, me, onSave, onDelete, onClose }: {
               />
             </div>
           )}
-          <p className={styles.sheetLabel}>{isList ? "Chats in this list" : "Your favourites show under their own chip"}</p>
+          <p className={styles.sheetLabel}>{isList ? "Chats in this list" : "Chats in Favourites"}</p>
           <div className={inbox.pickList}>
             {chats.map((c) => {
               const on = picked.includes(c.id);

@@ -44,7 +44,7 @@ export default function MindEditorPage() {
       </Usage>
 
       <Section title="A collection shared with you">
-        <p>With edit access to someone&apos;s collection, the same editor opens on a copy of just that collection. Save checks you may still edit it first: the owner may have changed that meanwhile.</p>
+        <p>With edit access to someone&apos;s collection, the same editor opens on a copy of that collection alone. Save checks you may still edit it first: the owner may have changed that meanwhile.</p>
         <CodeBlock code={SHARED} />
       </Section>
 

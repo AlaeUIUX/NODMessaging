@@ -38,7 +38,7 @@ export default function ZoneEditorPage() {
       <Section title="Guidelines">
         <Guidance
           dos={[
-            "Keep codes short and said aloud easily: A1, B2.",
+            "Keep codes short and easy to say aloud: A1, B2.",
             "Give every zone a lead, so supplies and issues have someone to go to besides Command.",
           ]}
           donts={[

@@ -125,7 +125,7 @@ export function InvoiceSheet({ message }: { message: Message }) {
         </dl>
         {inv.note && <p className={iv.paperNote}>{inv.note}</p>}
       </article>
-      <p className={styles.demoNote}>Demo payments — no real money moves.</p>
+      <p className={styles.demoNote}>Demo payments. No real money moves.</p>
     </Sheet>
   );
 }

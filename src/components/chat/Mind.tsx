@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { netDown, netFailureText } from "@/lib/chat/api";
+import { netDown } from "@/lib/chat/api";
 import { DEFAULT_CURRENCY, lastCurrency, rememberCurrency } from "@/lib/chat/money";
 import { initials, TONES } from "@/lib/chat/avatar";
 import { relatedToMine, TOPIC_LABEL, topicsIn, topicsOf, type Topic } from "@/lib/chat/explore";
@@ -153,7 +153,7 @@ export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat:
   useEffect(() => {
     const failed = (e: Event) => {
       const f = (e as CustomEvent<MindFailure>).detail;
-      if (f.userId === me) flash(failureText(f), f.retry ? [{ label: "Retry", run: f.retry }] : undefined);
+      if (f.userId === me) flash(failureText(f), f.retry ? [{ label: "Try again", run: f.retry }] : undefined);
     };
     window.addEventListener(MIND_FAILED, failed);
     return () => window.removeEventListener(MIND_FAILED, failed);
@@ -223,17 +223,17 @@ export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat:
             </button>
             <div className={styles.profileText}>
               <b>{me === "me" ? "Your Mind" : `${meUser.name}'s Mind`}</b>
-              <span>{offline ? <OfflineLine /> : mind.collections.length ? `${kept} collection${kept === 1 ? "" : "s"} · ${itemCount} items` : "Empty for now"}</span>
+              <span>{offline ? <OfflineLine /> : mind.collections.length ? `${kept} collection${kept === 1 ? "" : "s"} · ${itemCount} items` : "Empty"}</span>
             </div>
           </div>
-          <button className={styles.plusBtn} aria-label="Add something" onClick={() => setSheet(<MindAddSheet ctx={ctx} collectionId={UNASSIGNED} />)}>
+          <button className={styles.plusBtn} aria-label="Add an item" onClick={() => setSheet(<MindAddSheet ctx={ctx} collectionId={UNASSIGNED} />)}>
             <IconPlus size={16} />
           </button>
         </div>
         {mind.collections.length > 0 && (
           <label className={styles.searchBar}>
             <span className={styles.maskIcon} style={{ width: 16, height: 16, ["--src" as string]: "url(/nod/search.svg)" }} aria-hidden="true" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your Mind..." />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search Mind" />
             {query && <button className={styles.mindClear} onClick={() => setQuery("")} aria-label="Clear search"><IconClose size={14} /></button>}
           </label>
         )}
@@ -362,7 +362,7 @@ export function MindEditor({ source, title, note = "Editing for everyone", share
       const now = lookUp(ref);
       const may = now ? accessOf(ref, now, me) : null;
       if (may !== "edit" && may !== "owner") {
-        flash(now ? `${userById(shared.owner).name} changed your access: this can't be saved now` : "This collection is gone, so there's nothing to save to");
+        flash(now ? `Couldn't save. ${userById(shared.owner).name} changed your access.` : "Couldn't save. This collection was deleted.");
         return;
       }
     }
@@ -382,10 +382,10 @@ export function MindEditor({ source, title, note = "Editing for everyone", share
         </div>
       )}
       {asking && (
-        <div className={styles.alertScrim} role="alertdialog" aria-modal="true" aria-label="Discard your changes?">
+        <div className={styles.alertScrim} role="alertdialog" aria-modal="true" aria-label="Discard changes?">
           <div className={`${styles.alert} ${styles.glassStrong}`}>
-            <h4>Discard your changes?</h4>
-            <p>Nothing you changed in {title} is saved yet.</p>
+            <h4>Discard changes?</h4>
+            <p>Your changes to {title} aren’t saved.</p>
             <div className={styles.alertActions}>
               <button data-autofocus onClick={() => setAsking(false)}>Keep editing</button>
               <button className={styles.alertDanger} onClick={() => { setAsking(false); finish(false); }}>Discard changes</button>
@@ -527,7 +527,7 @@ function RequestsRow({ requests, onOpen }: { requests: PendingRequest[]; onOpen:
     ? `${shareName(first.userId).name} · ${requestLine(first).replace(/^Wants/, "wants")}`
     : `${namesOf(people.slice(0, 2))}${people.length > 2 ? ` and ${people.length - 2} more` : ""} want access`;
   return (
-    <button className={`${styles.folderRow} ${styles.requestsRow}`} onClick={onOpen} aria-label={`Requests: ${requests.length} waiting. ${line}`}>
+    <button className={`${styles.folderRow} ${styles.requestsRow}`} onClick={onOpen} aria-label={`Asking for access: ${requests.length}. ${line}`}>
       <span className={styles.sharedFaces} aria-hidden="true">
         {people.slice(0, 3).map((id) => <PersonAvatar key={id} id={id} size={28} />)}
       </span>
@@ -568,7 +568,7 @@ function SharedScreen({ ctx, entries, leaving, onBack }: { ctx: Ctx; entries: Sh
         run: () => {
           if (e.block) { ctx.openSheet(<SharedItemSheet share={e.ref} onClose={ctx.closeSheet} onToast={ctx.flash} saving />); return; }
           const c = cloneCollection(e.ref, ctx.me);
-          if (c) ctx.flash(`A copy is in your Mind: ${c.emoji} ${c.name}`);
+          if (c) ctx.flash(`Saved a copy to ${c.emoji} ${c.name}`);
         },
       }] : []),
       {
@@ -606,7 +606,7 @@ function SharedScreen({ ctx, entries, leaving, onBack }: { ctx: Ctx; entries: Sh
       <div className={styles.edgeTop} />
       <header className={styles.chatHeader}>
         <div className={styles.headerSide}>
-          <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to Mind"><IconBack /></button>
+          <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to Mind"><IconBack /></button>
         </div>
         <div className={styles.titleCapsule}>
           <span className={styles.mindPageBadge}><IconUserGroup size={18} /></span>
@@ -616,7 +616,7 @@ function SharedScreen({ ctx, entries, leaving, onBack }: { ctx: Ctx; entries: Sh
         <div className={`${styles.headerSide} ${styles.headerEnd}`} />
       </header>
       <div className={styles.mindPageScroll}>
-        {!entries.length && <p className={styles.emptyInbox}>Nothing shared with you right now.</p>}
+        {!entries.length && <p className={styles.emptyInbox}>Nothing shared with you.</p>}
         {collections.length > 0 && (
           <>
             <p className={styles.sheetLabel}>Collections</p>
@@ -729,8 +729,8 @@ function SortTray({ ctx, col, leaving }: { ctx: Ctx; col: Collection; leaving?: 
           <b className={tray.count}>{n}</b>
         </span>
         <span className={tray.text}>
-          <b>{n} {n === 1 ? "thing" : "things"} to sort</b>
-          <small>Saved without a collection. Give {n === 1 ? "it" : "each"} a place and this goes away.</small>
+          <b>{n} {n === 1 ? "item" : "items"} to sort</b>
+          <small>Saved without a collection. Sort {n === 1 ? "it" : "them"} to clear this.</small>
         </span>
       </button>
       <button className={tray.sort} onClick={sort}>Sort</button>
@@ -832,14 +832,14 @@ function EmptyMind({ ctx, shared, onOpenShared }: { ctx: Ctx; shared: SharedEntr
         <h2>{shared.length ? "Nothing of your own yet" : "Your Mind is empty"}</h2>
         <p>
           {shared.length
-            ? `What ${namesOf(from.slice(0, 2))}${from.length > 2 ? " and others" : ""} shared is above. Make a collection of your own for anything: a project, a trip, a room. Or add something, and it waits in Unassigned until you sort it.`
-            : "Make a collection for anything: a project, a trip, a room. Or just add something: it waits in Unassigned until you sort it into one."}
+            ? `What ${namesOf(from.slice(0, 2))}${from.length > 2 ? " and others" : ""} shared is above. Make a collection of your own, or add an item to sort later.`
+            : "Make a collection for a project, a trip or a room, or add an item to sort later."}
         </p>
         <button className={styles.mindPrimary} onClick={() => ctx.openSheet(<NewFolderSheet ctx={ctx} />)}>
           <IconPlus size={14} /> New collection
         </button>
         <button className={styles.mindSecondary} onClick={() => ctx.openSheet(<MindAddSheet ctx={ctx} collectionId={UNASSIGNED} />)}>
-          Add something
+          Add an item
         </button>
       </div>
     </div>
@@ -998,7 +998,7 @@ function FolderScreen({ ctx, col, leaving, onBack, edit }: {
       {unsorted && all.length > 0 && (
         <div className={tray.banner}>
           <span className={tray.bannerIcon}><IconInbox size={18} /></span>
-          <p><b>Waiting for a place</b>Saved without a collection. Once each has one, Unassigned goes away.</p>
+          <p><b>Waiting for a place</b>Saved without a collection. Sort them and Unassigned goes away.</p>
           <button className={tray.sort} onClick={sort}>Sort {all.length}</button>
         </div>
       )}
@@ -1013,7 +1013,7 @@ function FolderScreen({ ctx, col, leaving, onBack, edit }: {
         {!items.length ? (
           filtering ? <p className={styles.emptyInbox}>Nothing in {col.name} matches the filter.</p> : (
             <button className={styles.mindEmptySection} onClick={add}>
-              <IconPlus size={14} /> Add something
+              <IconPlus size={14} /> Add an item
             </button>
           )
         ) : view === "shelf" ? (
@@ -1047,7 +1047,7 @@ function FolderScreen({ ctx, col, leaving, onBack, edit }: {
       {edit ? (
         <header className={styles.chatHeader}>
           <div className={styles.headerSide}>
-            <button className={`${styles.circleBtn} ${styles.glass}`} onClick={edit.onCancel} aria-label="Cancel editing"><IconClose /></button>
+            <button className={`${styles.iconBtn} ${styles.glass}`} onClick={edit.onCancel} aria-label="Cancel editing"><IconClose /></button>
           </div>
           <div className={styles.titleCapsule}>
             <span className={styles.mindPageBadge}><Emoji char={col.emoji} /></span>
@@ -1061,7 +1061,7 @@ function FolderScreen({ ctx, col, leaving, onBack, edit }: {
       ) : (
         <header className={styles.chatHeader} ref={headRef}>
           <div className={`${styles.headerSide} ${styles.mindHeadSide} ${tight ? styles.mindHeadTight : ""}`}>
-            <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to Mind"><IconBack /></button>
+            <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to Mind"><IconBack /></button>
           </div>
           <div className={styles.titleCapsule}>
             <span className={styles.mindPageBadge}><Emoji char={col.emoji} /></span>
@@ -1189,7 +1189,7 @@ function SearchResults({ ctx, q, within, keep }: {
   return (
     <div className={styles.mindStack}>
       {total === 0 ? (
-        <p className={styles.emptyInbox}>Nothing in {within ? within.name : "your Mind"} matches “{q}”.</p>
+        <p className={styles.emptyInbox}>No results for “{q}”{within ? ` in ${within.name}` : ""}.</p>
       ) : (
         <p className={styles.searchCount}>{total} {total === 1 ? "result" : "results"}</p>
       )}
@@ -1290,10 +1290,10 @@ export function toggleItem(update: Ctx["update"], b: Block, stepId?: string) {
 /** The one + in a collection (or on Mind's home, for Unassigned): every kind of item in one grid, so there's never a second menu to find. */
 function MindAddSheet({ ctx, collectionId }: { ctx: Ctx; collectionId: string }) {
   return (
-    <Sheet title={collectionId === UNASSIGNED ? "Add something" : `Add to ${nameOf(ctx.mind, collectionId)}`} onClose={ctx.closeSheet}>
+    <Sheet title={collectionId === UNASSIGNED ? "Add an item" : `Add to ${nameOf(ctx.mind, collectionId)}`} onClose={ctx.closeSheet}>
       {(close) => (
         <>
-          {collectionId === UNASSIGNED && <p className={styles.sheetNote}>It waits in Unassigned until you sort it into a collection.</p>}
+          {collectionId === UNASSIGNED && <p className={styles.sheetNote}>It waits in Unassigned until you sort it.</p>}
           <KindGrid onPick={(k) => close(() => ctx.openSheet(<AddItemSheet ctx={ctx} collectionId={collectionId} kind={k} />))} />
         </>
       )}
@@ -1356,14 +1356,14 @@ function PublishField({ ctx, col, onChange }: { ctx: Ctx; col: Collection; onCha
             <span className={styles.mindPublishIcon}><IconGlobe size={18} /></span>
             <span className={styles.contactText}>
               <b>Publish to Explore</b>
-              <small>{col.published ? `On Explore since ${new Date(col.published.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "Anyone on NOD can find it and add a copy"}</small>
+              <small>{col.published ? `On Explore since ${new Date(col.published.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "Anyone on nod can find it and add a copy"}</small>
             </span>
             <Toggle
               on={!!col.published}
               onChange={(v) => {
                 if (v) { ctx.openSheet(<PublishSheet ctx={ctx} colId={col.id} />); return; }
                 if (!onChange(undefined)) return;
-                ctx.flash(`${col.emoji} ${col.name} is private again`);
+                ctx.flash(`${col.emoji} ${col.name} removed from Explore`);
               }}
               label="Publish to Explore"
             />
@@ -1378,7 +1378,7 @@ function PublishField({ ctx, col, onChange }: { ctx: Ctx; col: Collection; onCha
                 placeholder="A line about it, e.g. Phrases for cafés and trains"
                 aria-label="What it's about"
               />
-              <p className={styles.sheetNote}>People see what’s in it as it is now; what you add or change shows on Explore too.</p>
+              <p className={styles.sheetNote}>What you add or change later shows on Explore too.</p>
             </>
           )}
         </div>
@@ -1446,7 +1446,7 @@ function PublishSheet({ ctx, colId }: { ctx: Ctx; colId: string }) {
               );
             })}
           </DragScroll>
-          <p className={styles.sheetNote}>Anyone on NOD can find it and add a copy. What you add or change later shows on Explore too.</p>
+          <p className={styles.sheetNote}>Anyone on nod can find it and add a copy. What you add or change later shows on Explore too.</p>
           <button className={styles.primaryWide} disabled={!line} onClick={publish}>Publish</button>
         </>
         );
@@ -1581,7 +1581,7 @@ function itemActions(ctx: Ctx, b: Block): SwipeAction[] {
   if (b.ref && openChat) list.push({ id: "open", label: "Chat", icon: <IconOpen size={18} />, tone: "ink", run: () => openChat(b.ref!.chatId) });
   else if (b.url) list.push({ id: "open", label: "Open", icon: <IconOpen size={18} />, tone: "ink", run: () => window.open(b.url, "_blank", "noopener") });
   list.push({ id: "move", label: "Move", icon: <IconFolder size={18} />, tone: "accent", run: () => ctx.openSheet(<MoveSheet me={ctx.store} id={b.id} onClose={ctx.closeSheet} onMoved={ctx.flash} />) });
-  list.push({ id: "remove", label: "Remove", icon: <IconTrash size={18} />, tone: "danger", run: () => removeItem(ctx.update, ctx.flash, b.id) });
+  list.push({ id: "remove", label: "Delete", icon: <IconTrash size={18} />, tone: "danger", run: () => removeItem(ctx.update, ctx.flash, b.id) });
   return list;
 }
 
@@ -1613,7 +1613,7 @@ function removeItem(update: Ctx["update"], flash: Ctx["flash"], id: string) {
   });
   if (!done) return;
   const undo = back as ((m: Mind) => Mind) | null;
-  flash("Removed from Mind", undo ? [{ label: "Undo", run: () => update(undo) }] : undefined);
+  flash("Deleted from Mind", undo ? [{ label: "Undo", run: () => update(undo) }] : undefined);
 }
 
 const SWIPE_EVENT = "nod:mind-swipe";
@@ -1773,10 +1773,10 @@ const renameAction = (ctx: Ctx, what: string, value: string, save: (v: string) =
 /** What a collection offers, held on Mind's home or from "…" inside it. `onDeleted` leaves it, when it's open. */
 function collectionActions(ctx: Ctx, c: Collection, onDeleted?: () => void): HoldAction[] {
   if (isUnassigned(c)) return [
-    { id: "sort", label: "Sort…", icon: <IconFolder />, run: () => ctx.openSheet(<SortSheet ctx={ctx} onDone={onDeleted} />) },
+    { id: "sort", label: "Sort", icon: <IconFolder />, run: () => ctx.openSheet(<SortSheet ctx={ctx} onDone={onDeleted} />) },
     "sep",
     {
-      id: "delete", label: "Delete everything in it", icon: <IconTrash />, danger: true,
+      id: "delete", label: "Delete all items", icon: <IconTrash />, danger: true,
       run: () => {
         // The count on the button: "everything" is only your own things now (shared ones live in Shared with you).
         const n = collectionItems(ctx.mind, c).length;
@@ -1796,7 +1796,7 @@ function collectionActions(ctx: Ctx, c: Collection, onDeleted?: () => void): Hol
   return [
     { id: "rename", label: "Rename", icon: <IconEdit />, run: renameAction(ctx, "collection", c.name, (name) => ctx.update((m) => patchCollection(m, c.id, (x) => ({ ...x, name })))) },
     { id: "style", label: "Icon & colour", icon: <IconPalette />, run: () => ctx.openSheet(<FolderSheet ctx={ctx} colId={c.id} onDeleted={onDeleted ?? (() => {})} />) },
-    ...(canShare(ctx) ? [{ id: "share", label: "Share…", icon: <IconShare />, run: () => openShare(ctx, { owner: ctx.me, collectionId: c.id }) }] : []),
+    ...(canShare(ctx) ? [{ id: "share", label: "Share", icon: <IconShare />, run: () => openShare(ctx, { owner: ctx.me, collectionId: c.id }) }] : []),
     ...(c.from && c.from.by !== ctx.me ? [] : [{
       id: "publish",
       label: c.published ? "Remove from Explore" : "Publish to Explore",
@@ -1805,7 +1805,7 @@ function collectionActions(ctx: Ctx, c: Collection, onDeleted?: () => void): Hol
         // Publishing asks for a line about it first; taking it off Explore is one tap.
         if (!c.published) { ctx.openSheet(<PublishSheet ctx={ctx} colId={c.id} />); return; }
         if (!ctx.update((m) => patchCollection(m, c.id, (x) => ({ ...x, published: undefined })))) return;
-        ctx.flash(`${c.emoji} ${c.name} is private again`);
+        ctx.flash(`${c.emoji} ${c.name} removed from Explore`);
       },
     }]),
     "sep",
@@ -1834,11 +1834,11 @@ function openHoldMenu(ctx: Ctx, src: HoldSrc, el: HTMLElement) {
     { id: "open", label: "Open", icon: <IconArrowRight />, run: () => ctx.openSheet(<BlockSheet ctx={ctx} id={b.id} />) },
     ...(b.kind !== "chat" && b.kind !== "image" ? [{ id: "rename", label: "Rename", icon: <IconEdit />, run: rename(KIND_LABEL[b.kind]?.toLowerCase() ?? "item", b.title, (title) => ctx.update((m) => patchBlock(m, b.id, { title }))) }] : []),
     {
-      id: "move", label: where?.unsorted ? "Sort into…" : "Move to…", icon: <IconFolder />,
+      id: "move", label: where?.unsorted ? "Sort into" : "Move to", icon: <IconFolder />,
       run: () => ctx.openSheet(<MoveSheet me={ctx.store} id={b.id} onClose={ctx.closeSheet} onMoved={ctx.flash} />),
     },
     ...(canShare(ctx) && where && !where.unsorted && b.kind !== "chat" && !b.unsent
-      ? [{ id: "share", label: "Share…", icon: <IconShare />, run: () => openShare(ctx, { owner: ctx.me, collectionId: where.collection.id, blockId: b.id }) }]
+      ? [{ id: "share", label: "Share", icon: <IconShare />, run: () => openShare(ctx, { owner: ctx.me, collectionId: where.collection.id, blockId: b.id }) }]
       : []),
     ...(b.ref ? (ctx.openChat ? [{ id: "chat", label: "Show in chat", icon: <IconMessage />, run: () => ctx.openChat?.(b.ref!.chatId) }] : [])
       : b.url ? [{ id: "link", label: "Open link", icon: <IconOpen />, run: () => window.open(b.url, "_blank", "noopener") }] : []),
@@ -2139,7 +2139,7 @@ function AddItemSheet({ ctx, collectionId, kind: picked }: { ctx: Ctx; collectio
   const photo = isPhoto(upload);
 
   const fields: Partial<Record<BlockKind, [string, string?, string?]>> = {
-    note: ["Title", "Write something…"],
+    note: ["Title", "Write something"],
     quote: ["The quote", "Who said it, or what it means"], flashcard: ["Front, e.g. gemütlich", "Back, e.g. cosy"],
     habit: ["A habit, e.g. Review for 10 minutes"],
     amount: ["What for? e.g. Invoice 044", "From whom? e.g. Acme Co"], date: ["What's happening? e.g. Pitch day"],
@@ -2286,7 +2286,7 @@ function AddItemSheet({ ctx, collectionId, kind: picked }: { ctx: Ctx; collectio
           />
           {kind === "link" && looking && <RowSkeleton rows={1} />}
           {kind === "video" && link && (looking && !still ? <VideoSkeleton /> : <VideoPreview image={still} duration={meta?.duration} site={video ? videoProvider(video) : meta?.site} />)}
-          {unread && <RetryLine onRetry={reread}>{netFailureText()}, so the link couldn’t be read. Type the title yourself, or try again.</RetryLine>}
+          {unread && <RetryLine onRetry={reread}>Couldn’t read the link. Check your connection, or type the title yourself.</RetryLine>}
           {(kind === "link" || link) && (
             <input
               className={`${styles.plainInput} ${styles.mindTitleInput}`}
@@ -2307,7 +2307,7 @@ function AddItemSheet({ ctx, collectionId, kind: picked }: { ctx: Ctx; collectio
               aria-label="Channel"
             />
           )}
-          {kind === "video" && !link && <p className={styles.sheetNote}>The title and channel fill in from the link. Tap the video in Mind and it plays right there.</p>}
+          {kind === "video" && !link && <p className={styles.sheetNote}>The title and channel fill in from the link. Videos play right in Mind.</p>}
         </>
       )}
 
@@ -2316,7 +2316,7 @@ function AddItemSheet({ ctx, collectionId, kind: picked }: { ctx: Ctx; collectio
           <input className={`${styles.plainInput} ${styles.mindTitleInput}`} data-autofocus placeholder="Book title" value={a} onChange={(e) => setA(e.target.value)} onKeyDown={enter} aria-label="Book title" />
           <input className={styles.plainInput} placeholder="Author" value={b} onChange={(e) => setB(e.target.value)} onKeyDown={enter} aria-label="Author" />
           <Segmented value={shelf} options={SHELVES} onChange={setShelf} />
-          <button type="button" className={fieldStyles.manual} onClick={() => setByHand(false)}>Search Apple Books and Open Library instead</button>
+          <button type="button" className={fieldStyles.manual} onClick={() => setByHand(false)}>Search books instead</button>
         </>
       ) : (
         <BookSearch picked={book} onPick={setBook} onManual={() => setByHand(true)} autoFocus>
@@ -2458,7 +2458,7 @@ function BlockSheet({ ctx, id }: { ctx: Ctx; id: string }) {
           <BlockEditor b={b} set={set} onToggle={() => toggleItem(update, b)} />
 
           <p className={styles.sheetLabel}>Your note</p>
-          <textarea className={`${styles.plainInput} ${styles.mindNote}`} placeholder="Why did you keep this?" value={b.note ?? ""} onChange={(e) => set({ note: e.target.value })} rows={2} />
+          <textarea className={`${styles.plainInput} ${styles.mindNote}`} placeholder="Why did you save this?" value={b.note ?? ""} onChange={(e) => set({ note: e.target.value })} rows={2} />
 
           <p className={styles.sheetLabel}>Tags</p>
           <TagField value={b.tags} suggestions={tagsOf(Object.values(mind.blocks))} onChange={(tags) => set({ tags })} />
@@ -2486,7 +2486,7 @@ function BlockSheet({ ctx, id }: { ctx: Ctx; id: string }) {
             </nav>
           ) : <p className={styles.mindHint}>Not in a collection.</p>}
 
-          <button className={styles.mindDanger} onClick={() => close(() => removeItem(update, ctx.flash, id))}>Remove from Mind</button>
+          <button className={styles.mindDanger} onClick={() => close(() => removeItem(update, ctx.flash, id))}>Delete from Mind</button>
         </>
       )}
     </Sheet>
@@ -2745,7 +2745,7 @@ function NewPlace({ chip, onCreate }: { chip?: boolean; onCreate: (name: string)
     ) : (
       <button className={styles.actionRow} onClick={() => { discard.current = false; setName(""); }}>
         <span className={styles.mindEmoji}><IconPlus size={16} /></span>
-        <span className={styles.contactText}><b>New collection</b><small>Make one and put it there</small></span>
+        <span className={styles.contactText}><b>New collection</b><small>Make one and move it there</small></span>
       </button>
     );
   }
@@ -2970,7 +2970,7 @@ function SortSheet({ ctx, onDone }: { ctx: Ctx; onDone?: () => void }) {
 
   return (
     <Sheet title="Sort" onClose={ctx.closeSheet} onClosing={settle}>
-      {(close) => !queue.length ? <p className={styles.emptyInbox}>Nothing is waiting to be sorted.</p> : finished ? (
+      {(close) => !queue.length ? <p className={styles.emptyInbox}>Nothing to sort.</p> : finished ? (
         <div className={sortCss.done}>
           <AutoClose close={close} after={allDone ? 1500 : 1900} />
           <span className={`${sortCss.doneMark} ${allDone ? "" : sortCss.doneMarkSome}`}>
@@ -2980,7 +2980,7 @@ function SortSheet({ ctx, onDone }: { ctx: Ctx; onDone?: () => void }) {
           <b>{allDone ? "All sorted" : sorted ? `${sorted} sorted` : "Nothing sorted"}</b>
           <small>
             {allDone
-              ? `${sorted === 1 ? "It has" : `All ${sorted} have`} a place. Unassigned is cleared.`
+              ? `${sorted === 1 ? "It has" : `All ${sorted} have`} a place. Unassigned is empty.`
               : `${later} still ${later === 1 ? "waits" : "wait"} in Unassigned for later.`}
           </small>
           {undoBtn}

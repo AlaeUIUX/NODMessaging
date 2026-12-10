@@ -112,7 +112,7 @@ export function OperationPage({ groupId, onClose, onSettings, onSwitchChannel }:
       title={group.name}
       onClose={onClose}
       end={(
-        <button className={`${styles.circleBtn} ${styles.glass}`} onClick={onSettings} aria-label="Operation settings">
+        <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onSettings} aria-label="Operation settings">
           <IconSettings />
         </button>
       )}
@@ -154,7 +154,7 @@ export function OperationPage({ groupId, onClose, onSettings, onSwitchChannel }:
         </button>
         <button
           className={p.tile}
-          onClick={() => (o.boardMessage ? ui.openBoard(o.boardMessage.id) : ui.toast("This Operation has no Ops board yet"))}
+          onClick={() => (o.boardMessage ? ui.openBoard(o.boardMessage.id) : ui.toast("This Operation has no Ops board yet."))}
           aria-label={`Ops board, ${boardOpen} open`}
         >
           <IconBoard size={21} />Ops board
@@ -209,7 +209,7 @@ export function OperationPage({ groupId, onClose, onSettings, onSwitchChannel }:
             <div id="needs-you" className={p.foldBody}>
               {needs.length
                 ? <div className={p.reqList}>{needs.map((r) => <RequestView key={r.id} groupId={groupId} request={r} compact interactive />)}</div>
-                : <p className={p.emptyBox}>Nothing waiting on you.</p>}
+                : <p className={p.emptyBox}>Nothing needs you.</p>}
             </div>
           )}
         </section>
@@ -263,7 +263,7 @@ export function OperationPage({ groupId, onClose, onSettings, onSwitchChannel }:
         <Segmented
           value={tab}
           onChange={setTab}
-          options={[{ id: "zones", label: "Zones" }, { id: "log", label: "Log" }, { id: "mind", label: "Mind" }, { id: "members", label: "Members" }]}
+          options={[{ id: "zones", label: "Zones" }, { id: "log", label: "Log" }, { id: "mind", label: "Mind" }, { id: "members", label: "People" }]}
         />
       </div>
 

@@ -9,6 +9,7 @@ import { enterMindSandbox } from "@/lib/chat/mind";
 import { enterOpSandbox } from "@/lib/chat/opstore";
 import { ChatProvider } from "@/lib/chat/store";
 import c from "./components.module.css";
+import { Phone } from "./Phone";
 
 /*
  * What the app's bigger pieces need around them to render in the docs:
@@ -63,7 +64,7 @@ export function seedChat(id = "general") {
   return { chat, members };
 }
 
-export function ChatScreen({ children, chatId = "general", height = 560, plain }: { children: ReactNode; chatId?: string; height?: number; plain?: boolean }) {
+export function ChatScreen({ children, chatId = "general", plain }: { children: ReactNode; chatId?: string; height?: number; plain?: boolean }) {
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [toast, setToast] = useState<{ id: number; text: string; leaving?: boolean; actions?: { label: string; run: () => void }[] } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -98,7 +99,7 @@ export function ChatScreen({ children, chatId = "general", height = 560, plain }
       {plain ? children : <div className={c.screenBare}>{children}</div>}
       {sheet}
       {toast && (
-        <div key={toast.id} className={`${styles.toast} ${styles.glassStrong} ${toast.actions ? styles.toastActions : ""} ${sheet ? styles.toastOverSheet : ""} ${toast.leaving ? styles.toastLeaving : ""}`} role="status" style={{ ["--composer-h" as string]: "24px" }}>
+        <div key={toast.id} className={`${styles.toast} ${styles.glassStrong} ${toast.actions ? styles.toastActions : ""} ${sheet ? styles.toastOverSheet : ""} ${toast.leaving ? styles.toastLeaving : ""}`} role="status" style={{ ["--composer-h" as string]: "calc(var(--inset-bottom) + 12px)" }}>
           <IconCheck />
           <span className={styles.toastText}>{toast.text}</span>
           {toast.actions?.map((a) => (
@@ -109,5 +110,5 @@ export function ChatScreen({ children, chatId = "general", height = 560, plain }
     </ChatUiProvider>
   );
   // The content scrolls; sheets and the toast sit over it, on the screen itself.
-  return plain ? body : <div className={c.screen} style={{ height }}>{body}</div>;
+  return plain ? body : <Phone>{body}</Phone>;
 }

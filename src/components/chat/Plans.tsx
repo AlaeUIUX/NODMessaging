@@ -185,7 +185,7 @@ export function PlanBuilder({ onSend, onClose }: { onSend: Send; onClose: () => 
               onKeyDown={(e) => { if (e.key === "Enter" && title.trim()) next(); }}
               enterKeyHint="next"
             />
-            <p className={s.planLede}>Give it a name people will recognise, like “Saturday in Vienna”. Next you pick the day, then add the stops one by one.</p>
+            <p className={s.planLede}>A name people will recognise, like “Saturday in Vienna”.</p>
           </>
         )}
 
@@ -295,7 +295,7 @@ export function PlanBuilder({ onSend, onClose }: { onSend: Send; onClose: () => 
             </div>
             <div className={styles.settingRows}>
               <label className={styles.settingRow}>
-                <span><b>Everyone can edit</b><small>{everyone ? "Anyone here can tick, add and change stops." : "Only you change stops. Everyone can still say if they’re in."}</small></span>
+                <span><b>Everyone can edit</b><small>{everyone ? "Anyone here can tick, add and change stops." : "Only you can change stops. Everyone can still say if they’re in."}</small></span>
                 <Toggle on={everyone} onChange={setEveryone} label="Everyone can edit" />
               </label>
             </div>

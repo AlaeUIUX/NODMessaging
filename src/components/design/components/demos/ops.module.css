@@ -1,9 +1,9 @@
 /* Layout for the Operation demos; the pieces themselves bring their own styles. */
-.panel { width: min(360px, 100%); display: flex; flex-direction: column; gap: 8px; }
-.wide { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; }
+/* A screen's content width: the phone's 402 less its 16pt margins (also on the stage, so cards keep their real width). */
+.panel { width: min(370px, 100%); display: flex; flex-direction: column; gap: 8px; }
 .cards { gap: 12px; }
 .tasks { gap: 6px; }
-.form { width: min(380px, 100%); min-height: 120px; padding: 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.form { width: 100%; padding: 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .stackCol { display: grid; gap: 16px; justify-items: center; }
 .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 .label { font-size: 13px; color: var(--ink-3); }

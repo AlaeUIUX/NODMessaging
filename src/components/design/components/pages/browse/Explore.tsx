@@ -25,7 +25,7 @@ export function ThingTilePage() {
 
       <Source slug="thing-tile" />
       <Usage slug="thing-tile" code={`<ThingTile item={item} from={collection} saved={saved} onOpen={open} />`}>
-        <p>One thing on the wall, drawn the way its kind looks, so a book reads as a book and a link as a link: a picture at its own shape, a book as its cover, a link as a card with its picture and source, a note as its words. Pictures have nothing under them, as on Pinterest; who made it is on its page. A tick shows once it&apos;s saved. Until a picture loads the tile shows its collection&apos;s colour.</p>
+        <p>One item on the wall, drawn the way its kind looks, so a book reads as a book and a link as a link: a picture at its own shape, a book as its cover, a link as a card with its picture and source, a note as its words. Pictures have nothing under them, as on Pinterest; who made it is on its page. A tick shows once it&apos;s saved. Until a picture loads the tile shows its collection&apos;s colour.</p>
       </Usage>
 
       <Section title="With where it's from">
@@ -34,13 +34,13 @@ export function ThingTilePage() {
       </Section>
 
       <Section title="Up close">
-        <p><Code>ThingFace</Code> is the tile&apos;s inside on its own. <Code>big</Code> draws it for a thing&apos;s page: full width, with the title as its alt text.</p>
+        <p><Code>ThingFace</Code> is the tile&apos;s inside on its own. <Code>big</Code> draws it for an item&apos;s page: full width, with the title as its alt text.</p>
         <Preview code={`<ThingFace item={item} big />`} minHeight={320}><ThingFaceDemo /></Preview>
       </Section>
 
       <Section title="Guidelines">
         <Guidance
-          dos={["Let pictures keep their shape: the wall evens the columns out.", "Mark saved things with the small tick, nothing bigger."]}
+          dos={["Let pictures keep their shape: the wall evens the columns out.", "Mark saved items with the small tick, nothing bigger."]}
           donts={["Put titles under pictures on the wall.", "Crop a book's cover to fit the column."]}
         />
       </Section>
@@ -52,7 +52,7 @@ export function ThingTilePage() {
           ["saved", "boolean", "—", "Shows the tick."],
           ["showFrom", "boolean", "false", "Collection and maker underneath."],
           ["grow", "boolean", "false", "Takes the room left at the end of its column (pictures crop)."],
-          ["grown", "boolean", "false", "Just slid in, because of something you did."],
+          ["grown", "boolean", "false", "Newly slid in, because of something you did."],
           ["leaving", "boolean", "false", "On its way out, after Not interested."],
           ["onOpen", "() => void", "—", "Tapped, or Enter."],
           ["holdProps", "Record<string, unknown>", "—", "Spread on it for the hold menu."],
@@ -84,7 +84,7 @@ export function CollectionPage() {
 
       <Source slug="collection" />
       <Usage slug="collection" code={`<CollectionStrip pc={collection} added={added} onOpen={open} onCreator={openCreator} />`}>
-        <p>A public collection across the wall: its <Code>Cover</Code>, its name, its maker and how many things are in it. Once you&apos;ve added it, In your Mind says so. The cover and the name open it; the maker opens their page.</p>
+        <p>A public collection across the wall: its <Code>Cover</Code>, its name, its maker and how many items are in it. Once you&apos;ve added it, In your Mind says so. The cover and the name open it; the maker opens their page.</p>
       </Usage>
 
       <Section title="Cover">
@@ -100,7 +100,7 @@ export function CollectionPage() {
 
       <Section title="Guidelines">
         <Guidance
-          dos={["Lead the cover with a picture when there is one.", "Say how much is in it: 12 things."]}
+          dos={["Lead the cover with a picture when there is one.", "Say how much is in it: 12 items."]}
           donts={["Write a banner over the cover. The name sits under it.", "Show the save count on the wall."]}
         />
       </Section>
@@ -150,7 +150,7 @@ export function ExploreWallPage() {
 
       <Source slug="explore-wall" />
       <Usage slug="explore-wall" code={`<Wall entries={entries} nav={nav} />`}>
-        <p>Runs of things become two columns, each thing going into the shorter one, so the best matches still read left to right at the top. A collection in the list breaks the run and goes across the width. <Code>Endless</Code> sits at the foot and asks for more well before you reach it. Everything a tile can do (open, save, send) goes through <Code>nav</Code>, which Explore holds.</p>
+        <p>Runs of items become two columns, each item going into the shorter one, so the best matches still read left to right at the top. A collection in the list breaks the run and goes across the width. <Code>Endless</Code> sits at the foot and asks for more well before you reach it. Everything a tile can do (open, save, send) goes through <Code>nav</Code>, which Explore holds.</p>
       </Usage>
 
       <Section title="Composition">
@@ -164,7 +164,7 @@ export function ExploreWallPage() {
       </Section>
 
       <Section title="A row across">
-        <p><Code>ClusterRow</Code> is a row of collections that scrolls sideways, each with a line on why it&apos;s there. The feed puts them between runs of the wall.</p>
+        <p><Code>ClusterRow</Code> is a row of collections that scrolls sideways, each with a line on why it&apos;s there. Explore puts them between runs of the wall.</p>
         <Preview code={CLUSTER}><ClusterRowDemo /></Preview>
       </Section>
 
@@ -179,7 +179,7 @@ export function ExploreWallPage() {
         <ApiTable name="Wall" props={[
           ["entries", "WallEntry[]", "—", `{ kind: "thing", item, collection } or { kind: "collection", collection }.`],
           ["nav", "ExploreNav", "—", "What tiles can do: open, save, send, follow."],
-          ["showFrom", "boolean", "false", "Collection and maker under each thing."],
+          ["showFrom", "boolean", "false", "Collection and maker under each item."],
           ["holdThing · holdCollection", "(x) => Record<string, unknown>", "—", "Props for each one's hold menu."],
         ]} />
         <ApiTable name="Endless" props={[
@@ -213,7 +213,7 @@ export function MapPage() {
       </Usage>
 
       <Section title="Big">
-        <p><Code>big</Code> is the size for a thing&apos;s page.</p>
+        <p><Code>big</Code> is the size for an item&apos;s page.</p>
         <Preview code={`<MapPreview geo={geo} big />`} minHeight={300}><MapPreviewDemo big /></Preview>
       </Section>
 

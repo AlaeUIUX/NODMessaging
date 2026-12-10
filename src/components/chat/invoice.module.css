@@ -123,11 +123,13 @@
 .peek li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .peek li em { font-style: normal; color: var(--ink); font-variant-numeric: tabular-nums; }
 .peek .more { color: var(--ink-3); }
-.billed { display: flex; align-items: center; gap: 8px; margin: 12px 0 14px; font: var(--t-subhead); }
+/* Who it's for gets its own row under the items, ruled off like the foot of a receipt. */
+.billed { display: flex; align-items: center; gap: 8px; margin: 12px 0 14px; padding-top: 12px; border-top: 1px solid var(--line); font: var(--t-subhead); }
 .billedText { flex: 1; min-width: 0; }
 .billed em { font-style: normal; font: var(--t-footnote); color: var(--ink-3); }
-.actions { display: flex; gap: 8px; }
-.actions > * { flex: 1; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Buttons never wrap their label: side by side when they fit, one under the other when they don't. */
+.actions > * { flex: 1 0 auto; width: auto; white-space: nowrap; }
 
 /* ---- the invoice itself ---- */
 .paper {
@@ -162,7 +164,9 @@
 .table th { padding: 0 0 8px; font: var(--t-caption1); font-weight: var(--w-control); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); text-align: right; }
 .table td { padding: 10px 0; border-top: 1px solid var(--line); font: var(--t-footnote); color: var(--ink); text-align: right; vertical-align: top; }
 .table th:first-child, .table td:first-child { text-align: left; padding-right: 8px; }
-.table td:first-child { font: var(--t-subhead); overflow-wrap: anywhere; }
+/* Lines wrap between words; only a word longer than the column is ever split. Money stays on one line. */
+.table td:first-child { font: var(--t-subhead); overflow-wrap: break-word; }
+.table td:not(:first-child) { white-space: nowrap; }
 .table th:nth-child(2), .table td:nth-child(2) { width: 34px; }
 .table th:nth-child(3), .table td:nth-child(3) { width: 74px; color: var(--ink-2); }
 .table th:nth-child(4), .table td:nth-child(4) { width: 82px; }

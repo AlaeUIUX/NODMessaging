@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { CopyButton, Lines } from "./Code";
 import c from "./components.module.css";
+import { Phone } from "./Phone";
 
 /**
  * A live example and its code, the way shadcn shows them: the component on a
@@ -34,11 +35,11 @@ export function Preview({ code, children, minHeight = 280, align }: { code: stri
  * screen they open on, as in the app. A quiet chat sits behind them, so the
  * glass has something to blur.
  */
-export function Screen({ children, height = 560, bare }: { children: ReactNode; height?: number; bare?: boolean }) {
+export function Screen({ children, bare }: { children: ReactNode; height?: number; bare?: boolean }) {
   // Bare: no chat behind; the children are the screen's content, scrolling under the status bar.
-  if (bare) return <div className={c.screen} style={{ height }}><div className={c.screenBare}>{children}</div></div>;
+  if (bare) return <Phone><div className={c.screenBare}>{children}</div></Phone>;
   return (
-    <div className={c.screen} style={{ height }}>
+    <Phone>
       <div className={c.screenChat} aria-hidden="true">
         <div className={c.screenTop}><b>Venue crew</b><span>Sara, Omar, you</span></div>
         <span className={c.bIn}>Venue moved to Hall B</span>
@@ -48,6 +49,6 @@ export function Screen({ children, height = 560, bare }: { children: ReactNode; 
         <span className={c.bOut}>I&apos;ll bring the map</span>
       </div>
       <div className={c.screenLayer}>{children}</div>
-    </div>
+    </Phone>
   );
 }

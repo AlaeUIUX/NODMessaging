@@ -63,7 +63,7 @@ export default function TrendChartPage() {
           dos={[
             "Use a line or area for running totals, columns for counts per day.",
             "Compare with the same stretch last time: this month with last month.",
-            "Label only a few days on the axis: the 1st, 10th, 20th and 30th.",
+            "Label only a few days on the axis: 1, 10, 20 and 30.",
           ]}
           donts={[
             "Stretch it to fill a wide box. Give it its real size.",

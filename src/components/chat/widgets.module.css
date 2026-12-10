@@ -446,7 +446,8 @@
 /* Paid back to you this month, in Spending. */
 .back { margin: 0; min-width: 0; font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .back b { color: var(--ok); font-weight: var(--w-emph); }
-.deltaRow { display: flex; gap: 12px; min-width: 0; }
+/* Side by side when both fit on one line; on a narrow phone, one under the other, each still on one line. */
+.deltaRow { display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
 .deltaRow > * { flex: 0 1 auto; }
 
 /* Something that already happened this week: still there, quieter. */
@@ -454,7 +455,9 @@
 .lineMuted .lineIcon, .lineMuted .lineRight { color: var(--ink-3); }
 
 /* Up next, once it has started: "Started 10 min ago", with a live dot. */
-.countdownLive { display: inline-flex; align-items: center; gap: 7px; font-size: 19px; line-height: 1.2; letter-spacing: -.01em; color: var(--ok); white-space: normal; }
+/* Always one line: the type gives a little on a small widget (cqw is the widget's width), and never wraps. */
+.countdownLive { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; font-size: clamp(15px, 11cqw, 19px); line-height: 1.2; letter-spacing: -.01em; color: var(--ok); white-space: nowrap; }
+.countdownLive > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .liveDot { flex-shrink: 0; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); animation: live 1.8s ease-out infinite; }
 @keyframes live { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .liveDot { animation: none; } }

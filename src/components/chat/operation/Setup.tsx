@@ -142,7 +142,7 @@ export function useStartOperation() {
 /** What a link shows: without the scheme. */
 export const displayUrl = (url: string) => url.replace(/^https?:\/\//, "");
 
-export async function copyLink(url: string, onToast: (t: string) => void, done = "Link copied") {
+export async function copyLink(url: string, onToast: (t: string) => void, done = "Link copied.") {
   try { await navigator.clipboard.writeText(url); onToast(done); } catch { onToast(displayUrl(url)); }
 }
 
@@ -152,7 +152,7 @@ async function shareLink(url: string, title: string, onToast: (t: string) => voi
       if ((e as DOMException)?.name === "AbortError") return;
     }
   }
-  await copyLink(url, onToast, "Link copied: paste it anywhere");
+  await copyLink(url, onToast);
 }
 
 /* ===========================================================================
@@ -211,7 +211,7 @@ const TEMPLATE_ICON: Record<OperationInfo["template"], ReactNode> = {
   blank: <IconPlus size={18} />,
 };
 
-/** Esports venue, Conference or Blank, with what each one creates. */
+/** Esports, Conference or Blank, with what each one creates. */
 export function TemplatePicker({ value, onChange }: { value: OperationInfo["template"]; onChange: (t: OperationInfo["template"]) => void }) {
   const t = templateOf(value);
   return (
@@ -268,11 +268,11 @@ export function TurnIntoOperationSheet({ groupId, onClose, onToast }: { groupId:
         label: "Convert",
         onClick: () => {
           start(groupId, draft);
-          onToast(`${group.name} is now an Operation${tpl.zones.length ? ` · ${tpl.zones.length} zones` : ""}`);
+          onToast(`${group.name} is now an Operation${tpl.zones.length ? `, with ${tpl.zones.length} zones` : ""}.`);
         },
       }}
     >
-      <p className={st.hint}>Adds zones, crews, requests, broadcasts and a radio. Members and channels stay.</p>
+      <p className={st.hint}>Adds zones, crews, requests, broadcasts and a radio. People and channels stay.</p>
       <NewOperationFields value={draft} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} hint={false} />
       <p className={styles.sheetLabel}>Zone template</p>
       <TemplatePicker value={draft.template} onChange={(template) => setDraft((d) => ({ ...d, template }))} />
@@ -353,7 +353,7 @@ function DetailsPage({ group, leaving, onBack, onToast }: OperationPageProps) {
   const shift = op.shifts.find((s) => s.id === live?.shift) ?? op.shifts[0];
   const save = () => {
     updateGroup(group.id, (g) => updateOperation(g, { venue: draft.venue.trim(), startsAt: draft.startsAt, days: draft.days }));
-    onToast("Operation updated");
+    onToast("Operation updated.");
     onBack();
   };
   return (
@@ -381,7 +381,7 @@ function DetailsPage({ group, leaving, onBack, onToast }: OperationPageProps) {
             <Segmented
               value={shift.id}
               options={op.shifts.map((s) => ({ id: s.id, label: s.name }))}
-              onChange={(id) => { act.setShift(id); onToast(`${op.shifts.find((s) => s.id === id)?.name ?? "New"} shift is on`); }}
+              onChange={(id) => { act.setShift(id); onToast(`${op.shifts.find((s) => s.id === id)?.name ?? "New"} shift is on.`); }}
             />
           ) : (
             <div className={a.groupBody}><Row title={shift.name} value={`${shift.from}–${shift.to}`} /></div>
@@ -391,7 +391,7 @@ function DetailsPage({ group, leaving, onBack, onToast }: OperationPageProps) {
         </section>
       )}
 
-      <Group label="Setup" note="Zones, crews and links can change any time; the template only set the start.">
+      <Group label="Setup" note="The template set the start. Zones, crews and links can change any time.">
         <Row title="Zone template" value={templateOf(op.template).name} />
         <Row title="Zones" value={String(op.zones.length)} />
         <Row title="Crews" value={String(op.crews.length)} />
@@ -506,7 +506,7 @@ function LeadPicker({ info, op, live, members, crews, zoneId, value, onChange }:
                 </button>
               );
             })}
-            {!list.length && <p className={styles.sheetNote}>No one matches “{q}”.</p>}
+            {!list.length && <p className={styles.sheetNote}>No results for “{q}”.</p>}
           </div>
         </>
       )}
@@ -541,11 +541,11 @@ export function ZoneSheet({ groupId, zoneId, onClose, onToast }: { groupId: stri
       const next: OperationZone = { ...existing, ...fields, leadId: lead };
       if (!lead) delete next.leadId;
       updateGroup(groupId, (g) => upsertZone(g, next));
-      onToast(`${code} · ${fields.name} saved`);
+      onToast(`${code} · ${fields.name} saved.`);
     } else {
       const z = newZone(group, lead ? { ...fields, leadId: lead } : fields);
       updateGroup(groupId, (g) => upsertZone(g, z));
-      onToast(`${code} added · #${zoneChannelName(z)}`);
+      onToast(`${code} added, with #${zoneChannelName(z)}.`);
     }
   };
 
@@ -629,7 +629,7 @@ export function ZoneSheet({ groupId, zoneId, onClose, onToast }: { groupId: stri
                   // Its open requests close and whoever was there is checked out; the channel closes, its history stays.
                   opDispatch(groupId, { t: "zone.removed", zoneId: existing.id, by: me, at: Date.now() });
                   updateGroup(groupId, (g) => deleteZone(g, existing.id));
-                  onToast(`${existing.code} deleted. #${zoneChannelName(existing)} is closed, its history kept.`);
+                  onToast(`${existing.code} deleted. #${zoneChannelName(existing)} is closed; its history stays.`);
                 });
               }}
             >
@@ -719,7 +719,7 @@ export function CrewSheet({ groupId, onClose, onToast }: { groupId: string; onCl
       if (nop && id) for (const z of nop.zones) if (zones.includes(z.id)) next = upsertZone(next, { ...z, crews: [...z.crews, id] });
       return next;
     });
-    onToast(`${clean} added${zones.length ? ` to ${zones.length} ${zones.length === 1 ? "zone" : "zones"}` : ""}`);
+    onToast(`${clean} added${zones.length ? ` to ${zones.length} ${zones.length === 1 ? "zone" : "zones"}` : ""}.`);
   };
   return (
     <Sheet title="New crew" onClose={onClose} action={{ label: "Add", disabled: !clean || taken, onClick: save }}>
@@ -784,7 +784,7 @@ function LinkCard({ group, code, title, sub, caption, onSheet, closeSheet, onToa
       </div>
       <span className={st.linkUrl}>{displayUrl(url)}</span>
       <div className={st.linkActions}>
-        <button className={st.linkBtn} onClick={() => copyLink(url, onToast, `${title}: link copied`)}><IconCopy size={14} />Copy link</button>
+        <button className={st.linkBtn} onClick={() => copyLink(url, onToast, `${title}: link copied.`)}><IconCopy size={14} />Copy link</button>
         <button className={st.linkBtn} onClick={() => onSheet(<LinkQrSheet group={group} url={url} title={title} caption={caption} onClose={closeSheet} onToast={onToast} />)}><IconQr size={14} />QR</button>
         <button className={st.linkBtn} onClick={() => shareLink(url, `${group.name} · ${title}`, onToast)}><IconShare size={14} />Share</button>
         {onDelete && (
@@ -811,15 +811,15 @@ function LinksPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: Ope
   if (!can(info, me, "invite")) {
     return (
       <SubPage title="Invite links" onBack={onBack} leaving={leaving}>
-        <Group note="Only people who can invite see the links. Ask Command for one." ><Row title="Invite links" value="Not for you" /></Group>
+        <Group note="Only people who can invite see the links. Ask Command for one." ><Row title="Invite links" value="Not available" /></Group>
       </SubPage>
     );
   }
   const card = { group, onSheet, closeSheet, onToast };
   return (
     <SubPage title="Invite links" onBack={onBack} leaving={leaving}>
-      <Group label="Group link" note="Joins as a plain member: no crew, no zone.">
-        <LinkCard {...card} code={info.inviteCode} title={group.name} sub="Anyone with the link" caption="Scan to join on NOD" />
+      <Group label="Group link" note="Joins with no crew and no zone.">
+        <LinkCard {...card} code={info.inviteCode} title={group.name} sub="Anyone with the link" caption="Scan to join on nod" />
       </Group>
       <Group
         label={`Crew links · ${op.links.length}`}
@@ -833,7 +833,7 @@ function LinksPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: Ope
             title={l.label}
             sub={linkSub(info, l)}
             caption={`Scan to join as ${linkSub(info, l)}`}
-            onDelete={() => { updateGroup(group.id, (g) => removeLink(g, l.code)); onToast(`${l.label} deleted. The link stops working.`); }}
+            onDelete={() => { updateGroup(group.id, (g) => removeLink(g, l.code)); onToast(`${l.label} deleted. The link no longer works.`); }}
           />
         ))}
         <Row
@@ -890,7 +890,7 @@ export function CrewLinkSheet({ groupId, onClose, onToast }: { groupId: string; 
       createdAt: Date.now(),
     };
     updateGroup(groupId, (g) => addLink(g, link));
-    void copyLink(joinUrl(link.code), onToast, `${link.label}: link ready and copied`);
+    void copyLink(joinUrl(link.code), onToast, `${link.label}: link created and copied.`);
   };
   return (
     <Sheet title="New crew link" onClose={onClose} action={{ label: "Create", disabled: !roles.length, onClick: save }}>
@@ -956,14 +956,14 @@ export function TryAsSheet({ groupId, code, label, onClose }: { groupId: string;
                     }}
                   >
                     <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" />
-                    <span className={styles.contactText}><b>{u.fullName}</b><small>{invited.has(u.id) ? "Invited, not joined yet" : u.username ? `@${u.username}` : "On NOD"}</small></span>
+                    <span className={styles.contactText}><b>{u.fullName}</b><small>{invited.has(u.id) ? "Invited, not joined yet" : u.username ? `@${u.username}` : "On nod"}</small></span>
                     <IconOpen size={16} />
                   </button>
                 );
               })}
             </div>
           ) : (
-            <p className={styles.sheetNote}>Everyone on NOD is already in {group.name}. Remove someone in Members to try it as them.</p>
+            <p className={styles.sheetNote}>Everyone on nod is already in {group.name}. Remove someone in Members to try it as them.</p>
           )}
         </>
       )}

@@ -1,7 +1,7 @@
 import type { Message } from "./types";
 
 export class SendFailure extends Error {
-  constructor(message = "Message could not be delivered") {
+  constructor(message = "Couldn't send") {
     super(message);
     this.name = "SendFailure";
   }
@@ -54,7 +54,7 @@ export function netDown() {
   return forceNetFailure || isOffline();
 }
 /** What a failed request says: offline, or just didn't go through. */
-export const netFailureText = () => (isOffline() ? "You're offline" : "Couldn't reach NOD");
+export const netFailureText = () => (isOffline() ? "You're offline" : "Couldn't connect to nod");
 
 /**
  * Stands in for uploading a photo or a file: progress from 0 to 1 over about
@@ -97,7 +97,7 @@ export function sendMessage(message: Message, { latencyMs = 420 }: { latencyMs?:
     const jitter = latencyMs + Math.random() * 280;
     setTimeout(() => {
       if (forceFailure || isOffline()) {
-        reject(new SendFailure(isOffline() ? "You're offline" : "Send failed"));
+        reject(new SendFailure(isOffline() ? "You're offline" : "Couldn't send"));
         return;
       }
       resolve({ ...message, status: "sent" });

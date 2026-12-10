@@ -8,6 +8,7 @@ import { SwipeLine } from "@/components/chat/SwipeLine";
 import { DateTimeField, TimeField, TimePill } from "@/components/chat/TimeWheel";
 import { ConfirmAlert, MoreOptions, PermissionAlert, Segmented, Sheet, Toggle, type PermissionKind } from "@/components/chat/ui";
 import styles from "@/components/chat/chat.module.css";
+import { Group, Row } from "@/components/chat/Settings";
 import { Screen } from "./Preview";
 import c from "./components.module.css";
 
@@ -25,19 +26,16 @@ const at = (h: number, m = 0, dayOffset = 0) => {
 
 /* ---------------------------------------------------------------- Switch */
 
+/** The app's own settings rows (Settings.tsx Group and Row), each with a switch at its end. */
 export function SwitchSettings() {
   const [mute, setMute] = useState(false);
   const [preview, setPreview] = useState(true);
   return (
-    <div className={c.settings}>
-      <div className={c.setting}>
-        <span>Mute notifications</span>
-        <Toggle on={mute} onChange={setMute} label="Mute notifications" />
-      </div>
-      <div className={c.setting}>
-        <span>Show previews<small>The first line, on the lock screen</small></span>
-        <Toggle on={preview} onChange={setPreview} label="Show previews" />
-      </div>
+    <div className={c.settingsDemo}>
+      <Group>
+        <Row title="Mute notifications" trailing={<Toggle on={mute} onChange={setMute} label="Mute notifications" />} />
+        <Row title="Show previews" sub="The first line, on the lock screen" trailing={<Toggle on={preview} onChange={setPreview} label="Show previews" />} />
+      </Group>
     </div>
   );
 }
@@ -48,6 +46,30 @@ export function SwitchOne() {
     <div className={c.row}>
       <Toggle on={on} onChange={setOn} label="Read receipts" />
       <span className={c.result}>{on ? "on" : "off"}</span>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------- Button */
+
+export type BtnSize = "btnSm" | "btnMd" | "btnLg";
+const SIZES: { id: BtnSize; label: string }[] = [{ id: "btnSm", label: "Small" }, { id: "btnMd", label: "Medium" }, { id: "btnLg", label: "Large" }];
+
+/** Every shape at one size, picked above it. */
+export function ButtonSizes() {
+  const [size, setSize] = useState<BtnSize>("btnLg");
+  const z = styles[size];
+  return (
+    <div className={c.btnPlay}>
+      <div className={c.btnPick}><Segmented value={size} onChange={setSize} options={SIZES} /></div>
+      <div className={c.btnShapes}>
+        <button type="button" className={`${styles.primaryWide} ${z}`}>Create group</button>
+        <button type="button" className={`${styles.secondaryWide} ${z}`}>Not now</button>
+        <div className={c.row}>
+          <button type="button" className={`${styles.pillBtn} ${z}`}>Edit</button>
+          <button type="button" className={`${styles.iconBtn} ${styles.glass} ${z}`} aria-label="Add"><Icons.IconPlus /></button>
+        </div>
+      </div>
     </div>
   );
 }

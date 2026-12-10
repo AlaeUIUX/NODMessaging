@@ -3,7 +3,7 @@ import styles from "./chat.module.css";
 /** `left`: what the top left says (the time; the lock screen leaves it empty, its time is big below). */
 export default function StatusBar({ left = "9:41" }: { left?: string }) {
   return (
-    <div className={styles.statusbar} aria-hidden="true">
+    <div className={styles.statusbar} data-statusbar aria-hidden="true">
       <span>{left}</span>
       <span className={styles.sbIcons}>
         <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor">

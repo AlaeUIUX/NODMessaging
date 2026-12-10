@@ -80,7 +80,7 @@ export default function PinnedMessagesPage() {
         <Guidance
           dos={[
             "Pin what people will come back for: the address, the plan, the deadline.",
-            "Let pins lapse. A week is the default for a reason.",
+            "Let pins lapse. A week is the default.",
             <>Pass <Code>canPin</Code> from the person&apos;s role; unpinning takes the same permission.</>,
           ]}
           donts={[

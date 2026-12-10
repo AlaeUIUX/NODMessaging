@@ -34,7 +34,7 @@ export default function DashboardRowPage() {
       <Section title="Guidelines">
         <Guidance
           dos={["Name the thing in the title and where it is in the detail.", "Use the action pill for what the row asks of you: Vote, Pay, Answer."]}
-          donts={["Put two trailing things in one row.", "Colour the detail except to say it's waiting on you."]}
+          donts={["Put two trailing things in one row.", "Colour the detail, unless it says something needs you."]}
         />
       </Section>
 
@@ -43,7 +43,7 @@ export default function DashboardRowPage() {
           ["title", "string", "—", "What it is."],
           ["icon", "ReactNode", "—", "An icon or avatar on the left."],
           ["detail", "string", "—", "One line under the title."],
-          ["detailColor", "string", "—", "Colours the detail: var(--warn) for something waiting on you."],
+          ["detailColor", "string", "—", "Colours the detail: var(--warn) for something that needs you."],
           ["action", "string", "—", "A pill at the end, for what to do."],
           ["figure", "string", "—", "A figure at the end, in tabular numbers."],
           ["time", "string", "—", "A time at the end."],

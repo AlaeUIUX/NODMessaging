@@ -152,7 +152,7 @@ export function Unsent({ state, onRetry }: { state: "waiting" | "failed"; onRetr
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => { e.stopPropagation(); onRetry(); }}
     >
-      <IconRetry size={12} /> Didn’t send · Retry
+      <IconRetry size={12} /> Couldn’t send · Retry
     </button>
   );
 }
@@ -180,7 +180,7 @@ export function UploadMark({ kind, value, failed, onRetry, onCancel }: { kind: "
         data-upload-mark
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); onRetry(); }}
-        aria-label="Didn’t upload. Try again"
+        aria-label="Couldn’t upload. Try again"
       >
         <IconRetry size={18} />
       </button>

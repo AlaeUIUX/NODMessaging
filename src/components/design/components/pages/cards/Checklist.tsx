@@ -33,7 +33,7 @@ export default function ChecklistPage() {
       </Usage>
 
       <Section title="Asking to edit">
-        <p>When only some people may change it, everyone else sees the list and a Request access link. The owner gets the request and approves it from their side; until then it says Requested, and you can take it back.</p>
+        <p>When only some people may change it, everyone else sees the list and an Ask for access link. The owner sees who&apos;s asking and approves it from their side; until then it says Asked for access, and Stop asking takes it back.</p>
         <Preview code={REQUEST}><ChecklistRequest /></Preview>
       </Section>
 

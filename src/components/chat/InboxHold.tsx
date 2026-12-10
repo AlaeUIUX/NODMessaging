@@ -81,7 +81,7 @@ export function ChatHold({ anchor, row, me, actions, onOpen, onClose }: {
   const readAt = lastReadAt(threadId);
   const unread = all.filter((m) => m.authorId !== me && m.createdAt > readAt);
   const firstUnread = unread.length ? Math.max(0, messages.findIndex((m) => m.id === unread[0].id)) : -1;
-  const sub = chat.kind === "group" ? `${chat.memberIds.length} ${chat.memberIds.length === 1 ? "member" : "members"}` : null;
+  const sub = chat.kind === "group" ? `${chat.memberIds.length} ${chat.memberIds.length === 1 ? "person" : "people"}` : null;
 
   const firstIdx = actions.findIndex((a) => a !== "sep");
   return (

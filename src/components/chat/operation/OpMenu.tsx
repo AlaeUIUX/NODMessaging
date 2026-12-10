@@ -75,7 +75,7 @@ export function OpMenu({ groupId, currentChatId, onClose, onZone, onChannel }: {
             <b>{group.name}</b>
             <small>{dayLabel(currentDay(op, live, now), op.days)}{shift ? ` · ${shift.name}` : ""} · {onSite(live)} on site</small>
           </span>
-          <button className={`${styles.circleBtn} ${styles.glass}`} onClick={() => close()} aria-label="Close">
+          <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => close()} aria-label="Close">
             <IconClose size={18} />
           </button>
         </header>

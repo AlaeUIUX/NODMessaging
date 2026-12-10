@@ -24,7 +24,7 @@ export function pinPreview(m: Message) {
   if (m.card) {
     const c = m.card as Record<string, unknown>;
     const name = [c.title, c.question, c.name, c.text, c.place, c.prompt].find((x) => typeof x === "string" && x);
-    return (name as string | undefined) ?? "A card";
+    return (name as string | undefined) ?? "Card";
   }
   const text = stripFormatting(m.body).replace(/\s+/g, " ").trim();
   if (text) return text;
@@ -95,8 +95,8 @@ export function PinSheet({ message, chatId, onClose, onPin }: {
       </div>
       <p className={styles.sheetNote}>
         {replaces
-          ? <>Three messages are pinned here already. This one takes the place of the oldest: “{emojify(pinPreview(replaces))}”</>
-          : "Everyone in the chat sees it at the top. You can unpin it at any time."}
+          ? <>3 messages are pinned already. This one replaces the oldest: “{emojify(pinPreview(replaces))}”</>
+          : "Everyone in the chat sees it at the top. Unpin it any time."}
       </p>
     </Sheet>
   );
@@ -118,7 +118,7 @@ export function PinnedSheet({ chatId, me, canPin, onClose, onJump, onUnpin }: {
   const pins = activePins(state.data.messages[chatId] ?? [], now);
   return (
     <Sheet title={pins.length ? `Pinned · ${pins.length}` : "Pinned"} onClose={onClose}>
-      {(close) => (!pins.length ? <p className={styles.sheetNote}>Nothing pinned here any more.</p> : (
+      {(close) => (!pins.length ? <p className={styles.sheetNote}>Nothing pinned here.</p> : (
         <div className={styles.listGroup}>
           {pins.map((m) => {
             const who = userById(m.authorId);

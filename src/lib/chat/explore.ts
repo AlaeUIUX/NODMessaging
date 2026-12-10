@@ -666,7 +666,7 @@ export function rankCollections(mind: Mind | null, chats: Chat[], me: string, na
       const byFriend = friends.has(c.by);
       const fresh = Math.max(0, 1 - (now - c.updatedAt) / (7 * DAY));
       const score = match(interests, c.topics) + (byFriend ? 6 : 0) + Math.log10(c.saves + 1) + fresh * 2;
-      const reason = mine ? `Because you collect ${mine.emoji} ${mine.name}` : byFriend ? `${nameOf(c.by)} made this` : c.saves > 2000 ? "Popular on NOD" : `For ${c.topics.map((t) => TOPIC_LABEL[t]).slice(0, 2).join(" & ")}`;
+      const reason = mine ? `Because you collect ${mine.emoji} ${mine.name}` : byFriend ? `${nameOf(c.by)} made this` : c.saves > 2000 ? "Popular on nod" : `For ${c.topics.map((t) => TOPIC_LABEL[t]).slice(0, 2).join(" & ")}`;
       return { value: c, score, reason, mine: shelfOf(mine) };
     })
     .sort((a, b) => b.score - a.score);

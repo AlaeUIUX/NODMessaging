@@ -34,7 +34,7 @@ export default function TicksPage() {
       <Usage slug="ticks" code={USAGE}>
         <p>
           A message&apos;s <Code>status</Code> moves from pending to sent, delivered and read, or to failed. The inbox shows it
-          as ticks before the preview of your own last message; the thread spells it out under the message itself.
+          as ticks before the preview of your own last message; the chat spells it out under the message itself.
           Someone who has turned read receipts off only ever shows as delivered.
         </p>
       </Usage>
@@ -43,8 +43,8 @@ export default function TicksPage() {
         <Preview code={INBOX} minHeight={160}><TicksInbox /></Preview>
       </Section>
 
-      <Section title="In the thread">
-        <p>Words, not ticks, and only under the last of my messages while the conversation is still on it: three newer messages and it goes. A failure always stays.</p>
+      <Section title="In the chat">
+        <p>Words, not ticks, and only under the last of my messages while the chat is still on it: three newer messages and it goes. A failure always stays.</p>
         <Preview code={LINE} minHeight={320}><BubbleStatuses /></Preview>
       </Section>
 
@@ -63,7 +63,7 @@ export default function TicksPage() {
             "Let blue mean read, and nothing else.",
           ]}
           donts={[
-            "Show ticks on every bubble in the thread.",
+            "Show ticks on every bubble in the chat.",
             "Show read when someone has turned receipts off.",
           ]}
         />

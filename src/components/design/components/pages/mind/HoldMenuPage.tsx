@@ -20,7 +20,7 @@ const USAGE = `<HoldMenu anchor={el} title="Launch week" actions={actions} onClo
 export default function HoldMenuPage() {
   return (
     <>
-      <Preview code={HERO} minHeight={620}><HoldItem /></Preview>
+      <Preview code={HERO} minHeight={580}><HoldItem /></Preview>
 
       <Source slug="hold-menu" />
       <Usage slug="hold-menu" code={USAGE}>
@@ -39,7 +39,7 @@ export default function HoldMenuPage() {
       </Section>
 
       <Section title="Where it opens">
-        <p>The copy stays where the thing was when there&apos;s room, and moves up just enough for the menu below it. The menu lines up with whichever side the thing is nearer. A tap in the first half second doesn&apos;t close it, so the finger lifting from the hold can&apos;t.</p>
+        <p>The copy stays where the thing was when there&apos;s room, and moves up only as far as the menu below it needs. The menu lines up with whichever side the thing is nearer. A tap in the first half second doesn&apos;t close it, so the finger lifting from the hold can&apos;t.</p>
       </Section>
 
       <Section title="Guidelines">

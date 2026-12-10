@@ -131,7 +131,7 @@ export default function ComposerPage() {
           ["onSend", "(body: string, attachments: Attachment[]) => void", "—", "Send: markdown text and the files."],
           ["onSaveEdit", "(body: string) => void", "—", "Send while editing."],
           ["onTyping", "(isTyping: boolean) => void", "—", "Typing started or stopped."],
-          ["onHint", "(text: string) => void", "—", "A short note for the user, as a toast."],
+          ["onHint", "(text: string) => void", "—", "A short note for the person, as a toast."],
           ["onOpenAdd", "() => void", "—", "The + button: open Add to message."],
           ["onQuick", `(kind: AddKind) => void`, "—", "A poll, checklist or reminder from the toolbar."],
           ["incoming", "{ files: File[]; id: number } | null", "—", "Files picked elsewhere on the screen (photos, camera), to add to the tray."],

@@ -63,7 +63,7 @@ export function whenOf(at: number, now = Date.now()) {
   const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday"
     : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const clock = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  const span = abs < 60_000 ? "" : abs < HOUR ? `${Math.round(abs / 60_000)} min` : abs < 36 * HOUR ? `${Math.round(abs / HOUR)} h` : "";
+  const span = abs < 60_000 ? "" : abs < HOUR ? `${Math.round(abs / 60_000)}m` : abs < 36 * HOUR ? `${Math.round(abs / HOUR)}h` : "";
   const rel = abs < 60_000 ? "now" : span ? (diff > 0 ? `in ${span}` : `${span} ago`) : "";
   return { label: `${day} · ${clock}`, rel, state: diff < 0 ? "late" as const : diff < 2 * HOUR ? "soon" as const : "later" as const };
 }
@@ -472,7 +472,7 @@ function LiveChatBlock({ block, shape, cls }: { block: Block; shape: BlockShape;
   if (!message || message.deletedAt) {
     return (
       <div className={`${cls} ${styles.mbGone}`}>
-        <span className={styles.mbText}><b>{block.title}</b><small>The original was deleted · kept from {where}</small></span>
+        <span className={styles.mbText}><b>{block.title}</b><small>Original deleted · kept from {where}</small></span>
       </div>
     );
   }
@@ -545,10 +545,10 @@ function LivePreview({ message, shape, me }: { message: Message; shape: BlockSha
   }
   if (card?.type === "tictactoe") {
     const res = outcome(card.board);
-    return <span className={styles.mbLiveBody}><b>Tic-tac-toe</b><small>{res ? (res.winner === "draw" ? "A draw" : `${res.winner === me ? "You" : userById(res.winner).name} won`) : "Game in progress"}</small></span>;
+    return <span className={styles.mbLiveBody}><b>Tic-tac-toe</b><small>{res ? (res.winner === "draw" ? "Draw" : `${res.winner === me ? "You" : userById(res.winner).name} won`) : "Game in progress"}</small></span>;
   }
   if (card?.type === "payment") {
-    if (card.invoice) return <span className={styles.mbLiveBody}><b>Invoice {card.invoice.number} · {euro(card.amount)}</b><small>{card.paidBy.length ? "Paid" : `Billed to ${userById(card.from[0]).name} · unpaid`}</small></span>;
+    if (card.invoice) return <span className={styles.mbLiveBody}><b>Invoice {card.invoice.number} · {euro(card.amount)}</b><small>{card.paidBy.length ? "Paid" : `Requested from ${userById(card.from[0]).name} · unpaid`}</small></span>;
     return <span className={styles.mbLiveBody}><b>{euro(card.amount)} · {card.note}</b><small>{card.paidBy.length} of {card.from.length} paid</small></span>;
   }
   if (card?.type === "event") {
@@ -662,7 +662,7 @@ export function SortFace({ block }: { block: Block }) {
     case "flashcard": return (
       <div className={`${styles.sf} ${styles.sfCentre}`}>
         <b className={styles.sfBig}>{block.title}</b>
-        <small>The answer is on the back</small>
+        <small>Answer on the back</small>
       </div>
     );
     case "quote": return (

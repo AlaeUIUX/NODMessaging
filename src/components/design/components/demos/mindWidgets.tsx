@@ -10,6 +10,7 @@ import { AddWidgetSheet, EditWidgetSheet, WidgetBoard, widgetTitle } from "@/com
 import { useChat } from "@/lib/chat/store";
 import { moveTo, placeAt, WIDGETS, type Widget, type WidgetKind } from "@/lib/chat/widgets";
 import styles from "@/components/chat/chat.module.css";
+import { Phone } from "../Phone";
 import { Sandbox } from "../Sandbox";
 import c from "../components.module.css";
 import m from "./mind.module.css";
@@ -29,14 +30,14 @@ function useDash() {
   return { d, now, me, render, titleOf: (w: Widget) => widgetTitle(w, d.boards) };
 }
 
-/** A phone screen whose content scrolls, with room for sheets over it. */
-function Phone({ height = 620, children, over }: { height?: number; children: (scroll: React.RefObject<HTMLDivElement | null>) => ReactNode; over?: ReactNode }) {
+/** The docs' phone, at the chosen model's real size, its content scrolling like the Activity tab, with room for sheets over it. */
+function Screenful({ children, over }: { children: (scroll: React.RefObject<HTMLDivElement | null>) => ReactNode; over?: ReactNode }) {
   const scroll = useRef<HTMLDivElement>(null);
   return (
-    <div className={c.screen} style={{ height }}>
+    <Phone>
       <div ref={scroll} className={c.screenBare}>{children(scroll)}</div>
       {over}
-    </div>
+    </Phone>
   );
 }
 
@@ -53,7 +54,7 @@ export function WidgetSizes() {
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={m.kindChip} onClick={() => setKind(k)}>{WIDGETS[k].label}</button>
         ))}
       </div>
-      <Sandbox>{mounted ? <Sizes key={kind} kind={kind} /> : <Phone>{() => null}</Phone>}</Sandbox>
+      <Sandbox>{mounted ? <Sizes key={kind} kind={kind} /> : <Screenful>{() => null}</Screenful>}</Sandbox>
     </div>
   );
 }
@@ -63,21 +64,21 @@ function Sizes({ kind }: { kind: WidgetKind }) {
   const spec = WIDGETS[kind];
   const widgets: Widget[] = spec.sizes.map((size) => ({ id: `${kind}-${size}`, kind, size, view: spec.views[0].id }));
   return (
-    <Phone>
+    <Screenful>
       {(scroll) => (
         <WidgetBoard
           widgets={widgets} editing={false} scroll={scroll} render={render} titleOf={titleOf} fresh={null}
           onTap={() => {}} onMenu={() => {}} closeMenu={() => {}} onPlace={() => {}} onEdit={() => {}} onRemove={() => {}} onEditAll={() => {}} onAdd={() => {}}
         />
       )}
-    </Phone>
+    </Screenful>
   );
 }
 
 /** One widget, each of its views. */
 export function WidgetViews({ kind = "boards" as WidgetKind }) {
   const mounted = useMounted();
-  return <Sandbox>{mounted ? <Views kind={kind} /> : <Phone>{() => null}</Phone>}</Sandbox>;
+  return <Sandbox>{mounted ? <Views kind={kind} /> : <Screenful>{() => null}</Screenful>}</Sandbox>;
 }
 
 function Views({ kind }: { kind: WidgetKind }) {
@@ -85,21 +86,21 @@ function Views({ kind }: { kind: WidgetKind }) {
   const spec = WIDGETS[kind];
   const widgets: Widget[] = spec.views.map((v) => ({ id: `${kind}-${v.id}`, kind, size: "medium", view: v.id }));
   return (
-    <Phone>
+    <Screenful>
       {(scroll) => (
         <WidgetBoard
           widgets={widgets} editing={false} scroll={scroll} render={render} titleOf={titleOf} fresh={null}
           onTap={() => {}} onMenu={() => {}} closeMenu={() => {}} onPlace={() => {}} onEdit={() => {}} onRemove={() => {}} onEditAll={() => {}} onAdd={() => {}}
         />
       )}
-    </Phone>
+    </Screenful>
   );
 }
 
 /** Tapping a boards widget opens its full list. */
 export function BoardsList() {
   const mounted = useMounted();
-  return <Sandbox>{mounted ? <Boards /> : <Phone>{() => null}</Phone>}</Sandbox>;
+  return <Sandbox>{mounted ? <Boards /> : <Screenful>{() => null}</Screenful>}</Sandbox>;
 }
 
 function Boards() {
@@ -107,14 +108,14 @@ function Boards() {
   const [open, setOpen] = useState(false);
   const w: Widget = { id: "w-boards", kind: "boards", size: "medium", view: "priority" };
   return (
-    <Phone over={open && <BoardsSheet tasks={d.boardTasks} view="priority" title="Boards" now={now} onOpen={() => {}} onClose={() => setOpen(false)} />}>
+    <Screenful over={open && <BoardsSheet tasks={d.boardTasks} view="priority" title="Boards" now={now} onOpen={() => {}} onClose={() => setOpen(false)} />}>
       {(scroll) => (
         <WidgetBoard
           widgets={[w]} editing={false} scroll={scroll} render={render} titleOf={titleOf} fresh={null}
           onTap={() => setOpen(true)} onMenu={() => {}} closeMenu={() => {}} onPlace={() => {}} onEdit={() => {}} onRemove={() => {}} onEditAll={() => {}} onAdd={() => {}}
         />
       )}
-    </Phone>
+    </Screenful>
   );
 }
 
@@ -133,7 +134,7 @@ const START: Widget[] = [
 /** The dashboard: hold a widget for its menu, Edit widgets to move, resize and remove. */
 export function Dashboard({ startEditing = false }: { startEditing?: boolean }) {
   const mounted = useMounted();
-  return <Sandbox>{mounted ? <Board startEditing={startEditing} /> : <Phone height={680}>{() => null}</Phone>}</Sandbox>;
+  return <Sandbox>{mounted ? <Board startEditing={startEditing} /> : <Screenful>{() => null}</Screenful>}</Sandbox>;
 }
 
 function Board({ startEditing }: { startEditing: boolean }) {
@@ -154,7 +155,7 @@ function Board({ startEditing }: { startEditing: boolean }) {
           onClose={() => setMenu(null)}
           actions={[
             { id: "edit", label: "Edit widget", icon: <IconSliders size={18} />, run: () => setEdit(menu.w) },
-            { id: "all", label: "Edit dashboard", icon: <IconGrid size={18} />, run: () => setEditing(true) },
+            { id: "all", label: "Edit Dashboard", icon: <IconGrid size={18} />, run: () => setEditing(true) },
             "sep",
             { id: "remove", label: "Remove widget", icon: <IconMinus size={18} />, danger: true, run: () => remove(menu.w) },
           ]}
@@ -186,7 +187,7 @@ function Board({ startEditing }: { startEditing: boolean }) {
     </>
   );
   return (
-    <Phone height={680} over={over}>
+    <Screenful over={over}>
       {(scroll) => (
         <>
           {editing && (
@@ -212,7 +213,7 @@ function Board({ startEditing }: { startEditing: boolean }) {
           />
         </>
       )}
-    </Phone>
+    </Screenful>
   );
 }
 
@@ -221,7 +222,7 @@ function Board({ startEditing }: { startEditing: boolean }) {
 /** The add sheet, from the + on the dashboard. `intro` starts on the four-step intro. */
 export function AddSheet({ intro = false }: { intro?: boolean }) {
   const mounted = useMounted();
-  return <Sandbox>{mounted ? <Add intro={intro} /> : <Phone>{() => null}</Phone>}</Sandbox>;
+  return <Sandbox>{mounted ? <Add intro={intro} /> : <Screenful>{() => null}</Screenful>}</Sandbox>;
 }
 
 function Add({ intro }: { intro: boolean }) {
@@ -229,7 +230,7 @@ function Add({ intro }: { intro: boolean }) {
   const [open, setOpen] = useState(true);
   const [added, setAdded] = useState<Widget | null>(null);
   return (
-    <Phone
+    <Screenful
       over={open && <AddWidgetSheet render={render} boards={d.boards} intro={intro} onAdd={setAdded} onStarter={() => setAdded(null)} onClose={() => setOpen(false)} />}
     >
       {() => (
@@ -238,14 +239,14 @@ function Add({ intro }: { intro: boolean }) {
           {!open && <button type="button" className={`${styles.pillBtn} ${styles.glass} ${c.opener}`} onClick={() => setOpen(true)}>Add a widget</button>}
         </>
       )}
-    </Phone>
+    </Screenful>
   );
 }
 
 /** Edit widget, from holding one or from its slider button while editing. */
 export function EditSheet() {
   const mounted = useMounted();
-  return <Sandbox>{mounted ? <Edit /> : <Phone>{() => null}</Phone>}</Sandbox>;
+  return <Sandbox>{mounted ? <Edit /> : <Screenful>{() => null}</Screenful>}</Sandbox>;
 }
 
 function Edit() {
@@ -253,8 +254,7 @@ function Edit() {
   const [w, setW] = useState<Widget>({ id: "w-boards", kind: "boards", size: "medium", view: "priority" });
   const [open, setOpen] = useState(true);
   return (
-    <Phone
-      height={680}
+    <Screenful
       over={open && (
         <EditWidgetSheet
           w={w} render={render} boards={d.boards} index={1} count={4}
@@ -268,7 +268,7 @@ function Edit() {
           {!open && <button type="button" className={`${styles.pillBtn} ${styles.glass} ${c.opener}`} onClick={() => setOpen(true)}>Edit widget</button>}
         </>
       )}
-    </Phone>
+    </Screenful>
   );
 }
 

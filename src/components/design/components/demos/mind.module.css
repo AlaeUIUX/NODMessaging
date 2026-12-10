@@ -51,3 +51,27 @@
 /* Widgets */
 .widgetPad { width: 100%; }
 .introBox { width: min(360px, 100%); }
+
+/* The menus, from their trigger alone: the stage stands in for the screen they open over. */
+.menuStage {
+  position: relative;
+  align-self: stretch;
+  justify-self: stretch;
+  margin: -40px -24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start center;
+  padding: 96px 24px 24px;
+  overflow: hidden;
+  --inset-top: 0px;
+  --inset-bottom: 12px;
+}
+.menuTrigger { display: grid; justify-items: center; gap: 12px; width: 100%; }
+.menuWide { width: min(360px, 100%); }
+.menuWide:empty { display: none; }
+.menuItem { width: min(370px, 100%); padding-top: 0; }
+@media (max-width: 720px) {
+  .menuStage { margin: -28px -16px; padding: 88px 16px 16px; }
+  .menuStage[data-end] { justify-items: end; }
+  .menuStage[data-end] .menuTrigger { justify-items: end; }
+}

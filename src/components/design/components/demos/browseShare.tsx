@@ -18,9 +18,9 @@ import b from "./browse.module.css";
  * sandbox mode, so every share, request and send stays on this page.
  */
 
-function Both({ children, height = 640 }: { children: ReactNode; height?: number }) {
+function Both({ children }: { children: ReactNode }) {
   useKeepHidden();
-  return <Sandbox><MindSandbox><ChatScreen height={height}>{children}</ChatScreen></MindSandbox></Sandbox>;
+  return <Sandbox><MindSandbox><ChatScreen>{children}</ChatScreen></MindSandbox></Sandbox>;
 }
 
 /*
@@ -119,7 +119,7 @@ function Requests() {
   return (
     <>
       <What>Charles and Salman asked for German</What>
-      <Low label="Requests" onClick={() => ui.openSheet(<RequestsSheet me={me} onClose={ui.closeSheet} onOpenShare={openShare} onToast={ui.toast} />)} />
+      <Low label="Asking for access" onClick={() => ui.openSheet(<RequestsSheet me={me} onClose={ui.closeSheet} onOpenShare={openShare} onToast={ui.toast} />)} />
     </>
   );
 }
@@ -200,7 +200,7 @@ function Cards() {
   );
 }
 export function MindShareCardDemo() {
-  return <Both height={680}><Cards /></Both>;
+  return <Both><Cards /></Both>;
 }
 
 function ItemOpen() {
@@ -229,7 +229,7 @@ function PageOpen() {
   );
 }
 export function SharedPageDemo() {
-  return <Both height={680}><PageOpen /></Both>;
+  return <Both><PageOpen /></Both>;
 }
 
 function LinkOpen() {
@@ -246,5 +246,5 @@ function LinkOpen() {
   );
 }
 export function SharedLinkDemo() {
-  return <Both height={680}><LinkOpen /></Both>;
+  return <Both><LinkOpen /></Both>;
 }

@@ -366,7 +366,7 @@ export default function Composer({
     const list = Array.from(files).slice(0, 10);
     const next = await Promise.all(list.map(toAttachment));
     const kept = next.filter((a): a is Attachment => !!a);
-    if (kept.length < next.length) onHint("Files over 100 MB can't be sent");
+    if (kept.length < next.length) onHint("Files over 100 MB can't be sent.");
     setAttachments((prev) => [...prev, ...kept].slice(0, 10));
   };
 
@@ -380,7 +380,7 @@ export default function Composer({
     void Promise.all(incoming.files.slice(0, 10).map(toAttachment)).then((next) => {
       if (!live) return;
       const kept = next.filter((a): a is Attachment => !!a);
-      if (kept.length < next.length) hintRef.current("Files over 100 MB can't be sent");
+      if (kept.length < next.length) hintRef.current("Files over 100 MB can't be sent.");
       setAttachments((prev) => [...prev, ...kept].slice(0, 10));
     });
     return () => { live = false; };
@@ -490,10 +490,10 @@ export default function Composer({
 
   const dictate = async () => {
     if (listeningRef.current) return;
-    if (!canDictate()) { onHint("Dictation isn’t available in this browser"); return; }
+    if (!canDictate()) { onHint("Dictation isn’t available in this browser."); return; }
     // The on-device model downloads the first time (once); what's said meanwhile is written down when it's here.
     prepareDictation();
-    if (sttStatus().state === "loading") onHint("Getting dictation ready on this device. Keep talking");
+    if (sttStatus().state === "loading") onHint("Getting dictation ready on this device. Keep talking.");
     const granted = ui ? await ui.ask("microphone") : getPermission("microphone") !== "denied";
     const el = editorRef.current;
     if (!granted || !el || listeningRef.current) return;
@@ -516,9 +516,9 @@ export default function Composer({
       // Silence or an error ended it: keep what was heard, stop listening.
       onEnd: () => { void stopDictation(); },
       onError: (code) => {
-        if (code === "not-allowed" || code === "service-not-allowed") onHint("The browser blocked the microphone");
-        else if (code === "network") onHint("Dictation needs a connection");
-        else if (code === "audio-capture") onHint("No microphone found");
+        if (code === "not-allowed" || code === "service-not-allowed") onHint("Microphone blocked. Allow it in your browser settings.");
+        else if (code === "network") onHint("Couldn’t start dictation. Check your connection.");
+        else if (code === "audio-capture") onHint("No microphone found.");
       },
     });
   };
@@ -549,7 +549,7 @@ export default function Composer({
       <div className={styles.composerRow}>
         <div className={`${styles.outsidePlus} ${expanded ? styles.tucked : ""}`}>
           <button
-            className={`${styles.circleBtn} ${styles.glass}`}
+            className={`${styles.iconBtn} ${styles.glass}`}
             onClick={onOpenAdd}
             aria-label="Add to message"
             tabIndex={expanded ? -1 : 0}

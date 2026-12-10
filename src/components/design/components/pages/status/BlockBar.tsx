@@ -11,12 +11,16 @@ const HERO = `<NeedsBlocks blocks={NEEDS.map((c) => ({
   ink: NEEDS_INK[c],
 }))} />`;
 
-const USAGE = `<NeedsBlocks blocks={[
-  { label: "Votes", value: 4, color: BLUE.base, ink: BLUE_INK.base },
-  { label: "RSVP", value: 3, color: BLUE.a2, ink: BLUE_INK.a2 },
+const USAGE = `// Analytics.tsx: one fill and one ink per kind
+NEEDS_TONE = { Reminder: BLUE.a6, Mention: BLUE.a5, Votes: BLUE.base, RSVP: BLUE.a2, Payment: BLUE.a3, Request: "var(--ink)" }
+NEEDS_INK  = { Reminder: BLUE_INK.a6, Mention: BLUE_INK.a5, Votes: BLUE_INK.base, RSVP: BLUE_INK.a2, Payment: BLUE_INK.a3, Request: "var(--bg)" }
+
+<NeedsBlocks blocks={[
+  { label: "Votes", value: 4, color: NEEDS_TONE.Votes, ink: NEEDS_INK.Votes },
+  { label: "RSVP", value: 3, color: NEEDS_TONE.RSVP, ink: NEEDS_INK.RSVP },
 ]} />`;
 
-const ONE = `<NeedsBlocks blocks={[{ label: "Votes", value: 3, color: BLUE.base, ink: BLUE_INK.base }]} />`;
+const ONE = `<NeedsBlocks blocks={[{ label: "Votes", value: 3, color: NEEDS_TONE.Votes, ink: NEEDS_INK.Votes }]} />`;
 
 export default function BlockBarPage() {
   return (
@@ -25,7 +29,7 @@ export default function BlockBarPage() {
 
       <Source slug="block-bar" />
       <Usage slug="block-bar" code={USAGE}>
-        <p>Each block is as wide as its share, with its count inside and its name under it. Pass each step of the blue scale with the ink that reads on it (<code>BLUE_INK</code>), so the counts stay legible in light and dark.</p>
+        <p>Each block is as wide as its share, with its count inside and its name under it. Take the fill and the count&apos;s colour from <code>NEEDS_TONE</code> and <code>NEEDS_INK</code> in Analytics.tsx, never one without the other: every pair reads at 5:1 or better, in light and dark. Requests are ink, since the palest blue was too soft to read as a block.</p>
       </Usage>
 
       <Section title="One kind">
@@ -35,8 +39,8 @@ export default function BlockBarPage() {
 
       <Section title="Guidelines">
         <Guidance
-          dos={["Keep the kinds in the same order everywhere: Votes, RSVP, Payment, Request.", "Pair each colour with its own ink."]}
-          donts={["Use it for more than four kinds. The names stop fitting.", "Colour it red or orange to make it urgent."]}
+          dos={["Keep the kinds in the same order everywhere: Reminders, Mentions, Votes, RSVP, Payment, Request.", "Pair each fill with its own ink, so every count reads at 5:1 or better."]}
+          donts={["Add kinds beyond the six. The names stop fitting.", "Colour it red or orange to make it urgent."]}
         />
       </Section>
 

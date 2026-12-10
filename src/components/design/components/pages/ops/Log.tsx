@@ -15,7 +15,7 @@ export default function LogPage() {
 
       <Source slug="op-log" />
       <Usage slug="op-log" code={USAGE}>
-        <p>Every change to the Operation adds an event to its feed; the list shows them newest first, folded into sections by when (the last 15 minutes, earlier today, yesterday). The newest section starts open. Pass the filter from <Code>LogFilterMenu</Code> to narrow it; see Sort and filter.</p>
+        <p>Every change to the Operation adds an event to its log; the list shows them newest first, folded into sections by when (the last 15 minutes, earlier today, yesterday). The newest section starts open. Pass the filter from <Code>LogFilterMenu</Code> to narrow it; see Sort and filter.</p>
         <p>Rows that name a zone or a request open it. Here they only say so.</p>
       </Usage>
 

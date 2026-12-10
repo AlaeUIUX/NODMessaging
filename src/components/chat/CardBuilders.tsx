@@ -198,7 +198,7 @@ export function PollBuilder({ onSend, onClose }: { onSend: Send; onClose: () => 
       <MoreOptions summary={[multiple ? "Several answers" : "One answer", anonymous ? "Anonymous" : "Names shown", `Closes in ${CLOSES.find((c) => c.id === closes)!.label}`].join(" · ")}>
         <div className={styles.settingRows}>
           <label className={styles.settingRow}>
-            <span><b>Multiple choice</b><small>People can pick more than one answer.</small></span>
+            <span><b>Multiple choice</b><small>People can pick more than one.</small></span>
             <Toggle on={multiple} onChange={setMultiple} label="Multiple choice" />
           </label>
           <label className={styles.settingRow}>
@@ -206,7 +206,7 @@ export function PollBuilder({ onSend, onClose }: { onSend: Send; onClose: () => 
             <Toggle on={anonymous} onChange={setAnonymous} label="Anonymous votes" />
           </label>
           <div className={styles.settingRow}>
-            <span><b>Closes in</b><small>You can always end it early.</small></span>
+            <span><b>Closes in</b><small>You can end it early.</small></span>
           </div>
           <Segmented value={closes} options={CLOSES.map((c) => ({ id: c.id, label: c.label }))} onChange={setCloses} />
         </div>
@@ -315,7 +315,7 @@ export function ReminderBuilder({ onSend, onClose, seed }: { onSend: Send; onClo
         }, `Reminder: ${text.trim()}`),
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="Remind about…" value={text} onChange={(e) => setText(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus placeholder="What’s the reminder?" value={text} onChange={(e) => setText(e.target.value)} />
       <p className={styles.sheetLabel}>Who</p>
       <Segmented value={who} options={[{ id: "everyone", label: "Everyone here" }, { id: "me", label: "Only me" }]} onChange={setWho} />
       <p className={styles.sheetLabel}>When</p>
@@ -459,8 +459,8 @@ export function LocationBuilder({ onSend, onClose, granted, onEnable }: {
       {search ? (
         <div className={styles.placeResults} aria-live="polite">
           {search.state === "loading" && <p className={styles.placeNote}>Searching…</p>}
-          {search.state === "failed" && <p className={styles.placeNote}>Places can’t be searched right now. Check your connection and try again.</p>}
-          {search.state === "done" && !search.hits.length && <p className={styles.placeNote}>Nothing found for “{search.q}”. Try a street, a shop or a station.</p>}
+          {search.state === "failed" && <p className={styles.placeNote}>Couldn’t search places. Check your connection and try again.</p>}
+          {search.state === "done" && !search.hits.length && <p className={styles.placeNote}>No results for “{search.q}”. Try a street, a shop or a station.</p>}
           {search.hits.length > 0 && list(search.hits, close)}
         </div>
       ) : (
@@ -479,13 +479,13 @@ export function LocationBuilder({ onSend, onClose, granted, onEnable }: {
                   Start sharing for {live === "15" ? "15 minutes" : "1 hour"}
                 </button>
               )}
-              <p className={styles.placeNote}>Your pin moves while NOD is open on your phone. When it’s closed, people see where you last were.</p>
+              <p className={styles.placeNote}>Your pin moves while nod is open. When it’s closed, people see where you last were.</p>
             </>
           ) : (
             <div className={styles.permissionOff}>
               <span className={styles.accessIcon} aria-hidden="true"><IconLocation size={24} /></span>
               <b>Location access is off</b>
-              <p>NOD can’t see where you are. You can still search for a place, or turn location on.</p>
+              <p>nod can’t see where you are. Search for a place, or turn location on.</p>
               <button className={styles.secondaryWide} onClick={onEnable}>Turn on location</button>
             </div>
           )}
@@ -593,7 +593,7 @@ export function PaymentBuilder({ mode, members, onSend, onClose }: {
   const value = invoicing ? totals.total / 100 : Number(amount.replace(",", "."));
   // An invoice goes to one person; a plain request can go to several.
   const valid = value > 0 && value < (invoicing ? 100_000 : 10_000) && (invoicing ? who.length === 1 && filled.length > 0 : who.length > 0);
-  const fmt = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "EUR" });
+  const fmt = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
   const billTo = who.length === 1 ? members.find((m) => m.id === who[0]) : undefined;
 
   const card = (): Card => {
@@ -737,7 +737,7 @@ export function PaymentBuilder({ mode, members, onSend, onClose }: {
           </dl>
         </div>
       )}
-      <p className={styles.demoNote}>Demo payments — no real money moves.</p>
+      <p className={styles.demoNote}>Demo payments. No real money moves.</p>
     </Sheet>
   );
 }

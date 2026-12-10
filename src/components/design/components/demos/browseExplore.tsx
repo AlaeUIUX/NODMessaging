@@ -82,14 +82,18 @@ function Tiles({ showFrom }: { showFrom?: boolean }) {
   );
 }
 export function ThingTileDemo({ showFrom }: { showFrom?: boolean }) {
-  return <Sandbox><ChatScreen height={560}><Tiles showFrom={showFrom} /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Tiles showFrom={showFrom} /></ChatScreen></Sandbox>;
 }
 
 export function ThingFaceDemo() {
+  return <Sandbox><ChatScreen><BigFace /></ChatScreen></Sandbox>;
+}
+/** The face at the top of a thing's page, the screen's width. */
+function BigFace() {
   const mounted = useMounted();
   if (!mounted) return <div className={b.loading} />;
   const coffee = pc("pc-vienna-coffee");
-  return <div className={b.wide} style={{ borderRadius: 20, overflow: "hidden" }}><ThingFace item={kindOf(coffee, "link", true)} big /></div>;
+  return <div style={{ borderRadius: 20, overflow: "hidden" }}><ThingFace item={kindOf(coffee, "link", true)} big /></div>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -109,7 +113,7 @@ function Strips() {
   );
 }
 export function CollectionStripDemo() {
-  return <Sandbox><ChatScreen height={600}><Strips /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Strips /></ChatScreen></Sandbox>;
 }
 
 export function CoverDemo() {
@@ -163,7 +167,7 @@ function WallIn() {
   );
 }
 export function WallDemo() {
-  return <Sandbox><ChatScreen height={640}><WallIn /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><WallIn /></ChatScreen></Sandbox>;
 }
 
 function Cluster() {
@@ -183,7 +187,7 @@ function Cluster() {
   );
 }
 export function ClusterRowDemo() {
-  return <Sandbox><ChatScreen height={420}><Cluster /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Cluster /></ChatScreen></Sandbox>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -191,11 +195,10 @@ export function ClusterRowDemo() {
 --------------------------------------------------------------------------- */
 
 export function MapPreviewDemo({ big }: { big?: boolean }) {
-  return (
-    <div className={b.map} style={big ? { height: 240 } : undefined}>
-      <MapPreview geo={{ lat: 48.1985, lng: 16.3607, area: "Mariahilf, Vienna" }} big={big} />
-    </div>
-  );
+  const map = <MapPreview geo={{ lat: 48.1985, lng: 16.3607, area: "Mariahilf, Vienna" }} big={big} />;
+  // Big is a page's map, the screen's width; the small one is a card, on its own.
+  if (big) return <Sandbox><ChatScreen><div className={b.map} style={{ width: "100%", height: 240 }}>{map}</div></ChatScreen></Sandbox>;
+  return <div className={b.map}>{map}</div>;
 }
 
 export function MiniMapDemo({ live }: { live?: boolean }) {
@@ -223,5 +226,5 @@ function Interests() {
   );
 }
 export function InterestsDemo() {
-  return <Sandbox><ChatScreen height={640}><Interests /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Interests /></ChatScreen></Sandbox>;
 }

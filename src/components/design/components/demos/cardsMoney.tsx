@@ -62,7 +62,7 @@ export function ConfirmLoop() {
   return (
     <div className={k.loose} style={{ flexDirection: "column", alignItems: "center" }}>
       <ConfirmPay key={round} amount="€18.50" onDone={() => setDone(true)} />
-      <button type="button" className={styles.pillBtn} disabled={!done} onClick={() => { setDone(false); setRound((r) => r + 1); }}>Play again</button>
+      <button type="button" className={styles.pillBtn} style={{ width: "auto" }} disabled={!done} onClick={() => { setDone(false); setRound((r) => r + 1); }}>Play again</button>
     </div>
   );
 }

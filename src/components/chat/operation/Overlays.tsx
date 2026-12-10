@@ -164,8 +164,8 @@ function CriticalTakeover({ groupId, broadcast: b, more, muted, now, onDone }: {
         <Av id={b.by} size={24} />
         {by.fullName} · {info ? titleOf(info, b.by) : "Command"} · {agoText(now - b.at)}
       </p>
-      {muted && <p className={s.takeoverMuted}><IconBellOff size={15} />You have this Operation muted. Critical broadcasts still come through.</p>}
-      <button className={s.takeoverBtn} onClick={() => { act.ack(b.id); onDone("Command can see you’ve read it"); }}>
+      {muted && <p className={s.takeoverMuted}><IconBellOff size={15} />This Operation is muted. Critical broadcasts still come through.</p>}
+      <button className={s.takeoverBtn} onClick={() => { act.ack(b.id); onDone("Command sees you’ve read it."); }}>
         <IconCheck size={20} />Got it
       </button>
       {more > 0 && <p className={s.takeoverMore}>{more} more after this one</p>}
@@ -205,8 +205,8 @@ function MovePrompt({ groupId, request: r, onDone, onOpenChat }: {
         <b>{z.code} · {z.name}</b>
       </div>
       <div className={s.actions}>
-        <button className={s.btnGhost} onClick={() => { act.answer(r.id, false); onDone("Command knows you can’t"); }}><IconClose size={16} />Can’t</button>
-        <button className={s.btn} onClick={() => { act.answer(r.id, true); onDone(`Checked in to ${z.code} · ${z.name}`); if (canOpen) onOpenChat(z.channelId); }}>
+        <button className={s.btnGhost} onClick={() => { act.answer(r.id, false); onDone("Command knows you can’t go."); }}><IconClose size={16} />Can’t</button>
+        <button className={s.btn} onClick={() => { act.answer(r.id, true); onDone(`Checked in to ${z.code} · ${z.name}.`); if (canOpen) onOpenChat(z.channelId); }}>
           <IconCheck size={16} />Accept
         </button>
       </div>

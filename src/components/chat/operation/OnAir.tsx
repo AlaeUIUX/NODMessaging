@@ -105,7 +105,7 @@ export function OnAirIsland({ by, where, text, onOpen }: {
       </p>
       {open && (
         <button className={a.radio} onClick={onOpen}>
-          <IconWalkie size={16} />Open the radio
+          <IconWalkie size={16} />Open radio
         </button>
       )}
     </div>

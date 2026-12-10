@@ -31,7 +31,7 @@ export default function ToastPage() {
       <Preview code={HERO} minHeight={460}><ToastAll /></Preview>
 
       <Source slug="toast">
-        <p>The toast belongs to the chat screen: <Code>ChatView</Code> draws it and hands <Code>toast()</Code> to everything inside through <Code>useChatUi()</Code>. Cards, sheets and menus call it; they never draw their own. The Inbox and Explore have the same toast with their own <Code>flash()</Code>.</p>
+        <p>The toast belongs to the chat screen: <Code>ChatView</Code> draws it and hands <Code>toast()</Code> to everything inside through <Code>useChatUi()</Code>. Cards, sheets and menus call it; they never draw their own. The inbox and Explore have the same toast with their own <Code>flash()</Code>.</p>
       </Source>
       <Usage slug="toast" code={USAGE}>
         <p>Say what happened in a few words, past tense, and call it after the change is made. One toast at a time: a new one replaces the last. It goes by itself after 1.8 seconds.</p>

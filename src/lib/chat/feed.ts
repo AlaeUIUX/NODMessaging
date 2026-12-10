@@ -331,9 +331,9 @@ export function nextPage(ctx: FeedCtx, s: FeedSession, size = 24): FeedEntry[] {
   const why = (src: Source, c: Cand, cluster?: Topic): string => {
     if (src === "like" && recentCol) return `Like ${recentCol.name}`;
     if (src === "people") return follows.has(c.col.by) ? `${ctx.nameOf(c.col.by)} made this` : friendSaved.has(c.col.id) ? "Friends saved this" : `${ctx.nameOf(c.col.by)} made this`;
-    if (src === "fresh") return "New on NOD";
+    if (src === "fresh") return "New on nod";
     if (src === "explore") return `Something new: ${TOPIC_LABEL[c.col.topics.find((t) => near.has(t)) ?? c.col.topics[0]]}`;
-    if (src === "popular") return "Popular on NOD";
+    if (src === "popular") return "Popular on nod";
     const t = cluster ?? c.col.topics.find((x) => top.has(x)) ?? c.col.topics[0];
     return t ? `For ${TOPIC_LABEL[t]}` : "For you";
   };

@@ -24,7 +24,6 @@
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
 
 /* ---- toast ---- */
-.toastScreen { height: 380px; --composer-h: 24px; }
 .toastFace { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 0 24px; }
 .toastFace p { margin: 0 0 6px; font-size: 13px; color: var(--ink-3); text-align: center; }
 
@@ -105,7 +104,12 @@
 .markRow { display: inline-flex; align-items: center; gap: 12px; padding: 0 16px; height: 40px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--e1); font-size: 14px; font-weight: 500; }
 
 /* ---- lock screen ---- */
-.lockScreen { height: 620px; }
+/* The lock screen inside the docs' phone: under the phone's island and status bar (white here),
+   with its own copies of them and the phone's dark home bar hidden; its own swipe bar is the home bar. */
+.lockHost { --status-ink: #fff; }
+.lockHost > [role="dialog"] { z-index: 70; }
+.lockHost > [role="dialog"] > div:nth-child(-n+2) { display: none; }
+.lockHost > i:last-child { display: none; }
 .unlocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; font-size: 15px; }
 .unlocked small { color: var(--ink-3); font-size: 13px; }
 

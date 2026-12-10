@@ -29,7 +29,7 @@ export default function DoodlePage() {
       <Section title="Guidelines">
         <Guidance
           dos={["Give it a prompt people can answer in a few strokes."]}
-          donts={["Use it for a diagram to keep. Doodles are for fun, not record."]}
+          donts={["Use it for a diagram to keep. Doodles are for fun, not for the record."]}
         />
       </Section>
 

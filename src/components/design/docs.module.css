@@ -169,7 +169,8 @@
   font-weight: 600;
 }
 
-.col p { margin: 0 0 16px; text-wrap: pretty; }
+/* Not inside a demo phone: the app's own paragraphs keep the app's margins. */
+.col p:not([data-cut] p) { margin: 0 0 16px; text-wrap: pretty; }
 .col p b, .col li b { font-weight: 600; }
 .muted { color: var(--ink-2); }
 .col ul.list, .col ol.list { margin: 0 0 16px; padding-left: 20px; }

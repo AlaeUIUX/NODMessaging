@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Avatar from "@/components/chat/Avatar";
 import { AddSheet } from "@/components/chat/CardBuilders";
 import Composer from "@/components/chat/Composer";
 import MessageList from "@/components/chat/MessageList";
@@ -18,7 +17,7 @@ import { activePins, isPinned } from "@/lib/chat/pins";
 import { useChat, userById } from "@/lib/chat/store";
 import type { Message } from "@/lib/chat/types";
 import { ChatScreen, Sandbox } from "../Sandbox";
-import { Later, openMedia } from "./messagesKit";
+import { ChatHead, Later, openMedia } from "./messagesKit";
 import k from "./messages.module.css";
 
 /*
@@ -36,9 +35,8 @@ interface MenuState {
   bounds: { width: number; height: number };
 }
 
-export function LiveChat({ chatId = "dm", height = 600, composer = true, pins = false, autoMenu = false, sheet }: {
+export function LiveChat({ chatId = "dm", composer = true, pins = false, autoMenu = false, sheet }: {
   chatId?: string;
-  height?: number;
   composer?: boolean;
   /** Pins two messages once it opens, so the bar shows. */
   pins?: boolean;
@@ -48,9 +46,9 @@ export function LiveChat({ chatId = "dm", height = 600, composer = true, pins = 
   sheet?: "pinned" | "pin";
 }) {
   return (
-    <Later height={height}>
+    <Later width={402} height={890}>
       <Sandbox>
-        <ChatScreen chatId={chatId} height={height}>
+        <ChatScreen chatId={chatId}>
           <Live chatId={chatId} composer={composer} pins={pins} autoMenu={autoMenu} sheet={sheet} />
         </ChatScreen>
       </Sandbox>
@@ -150,10 +148,7 @@ function Live({ chatId, composer, pins: pinSome, autoMenu, sheet }: { chatId: st
   return (
     <ChatUiProvider value={ui}>
       <div ref={frame} className={k.frame} data-chat-screen data-composer={composer ? undefined : "off"} data-pins={pins.length ? "" : undefined}>
-        <header className={k.head}>
-          <Avatar glyph={glyph} tone={tone} photo={other?.photo ?? chat.photo} size={34} shape="circle" />
-          <span><b>{name}</b><small>{chat.kind === "dm" ? "Online" : `${chat.memberIds.length} people`}</small></span>
-        </header>
+        <ChatHead glyph={glyph} tone={tone} photo={other?.photo ?? chat.photo} name={name} sub={chat.kind === "dm" ? "Online" : `${chat.memberIds.length} people`} />
 
         {pins.length > 0 && (
           <div className={k.pins}>
@@ -192,6 +187,7 @@ function Live({ chatId, composer, pins: pinSome, autoMenu, sheet }: { chatId: st
           )}
         </MessageList>
 
+        {composer && <div className={styles.edgeBottom} />}
         {composer ? (
           <div ref={composerWrap}>
           <Composer

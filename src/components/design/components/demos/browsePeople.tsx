@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Avatar from "@/components/chat/Avatar";
 import {
-  ChannelBar, ChannelSheet, GroupBanner, GroupSettings, InvitationRow, InvitePeopleSheet, NewGroupSheet, RoleBadges, type Look,
+  ChannelBar, ChannelSheet, GroupBanner, GroupSettings, NewGroupSheet, RoleBadges, type Look,
 } from "@/components/chat/Groups";
 import { InviteSheet, QrPattern } from "@/components/chat/Invite";
 import Logo from "@/components/chat/Logo";
@@ -20,9 +20,8 @@ import { initials } from "@/lib/chat/avatar";
 import { swatchesOf, type Swatch } from "@/lib/chat/palette";
 import { useChat, userById } from "@/lib/chat/store";
 import { ChatScreen, Sandbox } from "../Sandbox";
-import c from "../components.module.css";
 import b from "./browse.module.css";
-import { useMounted } from "./browseInbox";
+import { InPhone, useMounted } from "./browseInbox";
 
 function Low({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className={`${styles.pillBtn} ${styles.glass} ${b.lowBtn}`} onClick={onClick}>{label}</button>;
@@ -58,11 +57,11 @@ export function GroupBannerDemo({ compact, photo }: { compact?: boolean; photo?:
   const look: Look = photo
     ? { name: "Weekend in Vienna", description: "Coffee houses, the Naschmarkt and one very long museum day.", tone: "sage", photo: "https://images.unsplash.com/photo-1516550893923-42d28e5677af?w=240&h=240&fit=crop" }
     : { name: "NOD Team", description: "The people building NOD. Launch planning, design reviews and the occasional lunch vote.", tone: "ochre" };
-  return <div className={b.phoneCard}><GroupBanner look={look} compact={compact} /></div>;
+  return <Sandbox><ChatScreen><GroupBanner look={look} compact={compact} /></ChatScreen></Sandbox>;
 }
 
 export function RoleBadgesDemo() {
-  return <Sandbox><RoleList /></Sandbox>;
+  return <Sandbox><ChatScreen><RoleList /></ChatScreen></Sandbox>;
 }
 function RoleList() {
   const { state } = useChat();
@@ -70,13 +69,15 @@ function RoleList() {
   const group = state.data.chats.find((x) => x.id === "general");
   if (!mounted || !group) return <div className={b.loading} />;
   return (
-    <div className={`${b.phoneCard} ${account.groupBody}`}>
-      {group.memberIds.map((id) => {
-        const u = userById(id);
-        return (
-          <Row key={id} icon={<Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={36} shape="circle" />} title={u.fullName} sub={u.username ? `@${u.username}` : undefined} trailing={<RoleBadges group={group} userId={id} />} />
-        );
-      })}
+    <div className={account.settings}>
+      <Group label={`${group.memberIds.length} members`}>
+        {group.memberIds.map((id) => {
+          const u = userById(id);
+          return (
+            <Row key={id} icon={<Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={36} shape="circle" />} title={u.fullName} sub={u.username ? `@${u.username}` : undefined} trailing={<RoleBadges group={group} userId={id} />} />
+          );
+        })}
+      </Group>
     </div>
   );
 }
@@ -105,12 +106,12 @@ function Channels() {
   );
 }
 export function ChannelBarDemo() {
-  return <Sandbox><ChatScreen height={560}><Channels /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Channels /></ChatScreen></Sandbox>;
 }
 export function ChannelSheetDemo() {
   return (
     <Sandbox>
-      <ChatScreen height={600}>
+      <ChatScreen>
         <Opener label="New channel" render={(ui) => <ChannelSheet groupId="general" onClose={ui.closeSheet} onToast={ui.toast} />}><Channels /></Opener>
       </ChatScreen>
     </Sandbox>
@@ -124,7 +125,7 @@ export function ChannelSheetDemo() {
 export function NewGroupDemo({ operation }: { operation?: boolean }) {
   return (
     <Sandbox>
-      <ChatScreen height={640}>
+      <ChatScreen>
         <Opener
           label={operation ? "New Operation" : "New group"}
           render={(ui) => <NewGroupSheet startAs={operation ? "operation" : "group"} onClose={ui.closeSheet} onCreated={(chat) => ui.toast(`${chat.name} is ready`)} />}
@@ -142,35 +143,11 @@ function Settings() {
   return <GroupSettings key={key} groupId="general" leaving={false} onBack={() => { ui.toast("Back to the chat"); setKey((k) => k + 1); }} onToast={ui.toast} onLeft={() => ui.toast("You left NOD Team")} />;
 }
 export function GroupSettingsDemo() {
-  return <Sandbox><div className={c.screen} style={{ height: 640 }}><ChatScreen plain><SettingsInScreen /></ChatScreen></div></Sandbox>;
+  return <InPhone><SettingsInScreen /></InPhone>;
 }
 function SettingsInScreen() {
   const mounted = useMounted();
   return mounted ? <Settings /> : null;
-}
-
-function Invitation() {
-  const { state } = useChat();
-  const ui = useChatUi();
-  const mounted = useMounted();
-  const group = state.data.chats.find((x) => x.id === "vienna");
-  if (!mounted || !group) return <div className={b.loading} />;
-  const invited = group.group?.invites.length;
-  return invited
-    ? <InvitationRow group={group} onJoin={() => ui.toast(`You joined ${group.name}`)} />
-    : <p className={b.cap}>You&apos;re in {group.name}. Reload the page to see the invitation again.</p>;
-}
-export function InvitationRowDemo() {
-  return <Sandbox><ChatScreen height={280}><Invitation /></ChatScreen></Sandbox>;
-}
-export function InvitePeopleDemo() {
-  return (
-    <Sandbox>
-      <ChatScreen height={600}>
-        <Opener label="Invite people" render={(ui) => <InvitePeopleSheet groupId="general" onClose={ui.closeSheet} onToast={ui.toast} />}><Behind /></Opener>
-      </ChatScreen>
-    </Sandbox>
-  );
 }
 
 /* ---------------------------------------------------------------------------
@@ -195,7 +172,7 @@ function NewChatOpen({ onClose }: { onClose: () => void }) {
   );
 }
 export function NewChatDemo() {
-  return <Sandbox><ChatScreen height={640}><Opener label="New chat" render={(ui) => <NewChatOpen onClose={ui.closeSheet} />}><Behind /></Opener></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Opener label="New chat" render={(ui) => <NewChatOpen onClose={ui.closeSheet} />}><Behind /></Opener></ChatScreen></Sandbox>;
 }
 
 /*
@@ -232,11 +209,11 @@ function MuteOpen({ channel }: { channel?: boolean }) {
   );
 }
 export function MuteDemo({ channel }: { channel?: boolean }) {
-  return <Sandbox><ChatScreen height={600}><MuteOpen channel={channel} /></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><MuteOpen channel={channel} /></ChatScreen></Sandbox>;
 }
 
 export function InviteDemo() {
-  return <Sandbox><ChatScreen height={640}><Opener label="Invite friends" render={(ui) => <InviteSheet onClose={ui.closeSheet} onToast={ui.toast} />}><Behind /></Opener></ChatScreen></Sandbox>;
+  return <Sandbox><ChatScreen><Opener label="Invite friends" render={(ui) => <InviteSheet onClose={ui.closeSheet} onToast={ui.toast} />}><Behind /></Opener></ChatScreen></Sandbox>;
 }
 
 export function QrDemo() {
@@ -257,13 +234,18 @@ export function QrDemo() {
 --------------------------------------------------------------------------- */
 
 export function ProfileDemo({ bio = true, tones = true }: { bio?: boolean; tones?: boolean }) {
+  return <InPhone><EditProfile bio={bio} tones={tones} /></InPhone>;
+}
+/** The pieces on Settings' Edit profile page, as they sit there. */
+function EditProfile({ bio, tones }: { bio: boolean; tones: boolean }) {
+  const ui = useChatUi();
   const [draft, setDraft] = useState<ProfileDraft>({ fullName: "Sara Haddad", username: "sara_h", tone: "clay", bio: "Events at the venue. Ask me about Hall B." });
   const patch = (p: Partial<ProfileDraft>) => setDraft((d) => ({ ...d, ...p }));
   return (
-    <div className={`${b.phoneCard} ${b.pad} ${account.settings}`} style={{ position: "relative" }}>
+    <SubPage title="Edit profile" onBack={() => ui.toast("Back to Settings")} action={<button type="button" className={account.barSave} onClick={() => ui.toast("Profile saved")}>Save</button>}>
       <AvatarPicker draft={draft} onChange={patch} tones={tones} />
       <ProfileFields draft={draft} onChange={patch} withBio={bio} />
-    </div>
+    </SubPage>
   );
 }
 
@@ -272,21 +254,23 @@ export function ProfileDemo({ bio = true, tones = true }: { bio?: boolean; tones
 --------------------------------------------------------------------------- */
 
 export function SettingsRowsDemo() {
-  const ui = () => {};
+  return <InPhone><SettingsRows /></InPhone>;
+}
+function SettingsRows() {
+  const toast = useChatUi().toast;
+  const ui = () => toast("Opens its page");
   const [notify, setNotify] = useState(true);
   return (
-    <div className={`${b.phoneCard} ${account.settings}`} style={{ position: "relative" }}>
-      <div className={b.pad}>
-        <Group label="Notifications" note="Calls still ring when messages are muted.">
-          <Row icon={<Tile tone="accent"><IconBell size={18} /></Tile>} title="Messages" trailing={<Toggle on={notify} onChange={setNotify} label="Messages" />} />
-          <Row icon={<Tile tone="accent"><IconMoon size={18} /></Tile>} title="Appearance" value="System" onClick={ui} />
-          <Row icon={<Tile tone="accent"><IconGlobe size={18} /></Tile>} title="Language" sub="Arabic and English" value="English" onClick={ui} />
-        </Group>
-        <Group>
-          <Row icon={<Tile tone="danger"><IconLogout size={18} /></Tile>} title="Log out of all identities" danger onClick={ui} />
-        </Group>
-      </div>
-    </div>
+    <SubPage title="Settings" onBack={() => toast("Back to the inbox")}>
+      <Group label="Notifications" note="Calls still ring when messages are muted.">
+        <Row icon={<Tile tone="accent"><IconBell size={18} /></Tile>} title="Messages" trailing={<Toggle on={notify} onChange={setNotify} label="Messages" />} />
+        <Row icon={<Tile tone="accent"><IconMoon size={18} /></Tile>} title="Appearance" value="System" onClick={ui} />
+        <Row icon={<Tile tone="accent"><IconGlobe size={18} /></Tile>} title="Language" sub="Arabic and English" value="English" onClick={ui} />
+      </Group>
+      <Group>
+        <Row icon={<Tile tone="danger"><IconLogout size={18} /></Tile>} title="Log out of all identities" danger onClick={ui} />
+      </Group>
+    </SubPage>
   );
 }
 
@@ -304,7 +288,7 @@ function SubPageInScreen() {
   );
 }
 export function SubPageDemo() {
-  return <div className={c.screen} style={{ height: 420 }}><SubPageInScreen /></div>;
+  return <InPhone><SubPageInScreen /></InPhone>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -344,5 +328,5 @@ export function LogoInPlaceDemo() {
 
 export function PaletteDemo() {
   const [value, setValue] = useState<Swatch[]>(() => swatchesOf(["#1F2A44", "#3B5BA9", "#E7D8C9", "#C8553D", "#F2B134"]));
-  return <div className={b.wide}><PaletteEditor value={value} onChange={setValue} /></div>;
+  return <Sandbox><ChatScreen><PaletteEditor value={value} onChange={setValue} /></ChatScreen></Sandbox>;
 }

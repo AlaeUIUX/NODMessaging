@@ -34,7 +34,7 @@ const TIGHT = `const tight = useTightHeader(headRef, titleRef, col.name)
 export default function ScopeToolsPage() {
   return (
     <>
-      <Preview code={HERO} minHeight={640}><ScopeHeader /></Preview>
+      <Preview code={HERO} minHeight={660}><ScopeHeader /></Preview>
 
       <Source slug="scope-tools" />
       <Usage slug="scope-tools" code={USAGE}>
@@ -43,7 +43,7 @@ export default function ScopeToolsPage() {
 
       <Section title="On a tight header">
         <p>A long name or a small phone folds Search and Filter into More, so the name can be read. <Code>useTightHeader</Code> measures against the full layout, so folding never flips it back; <Code>scopeActions</Code> gives the two rows to put first in the menu.</p>
-        <Preview code={TIGHT} minHeight={640}><ScopeHeader tight /></Preview>
+        <Preview code={TIGHT} minHeight={560}><ScopeHeader tight /></Preview>
       </Section>
 
       <Section title="Guidelines">
