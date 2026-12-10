@@ -1,0 +1,23 @@
+/* Layout for the Operation demos; the pieces themselves bring their own styles. */
+.panel { width: min(360px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.wide { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.cards { gap: 12px; }
+.tasks { gap: 6px; }
+.form { width: min(380px, 100%); min-height: 120px; padding: 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.stackCol { display: grid; gap: 16px; justify-items: center; }
+.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.label { font-size: 13px; color: var(--ink-3); }
+.crews { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
+.crew { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-2); }
+.sized, .ringCell, .waveCell { display: grid; justify-items: center; gap: 6px; }
+.sized small, .ringCell small, .waveCell small { font: 400 11px/14px var(--font-geist-mono), ui-monospace, monospace; color: var(--ink-3); }
+.ringCell b { font-size: 13px; }
+.kind { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.kindIcon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--fill); color: var(--ink); }
+.island { width: min(300px, 100%); display: flex; justify-content: center; }
+.waves { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; padding: 18px 24px; border-radius: 22px; background: #0C0A09; }
+.waveCell small { color: rgba(250, 250, 249, .6); }
+.menuBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; }
+.menuBar b { font-size: 15px; font-weight: 600; }
+.opener { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding-bottom: 24px; text-align: center; }
+.openerNote { margin: 0; max-width: 240px; font-size: 13px; color: var(--ink-3); }

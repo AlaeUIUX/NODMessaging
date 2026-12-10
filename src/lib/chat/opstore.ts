@@ -66,8 +66,15 @@ let frozen = false;
 /** This tab started the reset (it reloads; the others wait for its fresh save). */
 let resetHere = false;
 
+/**
+ * Sandboxed (the design docs): the seed Operation, held in memory only. Not
+ * saved, not sent to other tabs, deaf to theirs; leaving reads the real
+ * state back from storage.
+ */
+let sandboxed = 0;
+
 function save() {
-  if (saveTimer || frozen) return;
+  if (saveTimer || frozen || sandboxed) return;
   // Words stream in every ~200ms; one write per burst is plenty.
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -82,6 +89,7 @@ function ensure() {
   try {
     bus = new BroadcastChannel(CHANNEL);
     bus.onmessage = (e: MessageEvent<{ groupId?: string; action?: OpAction; reset?: true }>) => {
+      if (sandboxed) return;
       if (e.data?.reset) { reseed(); return; }
       if (e.data?.groupId && e.data.action) apply(e.data.groupId, e.data.action, false);
     };
@@ -91,6 +99,7 @@ function ensure() {
   // before one of ours would undo it, so only Operations this tab has never
   // seen are taken from storage.
   window.addEventListener("storage", (e) => {
+    if (sandboxed) return;
     // Cleared (Reset demo data, or all storage): start again from the seed, and don't write the old state back.
     if (e.key === null || (e.key === KEY && !e.newValue)) { reseed(); return; }
     if (e.key !== KEY || !e.newValue) return;
@@ -125,7 +134,29 @@ function apply(groupId: string, action: OpAction, local: boolean) {
 /** Applies a change here and in every other tab. Stamp ids and times before calling (in a handler). */
 export function opDispatch(groupId: string, action: OpAction) {
   apply(groupId, action, true);
+  if (sandboxed) return;
   try { bus?.postMessage({ groupId, action }); } catch { /* closed */ }
+}
+
+/** Swaps in the sandbox (see `sandboxed`); returns the way out. */
+export function enterOpSandbox() {
+  ensure();
+  if (sandboxed++ === 0) {
+    // A write still pending belongs to the real state: make it now.
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      if (!frozen) try { window.localStorage.setItem(KEY, JSON.stringify({ version: 1, ops: ops ?? {} } satisfies Saved)); } catch { /* full */ }
+    }
+    ops = { [EWC_ID]: ewcLive(Date.now()) };
+    emit();
+  }
+  let left = false;
+  return () => {
+    if (left) return;
+    left = true;
+    if (--sandboxed === 0) { ops = read(); emit(); }
+  };
 }
 
 /** The current live state, for event handlers and timers (not for rendering). */

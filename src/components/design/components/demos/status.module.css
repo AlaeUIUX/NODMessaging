@@ -1,0 +1,141 @@
+/* Layout for the Feedback and Data demos. Everything inside is the app's own. */
+
+/* A phone-width column on the page's background, for things built for a phone. */
+.phone { width: min(340px, 100%); display: grid; gap: 12px; }
+.phone > * { min-width: 0; }
+.panel { width: min(340px, 100%); padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.panelWide { width: min(420px, 100%); padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.title { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.big { margin: 0; font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bigRow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.again {
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  color: var(--ink);
+  font: 500 13px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.again:hover { background: var(--fill-2); }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+
+/* ---- toast ---- */
+.toastScreen { height: 380px; --composer-h: 24px; }
+.toastFace { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 0 24px; }
+.toastFace p { margin: 0 0 6px; font-size: 13px; color: var(--ink-3); text-align: center; }
+
+/* ---- results that arrive after a skeleton ---- */
+.result { display: flex; align-items: center; gap: 12px; }
+.result i { width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--fill); font-style: normal; font-size: 20px; }
+.result span { display: grid; gap: 2px; min-width: 0; }
+.result b { font-size: 15px; font-weight: 500; }
+.result small { font-size: 13px; color: var(--ink-3); }
+.results { display: grid; gap: 14px; padding: 6px 0 12px; }
+
+/* ---- offline ---- */
+.mindHead { display: grid; gap: 2px; }
+.mindHead b { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; }
+.mindHead span { font-size: 13px; color: var(--ink-3); }
+.item { padding: 12px 14px; border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; }
+.item small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-3); }
+
+/* ---- upload ---- */
+.tiles { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+.photo {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: radial-gradient(80% 70% at 30% 20%, #D7C3AE, transparent 70%), linear-gradient(160deg, #A98F7A, #4D3D33);
+}
+.file {
+  position: relative;
+  width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 14px;
+}
+.file span { display: grid; min-width: 0; }
+.file small { font-size: 12px; color: var(--ink-3); }
+.fileIcon { width: 34px; height: 40px; flex-shrink: 0; display: grid; place-items: center; border-radius: 6px; background: var(--fill); color: var(--ink-2); font: 600 10px/1 var(--font-geist-mono), monospace; }
+.range { width: 200px; accent-color: var(--accent); }
+
+/* ---- landing ---- */
+.folder {
+  position: relative;
+  width: 220px;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), var(--e1);
+  --tone: #0D9488;
+}
+.folder b { font-size: 16px; font-weight: 600; }
+.folder small { font-size: 13px; color: var(--ink-3); }
+.folderEmoji { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--tone) 14%, transparent); font-size: 20px; }
+.tray {
+  position: relative;
+  width: 260px;
+  min-height: 92px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--bg-sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 15px;
+  transition: opacity .5s ease, transform .5s ease;
+}
+.tray small { font-size: 13px; color: var(--ink-3); }
+.trayGone { opacity: 0; transform: scale(.96); }
+.markRow { display: inline-flex; align-items: center; gap: 12px; padding: 0 16px; height: 40px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--e1); font-size: 14px; font-weight: 500; }
+
+/* ---- lock screen ---- */
+.lockScreen { height: 620px; }
+.unlocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; font-size: 15px; }
+.unlocked small { color: var(--ink-3); font-size: 13px; }
+
+/* ---- charts ---- */
+.chart { width: 100%; height: 200px; }
+.chartSmall { width: 100%; height: 64px; }
+.spark { width: 100%; height: 48px; margin-top: 8px; }
+.donutBox { height: 180px; display: flex; justify-content: center; }
+.donutMini { height: 72px; display: flex; }
+.center { display: grid; justify-items: center; font-size: 12px; color: var(--ink-3); }
+.center b { font-size: 26px; line-height: 30px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.centerSmall b { font-size: 17px; line-height: 20px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; }
+.legend b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.barsBox { width: 100%; height: 180px; }
+.gaugeBox { position: relative; width: 200px; margin: 0 auto; }
+.gaugeNum { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; font-size: 12px; color: var(--ink-3); }
+.gaugeNum b { font-size: 28px; line-height: 30px; font-weight: 600; color: var(--ink); }
+.miniRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.miniRow > div:first-child { display: grid; gap: 2px; }
+
+/* ---- dot track ---- */
+.trackRows { display: grid; }
+.trackRow { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.trackRow + .trackRow { box-shadow: inset 0 1px 0 var(--line); }
+.trackRow > span:first-child { flex: 1; min-width: 0; display: grid; }
+.trackRow b { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trackRow small { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.list { width: min(360px, 100%); }
+.note { font: 400 12px/16px var(--font-geist-mono), ui-monospace, monospace; letter-spacing: .04em; color: var(--ink-3); text-align: center; }

@@ -1,0 +1,147 @@
+/* The Messages demos: a thread inside the docs' phone screen, and loose bubbles on the stage. */
+
+/* Fills the phone screen; the thread, header, composer and overlays sit on it. */
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 40px;
+  background: var(--chat-bg, var(--bg));
+  --composer-h: 64px;
+}
+.frame[data-composer="off"] { --composer-h: 0px; }
+/* The app's thread leaves room for its taller header and the status bar; this one is shorter. */
+.frame [data-thread] { padding-top: 64px; }
+.frame[data-pins] [data-thread] { padding-top: 120px; }
+
+.head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  background: color-mix(in srgb, var(--chat-bg, var(--bg)) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 1px 0 var(--line);
+}
+.head b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.head small { display: block; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.pins { position: absolute; top: 62px; left: 10px; right: 10px; z-index: 19; }
+
+/* A hint at the foot of a thread with no composer. */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 25;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* Loose bubbles: a strip of thread, no phone around it. */
+.bubbles {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: 100%;
+  padding: 18px 12px;
+  border-radius: 28px;
+  background: var(--chat-bg, var(--bg));
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.bubbles[data-wide] { width: 420px; }
+
+/* A composer on its own, at the foot of a short screen. */
+.composerStage { position: absolute; inset: 0; background: var(--chat-bg, var(--bg)); }
+.composerStage > p { margin: 0; padding: 72px 24px 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+
+/* Ticks in a row, each with its name. */
+.ticks { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.tick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 92px;
+  padding: 16px 12px 12px;
+  border-radius: var(--r-md, 14px);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+.tick > span:first-child { display: flex; align-items: center; height: 16px; color: var(--ink-3); }
+.tick b { font-weight: 500; color: var(--ink); }
+
+/* A status line as it reads in the inbox: preview text, then the ticks and time. */
+.inboxLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 320px;
+  max-width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--r-md, 14px);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.inboxLine span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inboxLine small { font-size: 13px; color: var(--ink-3); }
+
+/* File icons and item squares in a grid, each with its name. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 6px 10px;
+  border-radius: var(--r-md, 14px);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.cell > span:last-child { overflow-wrap: anywhere; }
+.sizes { display: flex; align-items: flex-end; gap: 20px; }
+
+/* One Mind item as a list row: the square, a title and a line. */
+.itemList {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-width: 100%;
+  border-radius: var(--r-lg, 18px);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.itemRow { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.itemRow + .itemRow { box-shadow: inset 0 1px 0 var(--line); }
+.itemRow > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.itemRow b { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemRow small { font-size: 13px; line-height: 18px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A sideways row of chips (DragScroll). */
+.drag { display: flex; gap: 8px; width: 340px; max-width: 100%; padding: 4px 2px; overflow-x: auto; scrollbar-width: none; }
+.drag::-webkit-scrollbar { display: none; }
+.drag > * { flex-shrink: 0; }

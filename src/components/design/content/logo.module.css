@@ -1,0 +1,86 @@
+/* The logo page's plates (content/Logo.tsx): only what the plate kit doesn't draw. */
+
+/* 03.1 Steps of creation: three steps in a row, the lockup under them. */
+.steps { position: absolute; top: 15%; left: 8%; width: 84%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8%; color: #0A0A0A; }
+.step { display: grid; justify-items: center; gap: 12px; }
+.stepArt { width: 100%; height: auto; overflow: visible; }
+.stepLabel { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: #3A3A3A; }
+.stepFinal { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; color: #0A0A0A; }
+
+/* 03.2 Meaning: the mark, with two callouts pinned to its parts. */
+.meaning { width: 100%; height: 100%; display: grid; place-items: center; }
+.markBox { position: relative; display: inline-flex; color: #fff; }
+.callout { position: absolute; display: flex; flex-direction: column; gap: 8px; white-space: nowrap; }
+.callout i { width: 1px; height: 38px; background: rgba(255, 255, 255, .4); }
+.callout i::after { content: ""; display: block; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: #fff; }
+/* Above the pill's left shoulder, its line down to the edge. */
+.callout[data-at="pill"] { left: 14%; bottom: calc(100% + 6px); align-items: flex-start; }
+.callout[data-at="pill"] i { display: flex; flex-direction: column; justify-content: flex-end; }
+/* Under the middle dot, its line up to the pill's bottom. */
+.callout[data-at="dots"] { left: 50%; top: calc(100% + 6px); transform: translateX(-50%); align-items: center; }
+.callout[data-at="dots"] i::after { display: none; }
+.callout[data-at="dots"] i::before { content: ""; display: block; width: 5px; height: 5px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; }
+
+/* 03.8 Space and size: the clear space round the lockup, then the size ladder. */
+.space { width: 100%; display: grid; justify-items: center; gap: 40px; }
+.clear { position: relative; padding: 33px; outline: 1px dashed rgba(214, 51, 108, .7); outline-offset: -1px; }
+.clear::before { content: ""; position: absolute; inset: 33px; outline: 1px solid rgba(10, 10, 10, .1); }
+.u {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 500 10px/14px var(--font-geist-mono), ui-monospace, monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-style: normal;
+  color: #D6336C;
+}
+.ladder { display: flex; align-items: flex-end; flex-wrap: wrap; justify-content: center; gap: 22px; }
+.ladder > span { display: grid; justify-items: center; gap: 8px; }
+.rung { display: grid; place-items: end center; height: 44px; }
+.ladderGap { width: 1px; align-self: stretch; background: rgba(10, 10, 10, .08); }
+
+/* 03.11 / 03.12: favicons and avatars. */
+.favs { display: flex; align-items: center; gap: 14px; }
+.fav32, .fav16 { display: grid; place-items: center; background: #0A0A0A; color: #fff; }
+.fav32 { width: 32px; height: 32px; border-radius: 7px; }
+.fav16 { width: 16px; height: 16px; border-radius: 4px; }
+.avatars { display: flex; align-items: center; gap: 14px; }
+.avatar { display: grid; place-items: center; border-radius: 50%; background: #0A0A0A; color: #fff; }
+.avatarLight { background: #FFFFFF; color: #0A0A0A; }
+
+/* 03.13 Notification: the phone, and the notification large beside it, named part by part. */
+.notify { display: flex; align-items: center; gap: 36px; }
+.notifyDetail { display: grid; gap: 18px; width: 290px; }
+.notifyDetail > div { background: #EFEFEF; box-shadow: 0 0 0 1px rgba(10, 10, 10, .08), 0 18px 30px -22px rgba(10, 10, 10, .4); }
+.notifyKeys { display: grid; gap: 6px; padding-left: 4px; }
+
+/* 03.14 Opening the app: home screen, then the splash. */
+.phones { display: flex; align-items: center; gap: 28px; }
+.arrow { position: relative; width: 36px; height: 1px; background: rgba(255, 255, 255, .35); }
+.arrow::after { content: ""; position: absolute; right: 0; top: -3px; width: 7px; height: 7px; border-top: 1px solid rgba(255, 255, 255, .35); border-right: 1px solid rgba(255, 255, 255, .35); transform: rotate(45deg); }
+
+/* 03.15 Website: the first lines of the page. */
+.hero { display: grid; gap: 10px; padding: 34px 0 8px; }
+.heroTitle { font: 600 34px/36px var(--font-outfit), system-ui, sans-serif; letter-spacing: -.035em; color: #0A0A0A; }
+.heroSub { font-size: 12px; color: #6A6A6A; }
+
+/* 03.16 Things to avoid. */
+.cross { color: #E5484D; font-family: system-ui; }
+.wrongWord { display: inline-flex; align-items: center; gap: 6px; color: #0A0A0A; }
+.wrongWord span { font: italic 600 26px/1 Georgia, "Times New Roman", serif; }
+
+@media (max-width: 720px) {
+  .steps { position: static; width: 100%; }
+  .stepFinal { position: static; transform: none; margin-top: 18px; }
+  .notify { flex-direction: column; gap: 20px; }
+  .notifyDetail { width: 100%; }
+  .phones { gap: 10px; }
+  .phones > div { --w: 122px !important; }
+  .arrow { width: 16px; }
+  .hero { padding-top: 22px; }
+  .heroTitle { font-size: 24px; line-height: 26px; }
+  .clear svg { width: 180px; height: auto; }
+  .avatars { gap: 8px; transform: scale(.72); }
+}

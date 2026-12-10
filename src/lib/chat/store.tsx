@@ -321,7 +321,12 @@ function smiley(): number[][] {
   return [ring, [218, 140, 218.5, 141], [242, 140, 242.5, 141], smile];
 }
 
-export function ChatProvider({ children }: { children: ReactNode }) {
+/**
+ * `sandbox` (the design docs): starts from the seed every time, never reads or
+ * saves localStorage and never talks to other tabs, so playing with a demo
+ * can't touch someone's real prototype data.
+ */
+export function ChatProvider({ children, sandbox = false }: { children: ReactNode; sandbox?: boolean }) {
   const [state, dispatch] = useReducer(reducer, null, (): State => ({
     data: buildSeedState(),
     typing: {},
@@ -415,16 +420,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    dispatch({ type: "hydrate", data: localStorageAdapter.load() ?? buildSeedState() });
-  }, []);
+    dispatch({ type: "hydrate", data: (sandbox ? null : localStorageAdapter.load()) ?? buildSeedState() });
+  }, [sandbox]);
 
   useEffect(() => {
-    if (!state.hydrated) return;
+    if (!state.hydrated || sandbox) return;
     const ok = localStorageAdapter.save(state.data);
     // Surfaced once, so the page can say changes won't survive a reload.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveFailed((was) => was || !ok);
-  }, [state.data, state.hydrated]);
+  }, [state.data, state.hydrated, sandbox]);
 
   const publish = useCallback((event: TransportEvent) => transport.current.publish(event), []);
 
@@ -446,6 +451,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // event (localStorage is shared, the way a server would be); what each
   // person sees is filtered by chat membership in the UI.
   useEffect(() => {
+    if (sandbox) return;
     const t = createBroadcastTransport();
     transport.current = t;
 
@@ -567,7 +573,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       t.close();
       transport.current = NULL_TRANSPORT;
     };
-  }, [chatOf, clearTypingLater]);
+  }, [chatOf, clearTypingLater, sandbox]);
 
   // Switching identity announces the new person straight away.
   useEffect(() => {

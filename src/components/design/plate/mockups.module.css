@@ -1,0 +1,191 @@
+/* Mockups (Mockups.tsx): an iPhone and a browser window, all sizes from --w. */
+
+/* ---- the iPhone ---- */
+.phone {
+  --w: 200px;
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 9 / 19.5;
+  flex-shrink: 0;
+  padding: calc(var(--w) * .035);
+  border-radius: calc(var(--w) * .17);
+  background: linear-gradient(145deg, #3A3A3A, #151515 40%, #232323);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .14),
+    0 0 0 1px rgba(0, 0, 0, .5),
+    0 calc(var(--w) * .16) calc(var(--w) * .3) calc(var(--w) * -.12) rgba(0, 0, 0, .55);
+}
+.screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: calc(var(--w) * .135);
+  background: #000;
+  color: #fff;
+}
+.screen[data-screen="light"] { background: #F5F5F5; color: #0A0A0A; }
+.island {
+  position: absolute;
+  top: calc(var(--w) * .035);
+  left: 50%;
+  z-index: 5;
+  width: calc(var(--w) * .3);
+  height: calc(var(--w) * .088);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #000;
+}
+.homeBar {
+  position: absolute;
+  bottom: calc(var(--w) * .025);
+  left: 50%;
+  z-index: 5;
+  width: calc(var(--w) * .36);
+  height: calc(var(--w) * .014);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: currentColor;
+  opacity: .9;
+}
+.status {
+  position: absolute;
+  top: calc(var(--w) * .052);
+  left: calc(var(--w) * .1);
+  right: calc(var(--w) * .08);
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 calc(var(--w) * .055) / 1 var(--font-geist), system-ui, sans-serif;
+  letter-spacing: -.01em;
+}
+.statusIcons { display: flex; gap: calc(var(--w) * .018); align-items: center; }
+.statusIcons svg { height: calc(var(--w) * .045); width: auto; }
+
+/* A wallpaper: graphite, lit from below left, with grain. */
+.wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(110% 70% at 10% 105%, #5A5A5A 0%, #2A2A2A 35%, #0E0E0E 70%),
+    #0A0A0A;
+}
+
+/* A light wallpaper, for the home screen: the dark icon has to stand out on it, as it would. */
+.wallLight {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .3 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(120% 80% at 80% 0%, #E9E9E9 0%, #BDBDBD 45%, #8E8E8E 100%);
+}
+.wallLight ~ .home .ghostApp, .wallLight ~ .dock .ghostApp { background: rgba(255, 255, 255, .5); }
+.wallLight ~ .home .appLabel { color: #0A0A0A; }
+.wallLight ~ .dock { background: rgba(255, 255, 255, .35); }
+
+/* ---- lock screen ---- */
+.lock { position: absolute; top: calc(var(--w) * .2); left: 0; right: 0; display: grid; justify-items: center; }
+.lockDate { font: 600 calc(var(--w) * .058) / 1.2 var(--font-geist), system-ui, sans-serif; opacity: .85; }
+.lockTime { font: 600 calc(var(--w) * .3) / 1 var(--font-geist), system-ui, sans-serif; letter-spacing: -.04em; }
+.lockNotes { position: absolute; left: calc(var(--w) * .04); right: calc(var(--w) * .04); bottom: calc(var(--w) * .2); }
+
+/* ---- a notification ---- */
+.note {
+  --k: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--k));
+  padding: calc(11px * var(--k)) calc(13px * var(--k));
+  border-radius: calc(20px * var(--k));
+  background: rgba(240, 240, 240, .58);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  color: #0A0A0A;
+  font-family: var(--font-geist), system-ui, sans-serif;
+  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .25);
+}
+.noteText { flex: 1; min-width: 0; display: grid; gap: calc(1px * var(--k)); font-size: calc(14px * var(--k)); line-height: 1.25; }
+.noteHead { display: flex; align-items: baseline; gap: calc(6px * var(--k)); }
+.noteHead b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.noteHead small { font-size: calc(12px * var(--k)); color: rgba(10, 10, 10, .5); }
+.noteText > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(10, 10, 10, .78); }
+
+/* ---- the app icon ---- */
+.appIconWrap { --s: 40px; display: inline-grid; justify-items: center; gap: calc(var(--s) * .12); }
+.appIcon {
+  width: var(--s);
+  height: var(--s);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--s) * .225);
+  background: linear-gradient(180deg, #2A2A2A, #0E0E0E);
+  color: #fff;
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .14);
+}
+.appLabel { font: 500 calc(var(--s) * .22) / 1 var(--font-geist), system-ui, sans-serif; color: #fff; }
+
+/* ---- home screen ---- */
+.home {
+  position: absolute;
+  top: calc(var(--w) * .26);
+  left: calc(var(--w) * .07);
+  right: calc(var(--w) * .07);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  row-gap: calc(var(--w) * .085);
+}
+.ghostApp { width: calc(var(--w) * .17); aspect-ratio: 1; border-radius: calc(var(--w) * .04); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .08); }
+.dock {
+  position: absolute;
+  left: calc(var(--w) * .04);
+  right: calc(var(--w) * .04);
+  bottom: calc(var(--w) * .07);
+  display: flex;
+  justify-content: space-around;
+  padding: calc(var(--w) * .035);
+  border-radius: calc(var(--w) * .09);
+  background: rgba(255, 255, 255, .1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* ---- splash ---- */
+.splash { position: absolute; inset: 0; display: grid; place-items: center; background: #0A0A0A; color: #fff; }
+
+/* ---- the browser ---- */
+.browser {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #FFFFFF;
+  color: #0A0A0A;
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, .1), 0 24px 50px -30px rgba(10, 10, 10, .45);
+  font-family: var(--font-geist), system-ui, sans-serif;
+}
+.chrome { display: flex; align-items: flex-end; gap: 14px; height: 34px; padding: 0 12px; background: #EDEDED; }
+.lights { display: flex; gap: 6px; align-self: center; }
+.lights i { width: 10px; height: 10px; border-radius: 50%; background: #D0D0D0; }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 62%;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 8px 8px 0 0;
+  background: #FFFFFF;
+  font-size: 11px;
+  color: #3A3A3A;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tab > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.favicon { width: 14px; height: 14px; flex-shrink: 0; display: grid; place-items: center; border-radius: 3.5px; background: #0A0A0A; color: #fff; }
+.address { padding: 6px 12px 8px; border-bottom: 1px solid #EDEDED; }
+.address span { display: block; height: 24px; padding: 0 10px; border-radius: 6px; background: #F3F3F3; font-size: 11px; line-height: 24px; color: #555; }
+.page { position: relative; padding: 0 20px 22px; }
+.siteBar { display: flex; align-items: center; gap: 18px; height: 46px; border-bottom: 1px solid #F0F0F0; }
+.siteLinks { display: flex; gap: 14px; font-size: 11px; color: #777; }
+.siteCta { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 999px; background: #0A0A0A; color: #fff; font-size: 10.5px; line-height: 24px; }

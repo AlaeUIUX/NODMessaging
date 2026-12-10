@@ -40,8 +40,8 @@ export const DOC_PAGES: DocPage[] = [
     slug: "colour",
     title: "Colour",
     group: "Foundations",
-    note: "// foundations · the app's tokens",
-    lede: "One warm stone scale and one blue. Colour comes from people, not chrome.",
+    note: "// foundations · mono, light and grain",
+    lede: "The brand is black, white and the greys between, lit and grained. In the app, one warm stone scale and one blue.",
   },
   {
     slug: "typography",
@@ -70,14 +70,6 @@ export const DOC_PAGES: DocPage[] = [
     group: "Foundations",
     note: "// foundations · durations and curves",
     lede: "Three durations, two curves. Things settle; nothing bounces for show.",
-  },
-  {
-    slug: "components",
-    title: "Components",
-    group: "Components",
-    note: "// components · next",
-    lede: "Buttons, bubbles, sheets, time wheels and swipe to delete, as live demos.",
-    next: true,
   },
 ];
 

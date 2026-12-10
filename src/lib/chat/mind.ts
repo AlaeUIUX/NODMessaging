@@ -469,9 +469,27 @@ let cache: Record<string, Mind> | null = null;
 let raw: string | null = null;
 let watching = false;
 const listeners = new Set<() => void>();
+/**
+ * Sandboxed (the design docs): every Mind starts from its seed and lives in
+ * memory only; storage is neither read nor written, and other tabs are
+ * ignored. Leaving reads the real Minds again.
+ */
+let sandboxed = 0;
+
+/** Swaps in the sandbox (see `sandboxed`); returns the way out. */
+export function enterMindSandbox() {
+  if (sandboxed++ === 0) { cache = {}; raw = null; notify(); }
+  let left = false;
+  return () => {
+    if (left) return;
+    left = true;
+    if (--sandboxed === 0) { cache = null; raw = null; notify(); }
+  };
+}
 
 /** `fresh` re-reads storage first, so a write never starts from another tab's stale copy. */
 function load(fresh = false): Record<string, Mind> {
+  if (sandboxed) return cache ?? (cache = {});
   if (cache && !fresh) return cache;
   let text = "{}";
   try { text = localStorage.getItem(KEY) || "{}"; } catch { /* storage blocked */ }
@@ -537,6 +555,7 @@ export function flatten(old: LegacyMind): Mind {
   return unvault({ ...old, version: 5, collections, blocks });
 }
 function write() {
+  if (sandboxed) return;
   const text = JSON.stringify(cache);
   // Only once it's stored; if it can't be, the next fresh read keeps the in-memory copy.
   try { localStorage.setItem(KEY, text); raw = text; } catch { /* storage full or blocked */ }
@@ -547,7 +566,7 @@ function subscribe(listener: () => void) {
   // Watch other tabs for the life of the page, not just while something is mounted.
   if (!watching) {
     watching = true;
-    window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) { cache = null; notify(); } });
+    window.addEventListener("storage", (e) => { if (!sandboxed && (e.key === KEY || e.key === null)) { cache = null; notify(); } });
   }
   return () => { listeners.delete(listener); };
 }

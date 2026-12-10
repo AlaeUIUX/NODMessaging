@@ -1,0 +1,53 @@
+/* Demo layouts for the Mind and widget pages. Everything inside is the app's own styling. */
+
+.phoneWidth { width: min(360px, 100%); }
+
+/* One item, three shapes */
+.shapes { width: min(420px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center; }
+.shapeStage { width: min(360px, 100%); min-height: 220px; display: grid; align-content: center; }
+.shapeStage[data-shape="tile"] { width: min(176px, 100%); }
+
+.kindChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.kindChip {
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.kindChip[aria-checked="true"] { background: var(--ink); color: var(--surface); }
+
+/* Every kind, as a tile */
+.kinds { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px 12px; align-items: start; }
+.kind { margin: 0; display: grid; gap: 8px; }
+.kind figcaption { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.kind figcaption code { font: 400 11px/16px var(--font-geist-mono), ui-monospace, monospace; color: var(--ink-3); }
+
+/* Sort */
+.sort { width: min(340px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: stretch; }
+.sort > p { margin: 0; }
+.next { justify-self: center; }
+
+/* The editor */
+.editorDemo { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: center; }
+
+/* Fields */
+.fields { width: min(360px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.out { margin: 0; font: 400 12px/16px var(--font-geist-mono), ui-monospace, monospace; letter-spacing: .04em; color: var(--ink-3); overflow-wrap: anywhere; }
+
+/* A header bar for the scope tools */
+.head { width: min(360px, 100%); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px; }
+.head b { font-size: 17px; font-weight: 600; }
+
+/* Something to hold */
+.holdTarget { width: 100%; }
+.hint { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--ink-3); }
+
+/* Widgets */
+.widgetPad { width: 100%; }
+.introBox { width: min(360px, 100%); }

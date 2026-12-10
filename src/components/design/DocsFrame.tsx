@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import SiteBar from "@/components/brand/SiteBar";
 import siteStyles from "@/components/brand/site.module.css";
 import { ThemeScript, useSiteTheme } from "@/components/brand/theme";
 import { IconCheck, IconClock, IconCopy, IconLink, IconListView } from "@/components/chat/Icons";
 import chat from "@/components/chat/chat.module.css";
+import { COMPONENTS, USED_GROUPS } from "./components/registry";
 import { DOC_PAGES, type DocGroup } from "./pages";
 import s from "./docs.module.css";
 
@@ -19,6 +20,15 @@ export default function DocsFrame({ fontClass, children }: { fontClass: string; 
   const [pref, setPref] = useSiteTheme(root);
   const path = usePathname();
   const home = path === "/design";
+  const side = useRef<HTMLElement>(null);
+  // The Components list is long: keep the page you're on in view.
+  useEffect(() => {
+    const el = side.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const box = side.current;
+    if (!el || !box) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (top < 0 || top > box.clientHeight - 40) box.scrollTop += top - box.clientHeight / 3;
+  }, [path]);
 
   return (
     <div ref={root} className={`${chat.theme} ${s.docs} ${fontClass}`} data-theme="light" data-pref="system" suppressHydrationWarning>
@@ -36,17 +46,31 @@ export default function DocsFrame({ fontClass, children }: { fontClass: string; 
           {DOC_PAGES.filter((p) => !p.next).map((p) => (
             <Link key={p.slug} href={`/design/${p.slug}`} aria-current={path === `/design/${p.slug}` ? "page" : undefined}>{p.title}</Link>
           ))}
+          <Link href="/design/components" aria-current={path.startsWith("/design/components") ? "page" : undefined}>Components</Link>
         </nav>
       )}
       <div className={home ? s.homeFrame : s.frame}>
         {!home && (
-          <aside className={s.side} aria-label="Pages">
+          <aside ref={side} className={s.side} aria-label="Pages">
             <div className={s.group}>
               <Link href="/design">Overview</Link>
             </div>
             {GROUPS.map((g) => (
               <div key={g} className={s.group}>
                 <span className={s.groupName}>{`// ${g.toLowerCase()}`}</span>
+                {g === "Components" && (
+                  <>
+                    <Link href="/design/components" aria-current={path === "/design/components" ? "page" : undefined}>All components</Link>
+                    {USED_GROUPS.map((cg) => (
+                      <Fragment key={cg}>
+                        <span className={s.subName}>{cg}</span>
+                        {COMPONENTS.filter((p) => p.group === cg).map((p) => (
+                          <Link key={p.slug} href={`/design/components/${p.slug}`} aria-current={path === `/design/components/${p.slug}` ? "page" : undefined}>{p.title}</Link>
+                        ))}
+                      </Fragment>
+                    ))}
+                  </>
+                )}
                 {DOC_PAGES.filter((p) => p.group === g).map((p) =>
                   p.next ? (
                     <span key={p.slug} className={s.soon}>{p.title}<span className={s.soonTag}>next</span></span>

@@ -6,6 +6,8 @@ import site from "@/components/brand/site.module.css";
 import HomeHero from "@/components/design/HomeHero";
 import { docStyles as s, Note } from "@/components/design/kit";
 import { DOC_PAGES, type DocGroup } from "@/components/design/pages";
+import { COMPONENTS, USED_GROUPS } from "@/components/design/components/registry";
+import c from "@/components/design/components/components.module.css";
 import d from "@/components/design/demos/demos.module.css";
 
 export const metadata: Metadata = {
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 const GROUPS: { group: DocGroup; note: string; title: string }[] = [
   { group: "Brand", note: "// why and how it speaks", title: "Brand" },
   { group: "Foundations", note: "// the app's tokens, live", title: "Foundations" },
-  { group: "Components", note: "// next", title: "Components" },
+  { group: "Components", note: "// the app's own, live", title: "Components" },
 ];
 
 /** A small picture for each page's tile. */
@@ -78,6 +80,16 @@ export default function DesignHome() {
             <h2>{g.title}</h2>
             <Note>{g.note}</Note>
           </div>
+          {g.group === "Components" ? (
+            <div className={c.homeComps}>
+              {USED_GROUPS.map((cg) => (
+                <div key={cg}>
+                  <Note>{`// ${cg.toLowerCase()}`}</Note>
+                  {COMPONENTS.filter((p) => p.group === cg).map((p) => <Link key={p.slug} href={`/design/components/${p.slug}`}>{p.title}</Link>)}
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className={s.tiles}>
             {DOC_PAGES.filter((p) => p.group === g.group).map((p) => {
               const body = (
@@ -98,6 +110,7 @@ export default function DesignHome() {
               );
             })}
           </div>
+          )}
         </section>
       ))}
 

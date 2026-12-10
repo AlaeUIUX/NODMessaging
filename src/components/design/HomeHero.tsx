@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MARK_PATH, WORD } from "@/components/brand/NodMark";
+import { MARK_PATH, WORD_PATH } from "@/components/brand/NodMark";
 import DotReveal from "@/components/brand/DotReveal";
 import site from "@/components/brand/site.module.css";
 import d from "./demos/demos.module.css";
@@ -25,9 +25,9 @@ export default function HomeHero() {
     <div className={d.heroCanvas}>
       <DotReveal radius={140} />
       <div className={d.heroArt} ref={art}>
-        <svg viewBox="-6 -34 432 124" aria-label="nod" role="img">
+        <svg viewBox="-6 -39 411 128" aria-label="nod" role="img">
           <path fill="currentColor" fillRule="evenodd" d={MARK_PATH} />
-          <text x={WORD.x} y={WORD.baseline} fill="currentColor" fontSize={WORD.size} fontWeight={700} letterSpacing={WORD.spacing} style={{ fontFamily: "var(--font-outfit), system-ui, sans-serif" }}>nod</text>
+          <path fill="currentColor" d={WORD_PATH} />
         </svg>
         <span className={site.selection}>
           <i /><i /><i /><i />
