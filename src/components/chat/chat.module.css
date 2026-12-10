@@ -4019,6 +4019,11 @@ div.actionRow:hover { background: transparent; }
   --chart-2: #6A97F0;
   --chart-3: #A8C2F7;
   --chart-4: #D5E1FB;
+  /* Two deeper steps for Needs you's most urgent kinds (reminders, mentions). */
+  --chart-5: #1C4BB8;
+  --chart-6: #0F2C70;
+  --chart-5-ink: #fff;
+  --chart-6-ink: #fff;
   --chart-1-ink: #fff;
   --chart-2-ink: #10275E;
   --chart-3-ink: #10275E;
@@ -4045,6 +4050,11 @@ div.actionRow:hover { background: transparent; }
   --chart-2: #3F72D9;
   --chart-3: #2C55A8;
   --chart-4: #1F3A73;
+  /* Dark mode's scale runs darker from the accent, so the urgent steps go lighter. */
+  --chart-5: #8FB2F6;
+  --chart-6: #C4D6FA;
+  --chart-5-ink: #0C1A3D;
+  --chart-6-ink: #0C1A3D;
   --chart-1-ink: #0C1A3D;
   --chart-2-ink: #fff;
   --chart-3-ink: #fff;

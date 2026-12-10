@@ -1,6 +1,7 @@
 import { ADMIN, baseRoles } from "./groups";
 import { msg } from "./seedkit";
 import { billSeed } from "./seed-bill";
+import { dashboardSeed } from "./seed-dashboard";
 import { planSeed } from "./seed-plan";
 import { projectSeed } from "./seed-project";
 import { EWC_CHATS, ewcMessages, ewcReadMarks, OPS_CREW, OPS_RECRUITS } from "./seed-ops";
@@ -367,7 +368,7 @@ export function buildSeedState(now = Date.now()): ChatState {
   const messages: Record<string, Message[]> = {
     dm, general, reema, jamshad, salman, "general--announcements": announcements, "general--design": design, vienna, ...publicThreads,
   };
-  for (const m of [...planSeed(now), ...billSeed(now), ...projectSeed(now), ...ewcMessages(now)]) {
+  for (const m of [...planSeed(now), ...billSeed(now), ...dashboardSeed(now), ...projectSeed(now), ...ewcMessages(now)]) {
     (messages[m.chatId] ??= []).push(m);
   }
   for (const list of Object.values(messages)) list.sort((a, b) => a.createdAt - b.createdAt);

@@ -9,11 +9,11 @@ import { priorityRank, PRIORITIES } from "@/lib/chat/project";
 import { userById } from "@/lib/chat/store";
 import type { Chat, Message } from "@/lib/chat/types";
 import { chartOf, type Widget, type WidgetSize } from "@/lib/chat/widgets";
-import type { BoardSummary, BoardTask, DashData, NeedsCategory } from "./Analytics";
-import { NEEDS_ACTION, NEEDS_INK, NEEDS_TONE, STALLED_AFTER } from "./Analytics";
+import type { BoardSummary, BoardTask, DashData, MessageLog, MoneyBucket } from "./Analytics";
+import { LIVE_FOR, NEEDS, NEEDS_ACTION, NEEDS_INK, NEEDS_TONE, NEEDS_WORDS, STALLED_AFTER } from "./Analytics";
 import {
-  BigMoney, BLUE, ChecklistTrack, clock, DAY, dayLabel, Gauge, monthName, NeedsBlocks, people, plural, prevMonthName,
-  rowDetail, rowMoney, shortDate, Trend, until, weekday, WEEK, type Upcoming,
+  BigMoney, BLUE, ChecklistTrack, clock, countdown, DAY, dayLabel, dummyMessages, Gauge, monthName, NeedsBlocks, people, plural, prevMonthName,
+  rowMoney, shortDate, Trend, until, weekday, WEEK, type Upcoming,
 } from "./AnalyticsParts";
 import Avatar from "./Avatar";
 import { DonutChart, PartBars, StackedBar, TrendChart, type Part, type Point, type Trend as TrendKind } from "./Charts";
@@ -30,7 +30,15 @@ import g from "./widgets.module.css";
  */
 
 type Open = (chat: Chat, message: Message) => void;
-interface BodyProps { w: Widget; d: DashData; now: number; me: string; open: Open; sheet: (kind: string) => void }
+interface BodyProps {
+  w: Widget; d: DashData; now: number; me: string;
+  /** A row that is one thing opens its message, scrolled to and highlighted. */
+  open: Open;
+  /** A row that is a chat opens the chat. */
+  openChat?: (chat: Chat) => void;
+  /** A row that sums things up opens the widget's sheet. */
+  sheet: (kind: string) => void;
+}
 
 /** A row's tap is its own, not the widget's. */
 const tap = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
@@ -39,7 +47,9 @@ const rows = (size: WidgetSize, medium: number, large: number) => (size === "sma
 const LIST = `${g.stack} ${g.fit}`;
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
-export function WidgetBody(p: BodyProps) {
+const NO_CHAT = () => {};
+export function WidgetBody(given: BodyProps) {
+  const p = { ...given, openChat: given.openChat ?? NO_CHAT };
   switch (p.w.kind) {
     case "spend": return <Spend {...p} />;
     case "balances": return <Balances {...p} />;
@@ -68,10 +78,10 @@ function Big({ children, label, tone, size }: { children: ReactNode; label?: Rea
   );
 }
 
-function Line({ dot, title, sub, right, onClick }: { dot?: string | ReactNode; title: string; sub?: string; right?: ReactNode; onClick?: () => void }) {
+function Line({ dot, title, sub, right, muted, onClick }: { dot?: string | ReactNode; title: string; sub?: string; right?: ReactNode; /** Already happened. */ muted?: boolean; onClick?: () => void }) {
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag className={g.line} onClick={onClick ? tap(onClick) : undefined}>
+    <Tag className={`${g.line} ${muted ? g.lineMuted : ""}`} onClick={onClick ? tap(onClick) : undefined}>
       {typeof dot === "string" ? <i className={g.lineDot} style={{ background: dot }} /> : dot}
       <span className={g.lineText}><b>{title}</b>{sub && <small>{sub}</small>}</span>
       {right !== undefined && <span className={g.lineRight}>{right}</span>}
@@ -124,10 +134,10 @@ const count = (n: number) => String(n);
  * This month's spending, day by day: running totals against last month's (to
  * the same day), or (bars) what went out each day.
  */
-export function spendSeries(d: DashData, kind: TrendKind): Point[] {
-  const cur = d.spendCurCum;
-  const prev = d.spendPrevCum;
-  const at = new Date(d.heroNow);
+export function spendSeries(b: MoneyBucket, heroNow: number, kind: TrendKind): Point[] {
+  const cur = b.spendCurCum;
+  const prev = b.spendPrevCum;
+  const at = new Date(heroNow);
   const mon = at.toLocaleDateString(undefined, { month: "short" });
   return Array.from({ length: Math.max(cur.length, prev.length) }, (_, i) => {
     const day = i + 1;
@@ -136,8 +146,8 @@ export function spendSeries(d: DashData, kind: TrendKind): Point[] {
     return { x: String(day), label, value: cur[i], compare: prev[i] };
   });
 }
-export const spendTicks = (d: DashData) => {
-  const n = Math.max(d.spendCurCum.length, d.spendPrevCum.length);
+export const spendTicks = (b: MoneyBucket) => {
+  const n = Math.max(b.spendCurCum.length, b.spendPrevCum.length);
   return ["1", "8", "15", "22", String(n)].filter((x, i, a) => Number(x) <= n && a.indexOf(x) === i);
 };
 
@@ -147,11 +157,45 @@ const dueText = (due: number, now: number) => (due < now ? "Overdue" : due - now
    Money
 --------------------------------------------------------------------------- */
 
-function Spend({ w, d, open }: BodyProps) {
-  // Everything here is in the person's main currency; a bill in another is converted ("≈").
-  const cash = (cents: number) => money(cents, d.currency);
-  const big = <BigMoney cents={d.spent} currency={d.currency} approx={d.approx.spent} />;
-  const delta = d.spentLastMonth ? d.spent - d.spentLastMonth : null;
+const EMPTY_ROWS: never[] = [];
+/** One currency's money; a currency with nothing in it is all zeros. */
+export function bucketOf(d: DashData, currency: string): MoneyBucket {
+  return d.money[currency] ?? {
+    currency, youOwe: 0, owedToYou: 0, owedByIds: new Set(), oweRows: EMPTY_ROWS, owedRows: EMPTY_ROWS,
+    spent: 0, spentLastMonth: 0, spentRows: EMPTY_ROWS, spentOther: 0, spendCurCum: [], spendPrevCum: [], received: 0, receivedRows: EMPTY_ROWS,
+  };
+}
+/** The currency a Spending or Balances widget keeps: its own, else the main one from Settings. */
+export const currencyOf = (w: Pick<Widget, "currency">, d: DashData) => w.currency ?? d.home;
+
+/** Money in the person's other currencies, for the same figure: "+ £42 · $18". Never added in. */
+export function otherMoney(d: DashData, currency: string, pick: (b: MoneyBucket) => number) {
+  return d.currencies
+    .filter((c) => c !== currency)
+    .map((c) => ({ currency: c, cents: pick(d.money[c]) }))
+    .filter((x) => x.cents > 0);
+}
+function Also({ list, short }: { list: { currency: string; cents: number }[]; short?: boolean }) {
+  if (list.length === 0) return null;
+  const shown = list.slice(0, short ? 1 : 2);
+  const more = list.length - shown.length;
+  return (
+    <span className={g.also} title="In your other currencies, not added in">
+      + {shown.map((x) => (x.cents < 1_000_000 ? money(x.cents, x.currency) : moneyShort(x.cents, x.currency))).join(" · ")}{more > 0 ? ` · ${more} more` : ""}
+    </span>
+  );
+}
+
+function Spend({ w, d, open, sheet }: BodyProps) {
+  // One currency, exactly: other currencies show beside it, never converted into it.
+  const b = bucketOf(d, currencyOf(w, d));
+  const cash = (cents: number) => money(cents, b.currency);
+  const big = <BigMoney cents={b.spent} currency={b.currency} />;
+  const also = <Also list={otherMoney(d, b.currency, (x) => x.spent)} short={w.size === "small"} />;
+  const back = b.received > 0 && w.size !== "small" && (
+    <p className={g.back}><b>{cash(b.received)}</b> paid back to you</p>
+  );
+  const delta = b.spentLastMonth ? b.spent - b.spentLastMonth : null;
   const deltaLine = delta !== null && (
     <p className={g.delta}>
       <b className={delta <= 0 ? s.deltaGood : s.deltaBad}>{delta <= 0 ? "↓" : "↑"} {cash(Math.abs(delta))}</b>
@@ -161,13 +205,13 @@ function Spend({ w, d, open }: BodyProps) {
   const label = <span className={g.cap}>Spent in {monthName(d.heroNow)}</span>;
 
   if (w.view === "top") {
-    const list = [...d.spentRows.map((r) => ({ key: r.key, title: r.title, amount: r.amount, right: rowMoney(r), go: () => open(r.chat, r.message) })), { key: "other", title: "Everyday spending", amount: d.spentOther, right: cash(d.spentOther), go: undefined }]
+    const list = [...b.spentRows.map((r) => ({ key: r.key, title: r.title, amount: r.amount, right: rowMoney(r), go: () => open(r.chat, r.message) })), { key: "other", title: "Everyday spending", amount: b.spentOther, right: cash(b.spentOther), go: () => sheet("spent") }]
       .filter((r) => r.amount > 0)
       .sort((a, b) => b.amount - a.amount);
     const max = list[0]?.amount ?? 1;
     return (
       <div className={g.col}>
-        {w.size === "medium" ? <span className={g.cap}>{d.approx.spent && "≈ "}{cash(d.spent)} spent in {monthName(d.heroNow)}</span> : <>{label}<Big size={w.size}>{big}</Big></>}
+        {w.size === "medium" ? <span className={g.cap}>{cash(b.spent)} spent in {monthName(d.heroNow)} {also}</span> : <>{label}<Big size={w.size}>{big}</Big>{also}</>}
         <div className={LIST}>
           {list.slice(0, rows(w.size, 2, 5)).map((r) => (
             <Meter key={r.key} label={r.title} value={r.amount} of={max} right={r.right} onClick={r.go} />
@@ -178,7 +222,7 @@ function Spend({ w, d, open }: BodyProps) {
   }
 
   const kind = chartOf(w) as TrendKind;
-  const data = spendSeries(d, kind);
+  const data = spendSeries(b, d.heroNow, kind);
   const names: Record<string, string> = kind === "bars" ? { value: "spent that day" } : { value: monthName(d.heroNow), compare: prevMonthName(d.heroNow) };
   const mon = new Date(d.heroNow).toLocaleDateString(undefined, { month: "short" });
   if (w.size === "small") {
@@ -186,7 +230,7 @@ function Spend({ w, d, open }: BodyProps) {
       <div className={g.col}>
         {label}
         <Big>{big}</Big>
-        {deltaLine}
+        {also || deltaLine}
         <div className={g.spark}><TrendChart mini data={data} kind={kind} format={cash} names={names} /></div>
       </div>
     );
@@ -197,7 +241,9 @@ function Spend({ w, d, open }: BodyProps) {
         <div className={`${g.col} ${g.figures}`}>
           {label}
           <Big>{big}</Big>
+          {also}
           {deltaLine}
+          {back}
         </div>
         <div className={g.chartFill}><TrendChart data={data} kind={kind} format={cash} names={names} /></div>
       </div>
@@ -207,9 +253,10 @@ function Spend({ w, d, open }: BodyProps) {
     <div className={g.col}>
       {label}
       <Big size="large">{big}</Big>
-      {deltaLine}
+      {also}
+      <div className={g.deltaRow}>{deltaLine}{back}</div>
       <div className={g.chartGrow}>
-        <TrendChart data={data} kind={kind} format={cash} axisFormat={(c) => moneyShort(c, d.currency)} names={names} xTicks={spendTicks(d)} xFormat={(x) => (x === "1" && kind !== "bars" ? `1 ${mon}` : x)} yAxis />
+        <TrendChart data={data} kind={kind} format={cash} axisFormat={(c) => moneyShort(c, b.currency)} names={names} xTicks={spendTicks(b)} xFormat={(x) => (x === "1" && kind !== "bars" ? `1 ${mon}` : x)} yAxis />
       </div>
     </div>
   );
@@ -218,24 +265,27 @@ function Spend({ w, d, open }: BodyProps) {
 function Balances({ w, d, me, sheet, open }: BodyProps) {
   // A one-sided widget is titled "You owe" / "Owed to you" already; both sides label themselves.
   const labelled = w.view === "both";
+  const b = bucketOf(d, currencyOf(w, d));
   const owe = (compact?: boolean) => (
     <button className={g.balance} onClick={tap(() => sheet("owe"))}>
       {labelled && <span className={s.balLabel}><i style={{ background: "var(--warn-mark)" }} />You owe</span>}
-      <b className={compact ? g.balSmall : g.balNum}><BigMoney cents={d.youOwe} currency={d.currency} approx={d.approx.owe} /></b>
-      {!compact && (d.oweRows.length ? <span className={g.pill}>Settle up</span> : <span className={g.cap}>All settled</span>)}
+      <b className={compact ? g.balSmall : g.balNum}><BigMoney cents={b.youOwe} currency={b.currency} /></b>
+      {!compact && <Also list={otherMoney(d, b.currency, (x) => x.youOwe)} short={w.size === "small"} />}
+      {!compact && (b.oweRows.length ? <span className={g.pill}>Settle up</span> : <span className={g.cap}>All settled</span>)}
     </button>
   );
   const owed = (compact?: boolean) => (
     <button className={g.balance} onClick={tap(() => sheet("owed"))}>
       {labelled && <span className={s.balLabel}><i style={{ background: "var(--ok-mark)" }} />Owed to you</span>}
-      <b className={compact ? g.balSmall : g.balNum}><BigMoney cents={d.owedToYou} currency={d.currency} approx={d.approx.owed} /></b>
-      {!compact && (d.owedByIds.size > 0 ? (
+      <b className={compact ? g.balSmall : g.balNum}><BigMoney cents={b.owedToYou} currency={b.currency} /></b>
+      {!compact && <Also list={otherMoney(d, b.currency, (x) => x.owedToYou)} short={w.size === "small"} />}
+      {!compact && (b.owedByIds.size > 0 ? (
         <span className={`${s.faces} ${g.balFoot}`}>
-          {[...d.owedByIds].slice(0, 3).map((id) => {
+          {[...b.owedByIds].slice(0, 3).map((id) => {
             const u = userById(id);
             return <Avatar key={id} glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={24} shape="circle" />;
           })}
-          <em>{people(d.owedByIds.size)}</em>
+          <em>{people(b.owedByIds.size)}</em>
         </span>
       ) : <span className={g.pill}>Request money</span>)}
     </button>
@@ -248,13 +298,13 @@ function Balances({ w, d, me, sheet, open }: BodyProps) {
   }
   const mine = w.view === "owe";
   if (w.size === "small") return mine ? owe() : owed();
-  const list = mine ? d.oweRows : d.owedRows;
+  const list = mine ? b.oweRows : b.owedRows;
   return (
     <div className={g.sideBySide}>
       {mine ? owe() : owed()}
       <div className={LIST}>
         {list.length === 0 ? <Empty done>{mine ? "You don’t owe anyone." : "Nobody owes you."}</Empty> : list.slice(0, 2).map((r) => (
-          <Line key={r.key} title={r.title} sub={rowDetail(`${r.detail} · ${chatIdentity(r.chat, me, userById).label}`, r, d.currency)} right={rowMoney(r)} onClick={() => open(r.chat, r.message)} />
+          <Line key={r.key} title={r.title} sub={`${r.detail} · ${chatIdentity(r.chat, me, userById).label}`} right={rowMoney(r)} onClick={() => open(r.chat, r.message)} />
         ))}
       </div>
     </div>
@@ -265,13 +315,11 @@ function Balances({ w, d, me, sheet, open }: BodyProps) {
    Together
 --------------------------------------------------------------------------- */
 
-const NEEDS: NeedsCategory[] = ["Votes", "RSVP", "Payment", "Request"];
-
 function Needs({ w, d, me, open }: BodyProps) {
   const n = d.needsEntries.length;
   if (n === 0) return <div className={g.col}><Big tone="var(--ok)">0</Big><Empty done>Nothing is waiting on you.</Empty></div>;
   const parts = NEEDS.map((c) => ({ value: d.needsCounts[c], color: NEEDS_TONE[c] }));
-  const kinds = NEEDS.filter((c) => d.needsCounts[c]).map((c) => `${d.needsCounts[c]} ${c === "Votes" ? "to vote" : c === "RSVP" ? "to answer" : c === "Payment" ? "to pay" : "to review"}`);
+  const kinds = NEEDS.filter((c) => d.needsCounts[c]).map((c) => `${d.needsCounts[c]} ${NEEDS_WORDS[c]}`);
   const list = (count: number) => (
     <div className={LIST}>
       {d.needsEntries.slice(0, count).map((it) => (
@@ -281,7 +329,7 @@ function Needs({ w, d, me, open }: BodyProps) {
   );
 
   const chart = chartOf(w);
-  const pieces: Part[] = NEEDS.map((c) => ({ key: c, label: c, value: d.needsCounts[c], color: NEEDS_TONE[c] }));
+  const pieces: Part[] = NEEDS.map((c) => ({ key: c, label: c === "Mention" ? "Mentions" : c === "Reminder" ? "Reminders" : c, value: d.needsCounts[c], color: NEEDS_TONE[c] }));
   if (w.size === "small") {
     if (w.view !== "list" && chart === "donut") {
       return (
@@ -332,7 +380,7 @@ function Needs({ w, d, me, open }: BodyProps) {
     <div className={g.col}>
       <Big label="waiting on you" size={w.size}>{n}</Big>
       <div className={g.blocksTight}>
-        <NeedsBlocks blocks={NEEDS.map((c) => ({ label: c, value: d.needsCounts[c], color: NEEDS_TONE[c], ink: NEEDS_INK[c] }))} />
+        <NeedsBlocks blocks={pieces.map((x) => ({ label: x.label, value: x.value, color: x.color, ink: NEEDS_INK[x.key as keyof typeof NEEDS_INK] }))} />
       </div>
       {w.size === "large" && list(4)}
     </div>
@@ -820,18 +868,29 @@ function Checklists({ w, d, open }: BodyProps) {
    Time
 --------------------------------------------------------------------------- */
 
-/** What's coming, for Up next: everything, or only events and plan stops. */
+/** What's coming, for Up next: everything, or only events and plan stops. Something that started stays for 30 minutes. */
 export function nextUp(d: DashData, view: string, now: number): Upcoming[] {
-  return d.upcoming.filter((u) => u.at > now && (view !== "events" || u.key.startsWith("ev:") || u.key.startsWith("stop:")));
+  return d.upcoming.filter((u) =>
+    !u.done
+    && (u.timed ? now - u.at < LIVE_FOR : u.at > now)
+    && (view !== "events" || u.key.startsWith("ev:") || u.key.startsWith("stop:")));
 }
+
+const isReminder = (u: Upcoming) => u.key.startsWith("rem:");
+const isTask = (u: Upcoming) => u.key.startsWith("task:");
+/** Only a task can be overdue: an event, a stop or a reminder that's gone by has simply happened. */
+export const isOverdue = (u: Upcoming, now: number) => isTask(u) && !u.done && u.at < now;
+/** Already happened (or ticked off): drawn quieter, never "Overdue". */
+export const isPast = (u: Upcoming, now: number) => !!u.done || (!isTask(u) && u.at < now - (u.timed ? LIVE_FOR : 0));
 
 function Next({ w, d, now, open }: BodyProps) {
   const list = nextUp(d, w.view, now);
   if (list.length === 0) return <Empty>Nothing coming up this week.</Empty>;
   const first = list[0];
+  const live = first.at <= now;
   const hero = (
     <button className={g.colBtn} onClick={tap(() => open(first.chat, first.message))}>
-      <b className={g.countdown}>{until(first.at - now)}</b>
+      <b className={`${g.countdown} ${live ? g.countdownLive : ""}`}>{live && <i className={g.liveDot} aria-hidden="true" />}{countdown(first.at, now, isReminder(first))}</b>
       <b className={g.clampBig}>{first.title}</b>
       <span className={g.cap}>{dayLabel(first.at, now)}{first.timed ? ` · ${clock(first.at)}` : ""}</span>
     </button>
@@ -850,65 +909,174 @@ function Next({ w, d, now, open }: BodyProps) {
   );
 }
 
-/** When, in a row's corner: "Overdue" for a task past its date, else the day and time. */
-export const whenText = (u: Upcoming, now: number) => (u.at < now ? "Overdue" : `${dayLabel(u.at, now)}${u.timed ? ` ${clock(u.at)}` : ""}`);
+/**
+ * When, in a row's corner. A task past its date: "Overdue". Something that
+ * has started: "Started 10 min ago". A ticked-off stop: "Done". Otherwise the
+ * day and time, earlier days included ("Mon 9:00").
+ */
+export const whenText = (u: Upcoming, now: number) => {
+  if (u.done) return "Done";
+  if (isOverdue(u, now)) return "Overdue";
+  if (u.timed && u.at <= now && now - u.at < LIVE_FOR) return countdown(u.at, now, isReminder(u));
+  return `${dayLabel(u.at, now)}${u.timed ? ` ${clock(u.at)}` : ""}`;
+};
 
-function Week({ w, d, now, open }: BodyProps) {
-  const days = Array.from({ length: 7 }, (_, i) => shiftDays(now, i));
-  const count = (t: number) => d.upcoming.filter((u) => dayKey(Math.max(u.at, now)) === dayKey(t)).length;
+/** This week, Monday to Sunday: what's in it, with overdue tasks (from any week) on top. */
+export function weekItems(d: DashData, now: number) {
+  const end = d.monday + WEEK;
+  const all = d.upcoming.filter((u) => (u.at >= d.monday && u.at < end) || isOverdue(u, now));
+  return {
+    all,
+    late: all.filter((u) => isOverdue(u, now)),
+    coming: all.filter((u) => !isOverdue(u, now) && !isPast(u, now)),
+    earlier: all.filter((u) => isPast(u, now)),
+  };
+}
+
+function Week({ w, d, now, open, sheet }: BodyProps) {
+  const days = Array.from({ length: 7 }, (_, i) => shiftDays(d.monday, i));
+  const today = dayKey(now);
+  const { all, late, coming, earlier } = weekItems(d, now);
+  const onDay = (t: number) => all.filter((u) => u.at >= d.monday && dayKey(u.at) === dayKey(t)).length;
+  const row = (u: Upcoming) => (
+    <Line
+      key={u.key}
+      dot={<span className={g.lineIcon}>{u.icon}</span>}
+      title={u.title}
+      sub={u.sub}
+      muted={isPast(u, now)}
+      right={<span className={isOverdue(u, now) ? g.late : undefined}>{whenText(u, now)}</span>}
+      onClick={() => open(u.chat, u.message)}
+    />
+  );
+  const room = 5;
+  const firstRows = [...late, ...coming].slice(0, earlier.length ? room - 1 : room);
   return (
     <div className={g.col}>
       <div className={`${g.weekStrip} ${s.week}`}>
-        {days.map((t, i) => (
-          <div key={dayKey(t)} className={`${s.d} ${i === 0 ? s.dToday : ""}`}>
-            {i === 0 ? "Today" : weekday(t)}
-            <b>{new Date(t).getDate()}</b>
-            <span className={s.dot}>{Array.from({ length: Math.min(3, count(t)) }, (_, j) => <i key={j} />)}</span>
-          </div>
-        ))}
+        {days.map((t) => {
+          const k = dayKey(t);
+          return (
+            <div key={k} className={`${s.d} ${k === today ? s.dToday : k < today ? s.dPast : ""}`}>
+              {k === today ? "Today" : weekday(t)}
+              <b>{new Date(t).getDate()}</b>
+              <span className={s.dot}>{Array.from({ length: Math.min(3, onDay(t)) }, (_, j) => <i key={j} />)}</span>
+            </div>
+          );
+        })}
       </div>
-      {d.upcoming.length === 0 ? (
+      {all.length === 0 ? (
         <Empty>No events, plan stops, reminders or due tasks this week.</Empty>
       ) : w.size === "medium" ? (
-        <span className={g.cap}>{plural(d.upcoming.length, "thing")} this week{nextUp(d, "all", now)[0] ? ` · next: ${nextUp(d, "all", now)[0].title}` : ""}</span>
+        <span className={g.cap}>
+          {coming.length ? `${coming.length} still to come` : "Nothing else this week"}
+          {coming[0] ? ` · next: ${coming[0].title}` : ""}
+          {late.length ? <em className={g.late}> · {late.length} overdue</em> : null}
+        </span>
       ) : (
         <div className={LIST}>
-          {d.upcoming.slice(0, 5).map((u) => (
-            <Line key={u.key} dot={<span className={g.lineIcon}>{u.icon}</span>} title={u.title} sub={u.sub} right={<span className={u.at < now ? g.late : undefined}>{whenText(u, now)}</span>} onClick={() => open(u.chat, u.message)} />
-          ))}
+          {firstRows.map(row)}
+          {firstRows.length === 0 && <Empty done>Nothing else this week.</Empty>}
+          {earlier.length > 0 && (
+            <Line
+              muted
+              dot={<span className={g.lineIcon}><IconCheck size={14} /></span>}
+              title="Earlier this week"
+              sub={earlier.slice(0, 2).map((u) => u.title).join(", ")}
+              right={String(earlier.length)}
+              onClick={() => sheet("week")}
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function Messages({ w, d, me }: BodyProps) {
-  if (w.view === "chats") {
-    if (d.chatsWeek.length === 0) return <Empty>No messages in the last seven days.</Empty>;
-    const max = d.chatsWeek[0].n;
+/**
+ * The Messages widget's numbers, after its filters: whose messages (everyone,
+ * yours, others') and where (every chat, or one chat or group with its
+ * channels). Limited to one chat, "Busiest chats" becomes who talks most there.
+ */
+export function messageStats(d: DashData, w: Pick<Widget, "view" | "whose" | "chat">, me: string, now: number) {
+  const byPerson = w.view === "chats" && !!w.chat;
+  const whose = byPerson ? "all" : w.whose ?? "all";
+  const fits = (m: MessageLog) =>
+    (!w.chat || m.chat === w.chat || m.group === w.chat)
+    && (whose === "all" || (whose === "mine" ? m.author === me : m.author !== me));
+  const log = d.messageLog.filter(fits);
+  const ago = (m: MessageLog) => Math.floor((now - m.at) / DAY);
+  const keys = Array.from({ length: 7 }, (_, i) => dayKey(shiftDays(now, i - 6)));
+  const thisWeek = log.filter((m) => keys.includes(dayKey(m.at)));
+  // The demo's believable baseline (AnalyticsParts) only fills the every-chat view, in proportion to whose.
+  const share = w.chat ? 0 : whose === "all" ? 1 : whose === "mine" ? 0.3 : 0.7;
+  const week = keys.map((k, i) => ({ k, n: thisWeek.filter((m) => dayKey(m.at) === k).length + Math.round(dummyMessages(i) * share) }));
+  const lastWeek = log.filter((m) => ago(m) >= 7 && ago(m) < 14).length + keys.reduce((n, _, i) => n + Math.round(dummyMessages(i) * share), 0);
+  const count = (key: (m: MessageLog) => string) => {
+    const map = new Map<string, number>();
+    for (const m of thisWeek) map.set(key(m), (map.get(key(m)) ?? 0) + 1);
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const chats = count((m) => m.chat)
+    .map(([id, n]) => ({ chat: d.chats.find((c) => c.id === id)!, n }))
+    .filter((x) => x.chat);
+  const talkers = count((m) => m.author).map(([id, n]) => ({ id, n }));
+  return { week, lastWeek, total: week.reduce((n, x) => n + x.n, 0), chats, talkers, byPerson, whose };
+}
+
+function Messages({ w, d, me, now, openChat = NO_CHAT }: BodyProps) {
+  const st = messageStats(d, w, me, now);
+  const inChat = w.chat ? d.chats.find((c) => c.id === w.chat) : undefined;
+  const words = st.whose === "mine" ? "your messages" : st.whose === "others" ? "messages from others" : "messages";
+  if (w.view === "chats" && st.byPerson) {
+    // One chat: who talks most in it.
+    if (st.talkers.length === 0) return <Empty>No messages here in the last seven days.</Empty>;
+    const max = st.talkers[0].n;
+    const go = inChat ? () => openChat(inChat) : undefined;
     if (w.size === "small") {
-      const top = d.chatsWeek[0];
-      const id = chatIdentity(top.chat, me, userById);
+      const u = userById(st.talkers[0].id);
       return (
-        <div className={g.col}>
-          <Avatar glyph={id.glyph} tone={id.tone} photo={id.photo} size={36} shape={top.chat.kind === "dm" ? "circle" : "square"} />
-          <b className={g.oneLine}>{id.label}</b>
-          <span className={g.cap}>Busiest · {plural(top.n, "message")}</span>
-        </div>
+        <button className={g.colBtn} onClick={go ? tap(go) : undefined}>
+          <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={36} shape="circle" />
+          <b className={g.oneLine}>{st.talkers[0].id === me ? "You" : u.name}</b>
+          <span className={g.cap}>Talks most · {plural(st.talkers[0].n, "message")}</span>
+        </button>
       );
     }
     return (
       <div className={LIST}>
-        {d.chatsWeek.slice(0, rows(w.size, 3, 6)).map(({ chat, n }) => (
-          <Meter key={chat.id} label={chatIdentity(chat, me, userById).label} value={n} of={max} right={n} />
+        {st.talkers.slice(0, rows(w.size, 3, 6)).map(({ id, n }) => (
+          <Meter key={id} label={id === me ? "You" : userById(id).name} value={n} of={max} right={n} onClick={go} />
         ))}
       </div>
     );
   }
-  const total = d.week.reduce((n, x) => n + x.n, 0);
+  if (w.view === "chats") {
+    if (st.chats.length === 0) return <Empty>No {words} in the last seven days.</Empty>;
+    const max = st.chats[0].n;
+    if (w.size === "small") {
+      const top = st.chats[0];
+      const id = chatIdentity(top.chat, me, userById);
+      return (
+        <button className={g.colBtn} onClick={tap(() => openChat(top.chat))}>
+          <Avatar glyph={id.glyph} tone={id.tone} photo={id.photo} size={36} shape={top.chat.kind === "dm" ? "circle" : "square"} />
+          <b className={g.oneLine}>{id.label}</b>
+          <span className={g.cap}>Busiest · {plural(top.n, "message")}</span>
+        </button>
+      );
+    }
+    return (
+      <div className={LIST}>
+        {st.chats.slice(0, rows(w.size, 3, 6)).map(({ chat, n }) => (
+          <Meter key={chat.id} label={chatIdentity(chat, me, userById).label} value={n} of={max} right={n} onClick={() => openChat(chat)} />
+        ))}
+      </div>
+    );
+  }
+  const total = st.total;
   const kind = chartOf(w) as TrendKind;
-  const today = d.week[d.week.length - 1]?.k;
-  const series: Point[] = d.week.map((x) => {
+  const today = st.week[st.week.length - 1]?.k;
+  const series: Point[] = st.week.map((x) => {
     const t = new Date(`${x.k}T12:00`).getTime();
     return { x: x.k, label: x.k === today ? "Today" : new Date(t).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" }), value: x.n };
   });
@@ -917,19 +1085,19 @@ function Messages({ w, d, me }: BodyProps) {
   const head = (
     <div className={g.bigRow}>
       <b className={g.big}>{total}</b>
-      <Trend current={total} previous={d.lastWeekMessages} />
+      <Trend current={total} previous={st.lastWeek} />
       {w.size !== "small" && <span className={g.bigLabel}>avg {(total / 7).toFixed(1)}/day</span>}
     </div>
   );
-  if (w.size === "small") return <div className={g.col}>{head}<span className={g.cap}>messages this week</span><div className={g.spark}><TrendChart mini data={series} kind={kind} format={say} names={{}} /></div></div>;
+  if (w.size === "small") return <div className={g.col}>{head}<span className={g.cap}>{words} this week</span><div className={g.spark}><TrendChart mini data={series} kind={kind} format={say} names={{}} /></div></div>;
   return (
     <div className={g.col}>
       {head}
       <div className={g.chartGrow}>
         <TrendChart data={series} kind={kind} format={say} axisFormat={count} names={{}} xTicks={series.map((p) => p.x)} xFormat={short} yAxis={w.size === "large"} average={w.size === "large" ? total / 7 : undefined} />
       </div>
-      {w.size === "large" && d.busiest && (
-        <p className={s.busy}><span>Busiest chat</span><span><b>{chatIdentity(d.busiest.chat, me, userById).label}</b> · {d.busiest.n}</span></p>
+      {w.size === "large" && !w.chat && st.chats[0] && (
+        <button className={s.busy} onClick={tap(() => openChat(st.chats[0].chat))}><span>Busiest chat</span><span><b>{chatIdentity(st.chats[0].chat, me, userById).label}</b> · {st.chats[0].n}</span></button>
       )}
     </div>
   );

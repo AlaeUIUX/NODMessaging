@@ -141,7 +141,7 @@
   font: var(--t-footnote);
   font-weight: var(--w-emph);
 }
-.blocks span { font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; padding-left: 2px; }
+.blocks span { font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; padding-left: 2px; overflow: hidden; text-overflow: ellipsis; }
 .rows { display: flex; flex-direction: column; margin-top: 4px; }
 .needRow {
   position: relative;
@@ -323,3 +323,16 @@
   box-shadow: 0 0 0 1px var(--line), var(--e1);
 }
 .sheetChart { height: 170px; margin: 0 -6px; }
+
+/* This week, Monday to Sunday: days already gone are quieter, and so are their dots. */
+.dPast { color: color-mix(in srgb, var(--ink-3) 70%, transparent); }
+.dPast b { color: var(--ink-3); font-weight: var(--w-body, 400); }
+.dPast .dot i { background: var(--ink-3); opacity: .5; }
+/* A row for something that already happened. */
+.rowMuted .rowText b { color: var(--ink-3); font-weight: var(--w-body, 400); }
+.rowMuted .rowIcon { opacity: .6; }
+.shsLate { color: var(--bad); }
+/* Which currency a money sheet shows, when there's money in more than one. */
+.curSwitch { margin: 0 0 14px; }
+/* Busiest chat, at the foot of the large Messages widget, opens the chat. */
+button.busy { width: 100%; border-left: none; border-right: none; border-bottom: none; background: none; text-align: left; cursor: pointer; }

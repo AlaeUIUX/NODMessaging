@@ -435,3 +435,30 @@
 .sheetHead { display: flex; align-items: center; gap: 8px; margin: 0 4px; font: var(--t-footnote); font-weight: var(--w-emph); color: var(--ink-2); }
 .sheetHead i { width: 8px; height: 8px; border-radius: 50%; }
 .sheetHead em { font-style: normal; font-weight: var(--w-control); color: var(--ink-3); }
+
+/* ---------------------------------------------------------------------------
+   Dashboard answers, 10 Dec: currencies, filters, the whole week, started things
+--------------------------------------------------------------------------- */
+
+/* Money in your other currencies, beside the figure and never added to it: "+ £42 · $18". */
+.also { display: block; min-width: 0; font: var(--t-caption1); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap .also { display: inline; }
+/* Paid back to you this month, in Spending. */
+.back { margin: 0; min-width: 0; font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.back b { color: var(--ok); font-weight: var(--w-emph); }
+.deltaRow { display: flex; gap: 12px; min-width: 0; }
+.deltaRow > * { flex: 0 1 auto; }
+
+/* Something that already happened this week: still there, quieter. */
+.lineMuted .lineText b { color: var(--ink-3); font-weight: var(--w-body, 400); }
+.lineMuted .lineIcon, .lineMuted .lineRight { color: var(--ink-3); }
+
+/* Up next, once it has started: "Started 10 min ago", with a live dot. */
+.countdownLive { display: inline-flex; align-items: center; gap: 7px; font-size: 19px; line-height: 1.2; letter-spacing: -.01em; color: var(--ok); white-space: normal; }
+.liveDot { flex-shrink: 0; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); animation: live 1.8s ease-out infinite; }
+@keyframes live { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .liveDot { animation: none; } }
+
+/* Options sheet: a note under a choice, and "All 12 chats". */
+.optionNote { margin: 8px 4px 0; font: var(--t-footnote); color: var(--ink-3); text-wrap: pretty; }
+.optionMore { width: 100%; min-height: 48px; padding: 0 14px; border: none; border-top: 1px solid var(--line); background: none; color: var(--accent); font: var(--t-subhead); font-weight: var(--w-control); text-align: left; cursor: pointer; }

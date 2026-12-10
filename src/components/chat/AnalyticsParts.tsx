@@ -25,9 +25,9 @@ export const WEEK = 7 * DAY;
 export const SHOWN = 2;
 
 /** The dashboard's blue scale, strongest first: Needs-you's blocks, the Tasks gauge, board stages. Tokens (chat.module.css), so dark mode gets its own steps. */
-export const BLUE = { base: "var(--chart-1)", a2: "var(--chart-2)", a3: "var(--chart-3)", a4: "var(--chart-4)" };
+export const BLUE = { base: "var(--chart-1)", a2: "var(--chart-2)", a3: "var(--chart-3)", a4: "var(--chart-4)", a5: "var(--chart-5)", a6: "var(--chart-6)" };
 /** What reads on each step of the scale. */
-export const BLUE_INK = { base: "var(--chart-1-ink)", a2: "var(--chart-2-ink)", a3: "var(--chart-3-ink)", a4: "var(--chart-4-ink)" };
+export const BLUE_INK = { base: "var(--chart-1-ink)", a2: "var(--chart-2-ink)", a3: "var(--chart-3-ink)", a4: "var(--chart-4-ink)", a5: "var(--chart-5-ink)", a6: "var(--chart-6-ink)" };
 
 export const monthKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}`; };
 export const prevMonthKey = (t: number) => { const d = new Date(t); d.setMonth(d.getMonth() - 1); return monthKey(d.getTime()); };
@@ -41,6 +41,16 @@ export const dayLabel = (t: number, now: number) => {
   if (k === dayKey(now)) return "Today";
   if (k === dayKey(now + DAY)) return "Tomorrow";
   return new Date(t).toLocaleDateString(undefined, { weekday: "short" });
+};
+/**
+ * Up next's countdown. Something stays there for 30 minutes after it starts,
+ * and says so: "Started 10 min ago" (a reminder: "Due 10 min ago").
+ */
+export const countdown = (at: number, now: number, reminder?: boolean) => {
+  if (at > now) return until(at - now);
+  const min = Math.floor((now - at) / 60_000);
+  if (min < 1) return reminder ? "Due now" : "Starting now";
+  return `${reminder ? "Due" : "Started"} ${min} min ago`;
 };
 export const until = (ms: number) => {
   if (ms <= 0) return "now";
@@ -64,23 +74,30 @@ export function dummyBaseline(dayIndex: number): number {
 export function dummyMessages(dayIndex: number): number {
   return Math.max(1, Math.round(7 + 4 * Math.sin(dayIndex * 0.9) + 2 * Math.sin(dayIndex * 2.1 + 1)));
 }
-export type Upcoming = { key: string; at: number; title: string; sub: string; icon: ReactNode; timed: boolean; chat: Chat; message: Message };
+export type Upcoming = {
+  key: string; at: number; title: string; sub: string; icon: ReactNode; timed: boolean; chat: Chat; message: Message;
+  /** A plan stop someone ticked off. */
+  done?: boolean;
+};
 
 /** One row, everywhere a list needs one: icon or avatar, title + a line of detail, a trailing figure/time or a chevron.
  * `bare` drops the boxed list's own left/right padding, so the row's text lines up with whatever sits above it
  * on the open page (Needs you's blocks bar) instead of a sheet's own inset list. */
-export function Row({ icon, title, detail, detailColor, figure, time, action, bare, onOpen }: {
-  icon?: ReactNode; title: string; detail?: string; detailColor?: string; figure?: string; time?: string; action?: string; bare?: boolean; onOpen?: () => void;
+export function Row({ icon, title, detail, detailColor, figure, time, timeColor, action, bare, muted, onOpen }: {
+  icon?: ReactNode; title: string; detail?: string; detailColor?: string; figure?: string; time?: string; timeColor?: string; action?: string; bare?: boolean;
+  /** Already happened: quieter, still there. */
+  muted?: boolean;
+  onOpen?: () => void;
 }) {
   const Tag = onOpen ? "button" : "div";
   return (
-    <Tag className={bare ? s.needRow : s.row} onClick={onOpen} style={onOpen ? undefined : { cursor: "default" }}>
+    <Tag className={`${bare ? s.needRow : s.row} ${muted ? s.rowMuted : ""}`} onClick={onOpen} style={onOpen ? undefined : { cursor: "default" }}>
       {icon && <span className={s.rowIcon}>{icon}</span>}
       <span className={s.rowText}>
         <b>{title}</b>
         {detail && <small style={detailColor ? { color: detailColor } : undefined}>{detail}</small>}
       </span>
-      {action ? <span className={s.actPill}>{action}</span> : figure ? <span className={s.figure}>{figure}</span> : time ? <span className={s.time}>{time}</span> : onOpen ? <IconChevron size={14} /> : null}
+      {action ? <span className={s.actPill}>{action}</span> : figure ? <span className={s.figure}>{figure}</span> : time ? <span className={s.time} style={timeColor ? { color: timeColor } : undefined}>{time}</span> : onOpen ? <IconChevron size={14} /> : null}
     </Tag>
   );
 }
@@ -94,10 +111,8 @@ export function Trend({ current, previous }: { current: number; previous: number
 }
 
 /** Big euros, small muted cents — the mockup's own number treatment, for the hero and the balance tiles. */
-/** A money row in its own currency ("CHF 42.00"); when that isn't the Dashboard's, its detail says what it comes to ("≈ €44.70"). */
-export const rowMoney = (r: { original: number; currency: string }) => money(r.original, r.currency);
-export const rowDetail = (detail: string, r: { amount: number; currency: string }, main: string) =>
-  r.currency === main ? detail : `${detail} · ≈ ${money(r.amount, main)}`;
+/** A money row, exactly, in its own currency ("CHF 42.00"). Nothing is converted. */
+export const rowMoney = (r: { amount: number; currency: string }) => money(r.amount, r.currency);
 
 export function BigMoney({ cents, currency = "EUR", approx }: { cents: number; currency?: string; /** Converted from other currencies: "≈". */ approx?: boolean }) {
   const parts = moneyParts(cents, currency);
@@ -198,7 +213,8 @@ export function NeedsBlocks({ blocks }: { blocks: { label: string; value: number
   return (
     <div className={s.blocks}>
       {blocks.filter((b) => b.value > 0).map((b) => (
-        <div key={b.label} style={{ flex: b.value }}>
+        // Each starts as wide as its label and grows with its count, so six kinds never overlap.
+        <div key={b.label} style={{ flex: `${b.value} 1 auto` }}>
           <i style={{ background: b.color, color: b.ink }}>{b.value}</i>
           <span>{b.label}</span>
         </div>

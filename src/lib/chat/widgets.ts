@@ -27,7 +27,21 @@ export interface Widget {
   board?: string;
   /** How its numbers are drawn, for a view that has a chart (see chartsFor). */
   chart?: ChartKind;
+  /**
+   * Spending and Balances only: the one currency it counts, exactly (nothing
+   * is converted). Unset: the main currency from Settings › Currency.
+   */
+  currency?: string;
+  /** Messages only: whose messages it counts. Unset: everyone's. */
+  whose?: Whose;
+  /** Messages only: one chat or one group (with its channels). Unset: every chat. */
+  chat?: string;
 }
+
+export type Whose = "all" | "mine" | "others";
+export const WHOSE_LABEL: Record<Whose, string> = { all: "Everyone", mine: "Yours", others: "Others" };
+/** Which kinds keep money, and so a currency each. */
+export const hasCurrency = (k: WidgetKind) => k === "spend" || k === "balances";
 
 export type ChartKind = "area" | "line" | "bars" | "stacked" | "donut" | "gauge" | "blocks";
 export const CHART_LABEL: Record<ChartKind, string> = {
@@ -150,13 +164,13 @@ export const WIDGETS: Record<WidgetKind, WidgetSpec> = {
   },
   week: {
     label: "This week",
-    blurb: "Your next seven days at a glance",
+    blurb: "Monday to Sunday at a glance, what’s done and what’s still to come",
     sizes: ["medium", "large"],
     views: [{ id: "agenda", label: "Agenda", sub: "Days, then what’s on" }],
   },
   messages: {
     label: "Messages",
-    blurb: "How busy your chats were this week",
+    blurb: "How busy your chats were this week, all of them or one",
     sizes: ["small", "medium", "large"],
     views: [
       { id: "week", label: "This week", sub: "Messages a day" },
@@ -164,6 +178,13 @@ export const WIDGETS: Record<WidgetKind, WidgetSpec> = {
     ],
   },
 };
+
+/** A widget's views as its options show them: limited to one chat, Busiest chats becomes Who talks most. */
+export function viewsOf(w: Widget): WidgetView[] {
+  const views = WIDGETS[w.kind].views;
+  if (w.kind !== "messages" || !w.chat) return views;
+  return views.map((v) => (v.id === "chats" ? { id: "chats", label: "Who talks most", sub: "People in this chat, most messages first" } : v));
+}
 
 /** The add sheet's groups, like the chat's own + sheet. */
 export const WIDGET_GROUPS: { title: string; kinds: WidgetKind[] }[] = [
@@ -201,7 +222,8 @@ function valid(w: unknown): w is Widget {
   if (!w || typeof w !== "object") return false;
   const x = w as Widget;
   const spec = WIDGETS[x.kind];
-  return !!spec && typeof x.id === "string" && spec.sizes.includes(x.size) && spec.views.some((v) => v.id === x.view);
+  return !!spec && typeof x.id === "string" && spec.sizes.includes(x.size) && spec.views.some((v) => v.id === x.view)
+    && (x.whose === undefined || x.whose in WHOSE_LABEL);
 }
 
 const key = (me: string) => `nod.widgets.${me}`;

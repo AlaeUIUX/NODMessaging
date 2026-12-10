@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TONES } from "@/lib/chat/avatar";
+import { currencyName } from "@/lib/chat/money";
 import {
-  CHART_LABEL, chartOf, chartsFor, layoutOf, newWidget, placeAt, SIZE_LABEL, WIDGET_GROUPS, WIDGETS,
-  type Box, type ChartKind, type Widget, type WidgetKind, type WidgetSize,
+  CHART_LABEL, chartOf, chartsFor, hasCurrency, layoutOf, newWidget, placeAt, SIZE_LABEL, viewsOf, WHOSE_LABEL, WIDGET_GROUPS, WIDGETS,
+  type Box, type ChartKind, type Whose, type Widget, type WidgetKind, type WidgetSize,
 } from "@/lib/chat/widgets";
 import type { BoardSummary } from "./Analytics";
 import {
@@ -47,11 +48,39 @@ const GROUP_TONE: Record<string, string> = { Money: TONES.graphite, Work: "var(-
 const groupOf = (k: WidgetKind) => WIDGET_GROUPS.find((x) => x.kinds.includes(k))!.title;
 const toneOf = (k: WidgetKind) => (groupOf(k) === "Money" ? "var(--ink)" : GROUP_TONE[groupOf(k)]);
 
-/** A widget's name: its board's for a one-board widget, the side for a one-sided balance, else its kind's. */
-export function widgetTitle(w: Widget, boards: BoardSummary[]) {
-  if (w.kind === "boards" && w.board) return boards.find((b) => b.key === w.board)?.name ?? "Boards";
+/** What the options sheets need to offer: boards, the currencies you have money in, chats to pick from. */
+export interface WidgetContext {
+  boards: BoardSummary[];
+  /** Currencies you have money in, the main one (Settings › Currency) first. */
+  currencies: string[];
+  home: string;
+  /** Chats and groups, busiest first. */
+  chats: { id: string; label: string }[];
+}
+
+/** Older callers (the design docs' demos) pass just the boards. */
+type ContextIn = WidgetContext | BoardSummary[];
+const toContext = (c: ContextIn): WidgetContext => (Array.isArray(c) ? { boards: c, currencies: [], home: "EUR", chats: [] } : c);
+
+/** A widget's name: its board's for a one-board widget, its chat's for a one-chat Messages widget, the side for a one-sided balance, else its kind's. */
+export function widgetTitle(w: Widget, given: ContextIn) {
+  const ctx = toContext(given);
+  if (w.kind === "boards" && w.board) return ctx.boards.find((b) => b.key === w.board)?.name ?? "Boards";
+  if (w.kind === "messages" && w.chat) return ctx.chats.find((c) => c.id === w.chat)?.label ?? "Messages";
   if (w.kind === "balances" && w.view !== "both") return w.view === "owe" ? "You owe" : "Owed to you";
   return WIDGETS[w.kind].label;
+}
+
+/**
+ * The corner label: the view, and what a widget is limited to, so a filtered
+ * one says so ("Yours · This week"). A currency other than the main one
+ * shows itself in its figures.
+ */
+function viewLabel(w: Widget) {
+  const views = viewsOf(w);
+  const view = views.length > 1 ? views.find((v) => v.id === w.view)?.label : null;
+  const whose = w.kind === "messages" && w.whose && w.whose !== "all" && !(w.view === "chats" && w.chat) ? WHOSE_LABEL[w.whose] : null;
+  return [whose, view].filter(Boolean).join(" · ") || null;
 }
 
 /* ---------------------------------------------------------------------------
@@ -68,7 +97,7 @@ function Frame({ w, title, editing, preview, children, tools, onTap }: {
   tools?: ReactNode;
   onTap?: () => void;
 }) {
-  const view = WIDGETS[w.kind].views.length > 1 ? WIDGETS[w.kind].views.find((v) => v.id === w.view)?.label : null;
+  const view = viewLabel(w);
   return (
     <section
       data-widget={w.id}
@@ -459,9 +488,14 @@ function Preview({ w, title, render }: { w: Widget; title: string; render: (w: W
   );
 }
 
-/** Size, what it shows, and (boards) which board: the same in Add and Edit. */
-function Options({ w, boards, onChange }: { w: Widget; boards: BoardSummary[]; onChange: (patch: Partial<Widget>) => void }) {
+/** Size, what it shows, and (boards) which board, (money) which currency, (messages) whose and where: the same in Add and Edit. */
+function Options({ w, ctx, onChange }: { w: Widget; ctx: WidgetContext; onChange: (patch: Partial<Widget>) => void }) {
   const spec = WIDGETS[w.kind];
+  const views = viewsOf(w);
+  const boards = ctx.boards;
+  const currency = w.currency ?? ctx.home;
+  const [allChats, setAllChats] = useState(false);
+  const chatChoices = allChats || ctx.chats.length <= 6 ? ctx.chats : ctx.chats.slice(0, 5);
   return (
     <>
       {spec.sizes.length > 1 && (
@@ -470,11 +504,11 @@ function Options({ w, boards, onChange }: { w: Widget; boards: BoardSummary[]; o
           <Segmented<WidgetSize> value={w.size} options={spec.sizes.map((id) => ({ id, label: SIZE_LABEL[id] }))} onChange={(size) => onChange({ size })} />
         </>
       )}
-      {spec.views.length > 1 && (
+      {views.length > 1 && (
         <>
           <p className={styles.sheetLabel}>Shows</p>
           <div className={styles.listGroup} role="radiogroup" aria-label="What it shows">
-            {spec.views.map((v) => (
+            {views.map((v) => (
               <button key={v.id} role="radio" aria-checked={w.view === v.id} className={`${g.option} ${w.view === v.id ? g.optionOn : ""}`} onClick={() => onChange({ view: v.id })}>
                 <span className={styles.contactText}><b>{v.label}</b><small>{v.sub}</small></span>
                 <span className={`${styles.pickCircle} ${w.view === v.id ? styles.pickOn : ""}`}>{w.view === v.id && <IconCheck size={12} />}</span>
@@ -491,6 +525,41 @@ function Options({ w, boards, onChange }: { w: Widget; boards: BoardSummary[]; o
             options={chartsFor(w.kind, w.view).map((id) => ({ id, label: CHART_LABEL[id] }))}
             onChange={(chart) => onChange({ chart })}
           />
+        </>
+      )}
+      {hasCurrency(w.kind) && (ctx.currencies.length > 1 || currency !== ctx.home) && (
+        <>
+          <p className={styles.sheetLabel}>Currency</p>
+          <div className={styles.chipGrid} role="radiogroup" aria-label="Which currency">
+            {[...new Set([...ctx.currencies, currency])].map((c) => (
+              <button key={c} role="radio" aria-checked={currency === c} className={`${styles.choice} ${currency === c ? styles.choiceOn : ""}`} onClick={() => onChange({ currency: c })} title={currencyName(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <p className={g.optionNote}>Each currency counts on its own, exactly. Money in the others shows small beside it, never converted in.</p>
+        </>
+      )}
+      {w.kind === "messages" && (
+        <>
+          <p className={styles.sheetLabel}>In</p>
+          <div className={styles.listGroup} role="radiogroup" aria-label="Which chats">
+            {[{ id: undefined, label: "All chats" }, ...chatChoices].map((c) => (
+              <button key={c.id ?? "all"} role="radio" aria-checked={w.chat === c.id} className={`${g.option} ${w.chat === c.id ? g.optionOn : ""}`} onClick={() => onChange({ chat: c.id })}>
+                <span className={styles.contactText}><b>{c.label}</b></span>
+                <span className={`${styles.pickCircle} ${w.chat === c.id ? styles.pickOn : ""}`}>{w.chat === c.id && <IconCheck size={12} />}</span>
+              </button>
+            ))}
+            {ctx.chats.length > 6 && (
+              <button className={g.optionMore} onClick={() => setAllChats((v) => !v)} aria-expanded={allChats}>{allChats ? "Fewer chats" : `All ${ctx.chats.length} chats`}</button>
+            )}
+          </div>
+          {!(w.view === "chats" && w.chat) && (
+            <>
+              <p className={styles.sheetLabel}>Whose messages</p>
+              <Segmented<Whose> value={w.whose ?? "all"} options={(["all", "mine", "others"] as Whose[]).map((id) => ({ id, label: WHOSE_LABEL[id] }))} onChange={(whose) => onChange({ whose: whose === "all" ? undefined : whose })} />
+            </>
+          )}
         </>
       )}
       {w.kind === "boards" && boards.length > 1 && (
@@ -514,9 +583,11 @@ function Options({ w, boards, onChange }: { w: Widget; boards: BoardSummary[]; o
  * it. On an empty dashboard it opens on a short intro to widgets first, then
  * helps you pick your first one.
  */
-export function AddWidgetSheet({ render, boards, intro, onAdd, onStarter, onClose }: {
+export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onStarter, onClose }: {
   render: (w: Widget) => ReactNode;
-  boards: BoardSummary[];
+  ctx?: WidgetContext;
+  /** Older callers: just the boards. */
+  boards?: BoardSummary[];
   /** Start on the intro. */
   intro: boolean;
   onAdd: (w: Widget) => void;
@@ -524,6 +595,7 @@ export function AddWidgetSheet({ render, boards, intro, onAdd, onStarter, onClos
   onStarter: () => void;
   onClose: () => void;
 }) {
+  const ctx = given ?? toContext(boards ?? []);
   const [step, setStep] = useState(intro ? 0 : INTRO_STEPS);
   const [draft, setDraft] = useState<Widget | null>(null);
   const learning = step < INTRO_STEPS;
@@ -536,8 +608,8 @@ export function AddWidgetSheet({ render, boards, intro, onAdd, onStarter, onClos
         <>
           <button className={g.back} onClick={() => setDraft(null)}><IconBack size={16} />All widgets</button>
           <p className={g.blurb}>{WIDGETS[draft.kind].blurb}</p>
-          <Preview w={draft} title={widgetTitle(draft, boards)} render={render} />
-          <Options w={draft} boards={boards} onChange={(patch) => setDraft({ ...draft, ...patch })} />
+          <Preview w={draft} title={widgetTitle(draft, ctx)} render={render} />
+          <Options w={draft} ctx={ctx} onChange={(patch) => setDraft({ ...draft, ...patch })} />
           <button className={`${styles.primaryWide} ${g.addBtn}`} onClick={() => close(() => onAdd(draft))}>Add widget</button>
         </>
       ) : (
@@ -548,7 +620,7 @@ export function AddWidgetSheet({ render, boards, intro, onAdd, onStarter, onClos
               <p className={styles.sheetLabel}>{grp.title}</p>
               <div className={styles.addGrid}>
                 {grp.kinds.map((k, i) => (
-                  <button key={k} className={styles.addTile} style={{ ["--i" as string]: gi * 3 + i }} onClick={() => setDraft(newWidget(k))}>
+                  <button key={k} className={styles.addTile} style={{ ["--i" as string]: gi * 3 + i }} onClick={() => setDraft({ ...newWidget(k), ...(hasCurrency(k) ? { currency: ctx.home } : {}) })}>
                     <span className={styles.addIcon} style={{ background: GROUP_TONE[grp.title] }}>{KIND_ICON[k](24)}</span>
                     {WIDGETS[k].label}
                   </button>
@@ -564,10 +636,12 @@ export function AddWidgetSheet({ render, boards, intro, onAdd, onStarter, onClos
 }
 
 /** One widget's settings: its size, what it shows, or a different widget in its place; and where it sits. */
-export function EditWidgetSheet({ w, render, boards, index, count, onSave, onStep, onRemove, onClose }: {
+export function EditWidgetSheet({ w, render, ctx: given, boards, index, count, onSave, onStep, onRemove, onClose }: {
   w: Widget;
   render: (w: Widget) => ReactNode;
-  boards: BoardSummary[];
+  ctx?: WidgetContext;
+  /** Older callers: just the boards. */
+  boards?: BoardSummary[];
   index: number;
   count: number;
   onSave: (patch: Partial<Widget>) => void;
@@ -575,18 +649,22 @@ export function EditWidgetSheet({ w, render, boards, index, count, onSave, onSte
   onRemove: () => void;
   onClose: () => void;
 }) {
+  const ctx = given ?? toContext(boards ?? []);
   const [draft, setDraft] = useState(w);
   // A different kind keeps the size when it can; the view starts at the kind's first.
   const swap = (kind: WidgetKind) => {
     const spec = WIDGETS[kind];
-    setDraft({ id: w.id, kind, view: spec.views[0].id, size: spec.sizes.includes(draft.size) ? draft.size : spec.sizes[spec.sizes.length - 1] });
+    setDraft({
+      id: w.id, kind, view: spec.views[0].id, size: spec.sizes.includes(draft.size) ? draft.size : spec.sizes[spec.sizes.length - 1],
+      ...(hasCurrency(kind) ? { currency: draft.currency ?? ctx.home } : {}),
+    });
   };
   return (
-    <Sheet title="Edit widget" onClose={onClose} action={{ label: "Done", onClick: () => onSave({ kind: draft.kind, size: draft.size, view: draft.view, board: draft.board, chart: draft.chart }) }}>
+    <Sheet title="Edit widget" onClose={onClose} action={{ label: "Done", onClick: () => onSave({ kind: draft.kind, size: draft.size, view: draft.view, board: draft.board, chart: draft.chart, currency: draft.currency, whose: draft.whose, chat: draft.chat }) }}>
       {(close) => (
         <>
-          <Preview w={draft} title={widgetTitle(draft, boards)} render={render} />
-          <Options w={draft} boards={boards} onChange={(patch) => setDraft({ ...draft, ...patch })} />
+          <Preview w={draft} title={widgetTitle(draft, ctx)} render={render} />
+          <Options w={draft} ctx={ctx} onChange={(patch) => setDraft({ ...draft, ...patch })} />
 
           <p className={styles.sheetLabel}>Swap for</p>
           <div className={g.swap}>
