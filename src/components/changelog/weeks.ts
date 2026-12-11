@@ -51,11 +51,81 @@ const page = (name: string, alt: string): Media => ({ kind: "image", src: `/chan
 
 export const WEEKS: Week[] = [
   {
+    slug: "2026-12-07",
+    n: 12,
+    from: "2026-12-07",
+    to: "2026-12-13",
+    open: true,
+    title: "A welcome for invited friends, invite emails, and the design system's components",
+    summary: [
+      "Open nod from a friend's invite and it now starts with that friend: their face, what they wrote, and one button in. The emails around an invite are designed too: the invite, one reminder, and a note back to your friend once you've joined.",
+      "The design system gains its components, each a live piece of the app, and an Emails page. In the app, the Dashboard takes the backend's seven changes, and the words get plainer, with nod in lowercase everywhere.",
+    ],
+    people: ["Alae"],
+    cover: [shot("invite-welcome", "The welcome from an invite: Reema's face and her message, a blue typing bubble, “Reema invited you to nod” and a Join Reema button.", undefined, .45)],
+    sections: [
+      {
+        id: "invited",
+        title: "Welcomed by the friend who invited you",
+        text: [
+          "An invite link now opens on the friend who sent it: their face and name, their invite as a message, and your reply already typing. “Join Reema” goes straight to your phone number; “What’s nod?” shows the four slides first.",
+          "Once you're in, your chat with that friend is open and ready. On a phone that's already signed in, the welcome shows over the app, with Not now to close it.",
+        ],
+        media: [shot("invite-welcome", "Reema's invite: her face, “Join me on nod, where we talk things through and keep what matters”, and a Join Reema button.", undefined, .45)],
+        try: "nod-messaging.vercel.app/?invite=reema.",
+      },
+      {
+        id: "emails",
+        title: "Invite emails",
+        text: [
+          "Three emails around an invite: “Reema invited you to nod”, with her message and one button; “Reema is still waiting for you”, the one reminder, three days later; and “Sofia joined nod”, back to the friend who asked.",
+          "They're built from the app's own colours, corners and type, with the nod mark at the top, in light and dark. They work in every mail app: Apple Mail and iOS Mail show them in Geist, the app's font; Gmail and Outlook fall back to the system's.",
+        ],
+        media: [page("design-emails", "The Emails page of the design system: the invite email from Reema, with tabs for Invite, Reminder and Joined.")],
+        try: "Design system › Emails.",
+      },
+      {
+        id: "components",
+        title: "Components in the design system",
+        text: [
+          "Every piece the app is built from now has its own page: buttons, sheets, menus, pickers, cards, Mind and Operations. Each shows the real thing, live in an iPhone, with its code, how to use it and what it takes.",
+          "The demos run on their own copy of the demo data, so trying them never changes your prototype.",
+        ],
+        media: [page("design-components", "The Sheet page: a live iPhone with the Venue crew chat, beside the docs' contents.")],
+        try: "Design system › Components.",
+      },
+      {
+        id: "dashboard",
+        title: "The Dashboard, as the backend asked",
+        text: [
+          "Spending and Balances keep to one currency each. Other currencies show small beside the figure instead of being converted in, and the sheets switch between them. Spending also shows money paid back to you.",
+          "Messages can be narrowed to whose messages and one chat or group; Busiest chats is now Who talks most. This week runs Monday to Sunday, Up next says “Started 10 min ago” for half an hour, and Needs you adds unread mentions and due reminders.",
+        ],
+        try: "the Dashboard tab.",
+      },
+      {
+        id: "words",
+        title: "Plainer words",
+        text: [
+          "nod is written in lowercase everywhere, and labels across the app say less. The bill form's Next moved up to the top bar, where iOS keeps it.",
+        ],
+      },
+      {
+        id: "small",
+        title: "Smaller fixes",
+        text: [
+          "In Settings, Log out leaves just this identity and stays plain. Log out of all identities shows only when you have two or more, in red, and asks first, naming everyone it signs out.",
+          "In a plan stop, the time is a field like the price beside it, the same size and shape, with the clock at its end.",
+        ],
+        try: "Settings, at the bottom.",
+      },
+    ],
+  },
+  {
     slug: "2026-11-30",
     n: 11,
     from: "2026-11-30",
     to: "2026-12-06",
-    open: true,
     title: "A home for the prototype, the design system, and an endless Explore",
     summary: [
       "The prototype has a home. nod-messaging.vercel.app now opens on the live phone, with the design system beside it at /design and this changelog in the same place. All three share one top bar and follow your device's light or dark mode.",

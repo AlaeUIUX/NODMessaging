@@ -18,6 +18,7 @@ export const metadata: Metadata = {
 const GROUPS: { group: DocGroup; note: string; title: string }[] = [
   { group: "Brand", note: "// why and how it speaks", title: "Brand" },
   { group: "Foundations", note: "// the app's tokens, live", title: "Foundations" },
+  { group: "Applications", note: "// the brand, out in the world", title: "Applications" },
   { group: "Components", note: "// the app's own, live", title: "Components" },
 ];
 
@@ -51,6 +52,13 @@ function Art({ slug }: { slug: string }) {
         <svg className={d.artMotion} viewBox="0 0 120 80" aria-hidden="true">
           <path d="M6 74 C32 74 30 6 114 6" />
           <circle cx="114" cy="6" r="4" />
+        </svg>
+      );
+    case "emails":
+      return (
+        <svg className={d.artMail} viewBox="0 0 120 80" aria-hidden="true">
+          <rect x="14" y="10" width="92" height="60" rx="10" />
+          <path d="M16 16 60 46 104 16" />
         </svg>
       );
     default:

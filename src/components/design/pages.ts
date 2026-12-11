@@ -1,6 +1,6 @@
 /** Every page of the design system docs, in reading order. */
 
-export type DocGroup = "Brand" | "Foundations" | "Components";
+export type DocGroup = "Brand" | "Foundations" | "Applications" | "Components";
 
 export interface DocPage {
   slug: string;
@@ -70,6 +70,13 @@ export const DOC_PAGES: DocPage[] = [
     group: "Foundations",
     note: "// foundations · durations and curves",
     lede: "Three durations, two curves. Things settle; nothing bounces for show.",
+  },
+  {
+    slug: "emails",
+    title: "Emails",
+    group: "Applications",
+    note: "// applications · invite emails",
+    lede: "What you get when a friend invites you to nod, and what they get back. The app's tokens, safe in every mail app.",
   },
 ];
 

@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import Colour from "./Colour";
 import Depth from "./Depth";
+import Emails from "./Emails";
 import Foundation from "./Foundation";
 import Logo from "./Logo";
 import Motion from "./Motion";
@@ -18,4 +19,5 @@ export const CONTENT: Record<string, ComponentType> = {
   shape: Shape,
   depth: Depth,
   motion: Motion,
+  emails: Emails,
 };

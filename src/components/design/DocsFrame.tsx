@@ -13,7 +13,7 @@ import { COMPONENTS, USED_GROUPS } from "./components/registry";
 import { DOC_PAGES, type DocGroup } from "./pages";
 import s from "./docs.module.css";
 
-const GROUPS: DocGroup[] = ["Brand", "Foundations", "Components"];
+const GROUPS: DocGroup[] = ["Brand", "Foundations", "Applications", "Components"];
 
 /** The docs' frame: the bar, the pages, the page, and "On this page". */
 export default function DocsFrame({ fontClass, children }: { fontClass: string; children: ReactNode }) {

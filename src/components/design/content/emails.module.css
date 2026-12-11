@@ -1,0 +1,35 @@
+/* The Emails page: the preview frame, its link, and swatches in the token table. */
+
+.frame {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 0;
+  transition: width var(--t-slow) var(--ease-out);
+}
+
+.open {
+  margin-left: auto;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.open:hover { text-decoration: underline; }
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.swatch i {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .28);
+}

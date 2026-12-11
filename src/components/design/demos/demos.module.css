@@ -593,6 +593,9 @@
 .artMotion { width: 150px; overflow: visible; }
 .artMotion path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
 .artMotion circle { fill: var(--accent-fill); }
+.artMail { width: 120px; overflow: visible; }
+.artMail rect { fill: var(--surface); stroke: var(--ink); stroke-width: 3; }
+.artMail path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .artSoon { display: grid; grid-template-columns: 52px 52px; gap: 8px; }
 .artSoon i { height: 32px; border-radius: 10px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
 .artSoon i:first-child { background: var(--ink); }

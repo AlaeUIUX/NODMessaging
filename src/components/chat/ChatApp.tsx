@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getForceFailure, getForceNetFailure, getSimulatedOffline, setForceFailure, setForceNetFailure, setSimulatedOffline } from "@/lib/chat/api";
 import { getPrefs, resetDemoData, THEME_EVENT, useAccounts, type ThemePref } from "@/lib/chat/account";
 import { openOnExplore } from "@/lib/chat/exploreFlags";
@@ -10,9 +10,10 @@ import { emojify } from "@/lib/chat/emoji";
 import { isUnassigned, mindOf } from "@/lib/chat/mind";
 import { effectiveRule, isQuiet, readMutes } from "@/lib/chat/mutes";
 import { findLink, zoneById } from "@/lib/chat/operation";
+import { allPeople } from "@/lib/chat/people";
 import { NO_SHARING, parseShareToken, requestAccess, shareToken, type ShareRef } from "@/lib/chat/share";
 import { ChatProvider, useChat, userById } from "@/lib/chat/store";
-import type { Chat } from "@/lib/chat/types";
+import type { Chat, User } from "@/lib/chat/types";
 import ChatView from "./ChatView";
 import { DEFAULT_PHONE, phoneById, phoneVars } from "@/components/brand/devices";
 import { LandingHero, LandingMore, StageNotes } from "@/components/brand/Landing";
@@ -76,6 +77,10 @@ function dropParam(name: string) {
   url.searchParams.delete(name);
   window.history.replaceState(window.history.state, "", url);
 }
+
+/** The ?invite=<username> an invite link opened the app with (null on the server, which can't know). */
+const readInvite = () => new URLSearchParams(window.location.search).get("invite")?.trim().toLowerCase() || null;
+const noSubscribe = () => () => {};
 
 /** Each demo person organises their Mind differently (see lib/chat/mind seeds). */
 const MIND_PERSONAS: Record<string, string> = {
@@ -316,7 +321,7 @@ function Device() {
   const deviceRef = useRef<HTMLDivElement>(null);
   // Another identity: whatever chat was open belongs to the previous one.
   const [shownFor, setShownFor] = useState<string | null>(null);
-  const { state, saveFailed, me, setMe, joinByCode } = useChat();
+  const { state, saveFailed, me, setMe, joinByCode, openDm } = useChat();
   const accounts = useAccounts();
   // Nobody signed in on this device: the app starts at its welcome.
   const signedIn = !!accounts?.includes(me);
@@ -526,6 +531,31 @@ function Device() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.hydrated, signedIn, joinByCode]);
 
+  // A friend's invite link (nod.app/i/<username>, here ?invite=<username>) opens on that friend: the
+  // welcome for someone new. On a phone already signed in it shows over the app, as a new identity would.
+  const inviteParam = useSyncExternalStore(noSubscribe, readInvite, () => null);
+  const [inviteDone, setInviteDone] = useState(false);
+  // People made on this phone load with the rest of the data, so wait for it before looking the friend up.
+  const invitePending = !!inviteParam && !inviteDone && !state.hydrated;
+  const invitedBy: User | null = inviteParam && !inviteDone && state.hydrated
+    ? allPeople().find((u) => u.username?.toLowerCase() === inviteParam || u.id === inviteParam) ?? null
+    : null;
+  /** Once in, the chat with the friend who invited you opens. */
+  const inviteDm = useRef<string | null>(null);
+  const endInvite = (signedInAs?: string) => {
+    if (signedInAs && invitedBy && invitedBy.id !== signedInAs) inviteDm.current = invitedBy.id;
+    setInviteDone(true);
+    if (inviteParam) dropParam("invite");
+  };
+  useEffect(() => {
+    const friend = inviteDm.current;
+    if (!friend || !signedIn || !state.hydrated) return;
+    inviteDm.current = null;
+    const chat = openDm(friend);
+    setTimeout(() => open(chat), 300);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, signedIn, state.hydrated, openDm]);
+
   // A share link from Mind (nod.app/m/<token>, here ?mind=<token>) opens what it points at, or asks for access.
   const [linkShare, setLinkShare] = useState<ShareRef | null>(null);
   /** Your own share's settings, opened from an access-request notification. */
@@ -607,8 +637,13 @@ function Device() {
       <div className={styles.bezel}>
         <div className={styles.screenBox}>
           <div className={styles.island} />
-          {accounts === null ? null : !signedIn ? (
-            <Onboarding key="welcome" mode="first" onDone={(id) => setMe(id)} />
+          {accounts === null || (!signedIn && invitePending) ? null : !signedIn ? (
+            <Onboarding
+              key={invitedBy ? `invited-${invitedBy.id}` : "welcome"}
+              mode="first"
+              invitedBy={invitedBy ?? undefined}
+              onDone={(id) => { endInvite(id); setMe(id); }}
+            />
           ) : (
             <>
               <Inbox key={me} onOpen={open} pushed={showing && !leaving} />
@@ -630,6 +665,15 @@ function Device() {
               {/* Live Operations: the critical takeover and move prompts for this person, and the venue's own life. */}
               <OperationOverlays key={`op-${me}`} onBanner={opBanner} onOpenChat={openChatById} />
               <OperationSimulator />
+              {invitedBy && (
+                <Onboarding
+                  key={`invited-${invitedBy.id}`}
+                  mode="add"
+                  invitedBy={invitedBy}
+                  onCancel={() => endInvite()}
+                  onDone={(id) => { endInvite(id); setMe(id); }}
+                />
+              )}
             </>
           )}
           {banner && (

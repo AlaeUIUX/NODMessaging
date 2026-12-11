@@ -97,8 +97,12 @@
 .fine { margin: 2px 0 0; font: var(--t-caption1); color: var(--ink-3); text-align: center; }
 
 /* welcome */
-.brand { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; flex-shrink: 0; }
+.brand { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; flex-shrink: 0; }
 .brand span { font: var(--t-title3); font-weight: var(--w-emph); letter-spacing: -.03em; }
+/* From an invite: Back (on the slides) and Not now (over a signed-in app) sit at the bar's left. */
+.brandBack, .brandCancel { position: absolute; top: 50%; transform: translateY(-50%); }
+.brandBack { left: 12px; }
+.brandCancel { left: 8px; }
 .slides {
   flex: 1;
   min-height: 0;
@@ -196,6 +200,44 @@
 .artTiles small { font: var(--t-footnote); color: var(--ink-2); }
 .artTiles .artTileOn { background: var(--accent-fill); box-shadow: var(--e1); color: var(--on-accent); }
 .artTiles .artTileOn small { color: color-mix(in srgb, var(--bg) 82%, transparent); }
+
+/* invited: the friend who asked, what they said, and you about to answer */
+.invitedBody > :first-child { margin-top: auto; }
+.invitedBody > :last-child { margin-bottom: auto; }
+.invitedScene {
+  width: 100%;
+  max-width: 330px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 28px 28px 24px;
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+    color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.invitedFace { display: flex; border-radius: 26px; box-shadow: 0 0 0 4px var(--bg), var(--e3); animation: invitedPop var(--t-slow) var(--ease-spring) both; }
+.invitedName { margin-top: 14px; font: var(--t-headline); }
+.invitedHandle { font: var(--t-footnote); color: var(--ink-3); }
+.invitedThread { align-self: stretch; display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+.invitedThread .invitedSaid { position: static; align-self: flex-start; animation: invitedPop var(--t-slow) var(--ease-out) 250ms both; transform-origin: bottom left; }
+/* A text's width, not the card's: long ones wrap the way a message does. */
+.invitedSaid > span:last-child { max-width: 210px; text-align: left; }
+.invitedTyping {
+  align-self: flex-end;
+  background: var(--sent);
+  border-bottom-right-radius: 6px;
+  box-shadow: var(--e1);
+  transform-origin: bottom right;
+  animation: invitedPop var(--t-slow) var(--ease-spring) 1100ms both;
+}
+.invitedTyping i { background: var(--sent-ink); }
+@keyframes invitedPop { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .invitedFace, .invitedThread .invitedSaid, .invitedTyping { animation: none; }
+}
 
 /* phone */
 .phoneBox { width: 100%; margin-top: 14px; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--e1); overflow: hidden; }

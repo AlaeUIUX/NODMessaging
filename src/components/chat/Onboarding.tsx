@@ -26,9 +26,13 @@ import pp from "./operation/personas.module.css";
  * phone number and a texted code. A number NOD knows signs that person in;
  * a new one goes on to name, username and avatar, and a look for people you
  * already know. The same flow adds a second identity from Settings.
+ *
+ * Opened from a friend's invite link (nod.app/i/<username>, here
+ * ?invite=<username>), it starts with that friend instead: who asked you,
+ * what they said, and one button into the same phone step.
  */
 
-type Step = "welcome" | "phone" | "code" | "profile" | "contacts";
+type Step = "invited" | "welcome" | "phone" | "code" | "profile" | "contacts";
 
 const SLIDES = [
   { title: "Talk it through", body: "Chat one to one, or start a group for a team, a trip or a project.", art: <ArtChat /> },
@@ -66,13 +70,16 @@ function DemoPerson({ user, size, onPick }: { user: User; size: number; onPick: 
 const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
 const TONE_ORDER: AvatarTone[] = ["denim", "sage", "clay", "ochre", "plum", "graphite"];
 
-export default function Onboarding({ mode, onDone, onCancel }: {
+export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
   mode: "first" | "add";
+  /** Arrived from this friend's invite: start with them. */
+  invitedBy?: User;
   /** Signed in (or signed up) as this person. */
   onDone: (userId: string) => void;
   onCancel?: () => void;
 }) {
-  const [step, setStep] = useState<Step>(mode === "add" ? "phone" : "welcome");
+  const first: Step = invitedBy ? "invited" : mode === "add" ? "phone" : "welcome";
+  const [step, setStep] = useState<Step>(first);
   const [back, setBack] = useState(false);
   const go = (next: Step, backwards = false) => { setBack(backwards); setStep(next); };
 
@@ -164,22 +171,26 @@ export default function Onboarding({ mode, onDone, onCancel }: {
   }, [step, confirming]);
 
   return (
-    <div ref={root} className={`${styles.screen} ${s.onboarding} ${mode === "add" ? s.onboardingAdd : ""}`} role={mode === "add" ? "dialog" : undefined} aria-modal={mode === "add" || undefined} aria-label={mode === "add" ? "Add an identity" : "Welcome to nod"}>
+    <div ref={root} className={`${styles.screen} ${s.onboarding} ${mode === "add" ? s.onboardingAdd : ""}`} role={mode === "add" ? "dialog" : undefined} aria-modal={mode === "add" || undefined} aria-label={invitedBy ? `${invitedBy.name} invited you to nod` : mode === "add" ? "Add an identity" : "Welcome to nod"}>
       <StatusBar />
       <div key={step} className={`${s.step} ${back ? s.stepBack : ""}`}>
-        {step === "welcome" && <Welcome onStart={() => go("phone")} />}
+        {step === "invited" && invitedBy && (
+          <Invited friend={invitedBy} onJoin={() => go("phone")} onAbout={() => go("welcome")} onCancel={mode === "add" ? onCancel : undefined} />
+        )}
+
+        {step === "welcome" && <Welcome onStart={() => go("phone")} onBack={invitedBy ? () => go("invited", true) : undefined} />}
 
         {step === "phone" && (
           <>
             <nav className={s.nav}>
-              {mode === "add"
+              {mode === "add" && !invitedBy
                 ? <button className={s.navText} onClick={onCancel}>Cancel</button>
-                : <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => go("welcome", true)} aria-label="Back"><IconBack /></button>}
+                : <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => go(invitedBy ? "invited" : "welcome", true)} aria-label="Back"><IconBack /></button>}
             </nav>
             <div className={s.body}>
               <span className={s.medallion}><IconSmartphone size={30} /></span>
-              <h1 className={s.title}>{mode === "add" ? "Add an identity" : "Your phone number"}</h1>
-              <p className={s.lede}>{mode === "add" ? "Sign in with another number. Switch between them in Settings." : "We’ll text you a code to make sure it’s you."}</p>
+              <h1 className={s.title}>{mode === "add" && !invitedBy ? "Add an identity" : "Your phone number"}</h1>
+              <p className={s.lede}>{mode === "add" && !invitedBy ? "Sign in with another number. Switch between them in Settings." : "We’ll text you a code to make sure it’s you."}</p>
               <div className={s.phoneBox}>
                 <button className={s.countryRow} onClick={() => setPicking(true)}>
                   <Emoji char={country.flag} />
@@ -395,13 +406,15 @@ export default function Onboarding({ mode, onDone, onCancel }: {
    Welcome: four slides, swiped or tapped through
    =========================================================================== */
 
-function Welcome({ onStart }: { onStart: () => void }) {
+function Welcome({ onStart, onBack }: { onStart: () => void; onBack?: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const goTo = (i: number) => track.current?.scrollTo({ left: i * (track.current.clientWidth), behavior: "smooth" });
   return (
     <>
       <header className={s.brand}>
+        {/* From an invite, the slides are a detour: Back returns to the friend who asked. */}
+        {onBack && <button className={`${styles.iconBtn} ${styles.glass} ${s.brandBack}`} onClick={onBack} aria-label="Back"><IconBack /></button>}
         <Logo size={26} />
         <span>nod</span>
       </header>
@@ -427,6 +440,48 @@ function Welcome({ onStart }: { onStart: () => void }) {
       <footer className={s.foot}>
         {/* One button: new or returning, it's the same phone-number step. */}
         <button className={styles.primaryWide} onClick={onStart}>Get started</button>
+      </footer>
+    </>
+  );
+}
+
+/* ===========================================================================
+   Invited: the friend who asked, and one way in
+   =========================================================================== */
+
+function Invited({ friend, onJoin, onAbout, onCancel }: { friend: User; onJoin: () => void; onAbout: () => void; onCancel?: () => void }) {
+  const p = allPeople().find((x) => x.id === friend.id) ?? friend;
+  return (
+    <>
+      <header className={s.brand}>
+        {onCancel && <button className={`${s.navText} ${s.brandCancel}`} onClick={onCancel}>Not now</button>}
+        <Logo size={26} />
+        <span>nod</span>
+      </header>
+      <div className={`${s.body} ${s.invitedBody}`}>
+        <div className={s.invitedScene}>
+          <span className={s.invitedFace}>
+            <Avatar glyph={initials(p.fullName)} tone={p.tone} photo={p.photo} size={88} />
+          </span>
+          <b className={s.invitedName}>{p.fullName}</b>
+          {p.username && <small className={s.invitedHandle}>@{p.username}</small>}
+          {/* What the invite said (Invite.tsx), as their message; then you, about to answer. */}
+          <div className={s.invitedThread} aria-hidden="true">
+            <div className={`${s.artBubble} ${s.artTheirs} ${s.invitedSaid}`}>
+              <Avatar glyph={initials(p.fullName)} tone={p.tone} photo={p.photo} size={24} />
+              <span>Join me on nod, where we talk things through and keep what matters.</span>
+            </div>
+            <div className={`${styles.typingBubble} ${s.invitedTyping}`}>
+              <span className={styles.typingDots}><i /><i /><i /></span>
+            </div>
+          </div>
+        </div>
+        <h1 className={s.title}>{p.name} invited you to nod</h1>
+        <p className={s.lede}>nod is where groups get on the same page. Join, and your chat with {p.name} is ready.</p>
+      </div>
+      <footer className={s.foot}>
+        <button className={styles.primaryWide} onClick={onJoin}>Join {p.name}</button>
+        <button className={s.textBtn} onClick={onAbout}>What’s nod?</button>
       </footer>
     </>
   );
