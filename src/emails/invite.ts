@@ -73,7 +73,8 @@ export function inviteCopy(e: InviteEmail) {
       return {
         subject: `${f} is still waiting for you`,
         preheader: "Your invite to nod is still open.",
-        title: `${f} is still waiting for you`,
+        // Broken after "still", so it never leaves "you" alone on the second line.
+        title: `${f} is still\nwaiting for you`,
         lede: `${f} invited you to nod ${days === 1 ? "yesterday" : `${days} days ago`}. Join, and your chat with ${f} is ready.`,
         cta: `Join ${f} on nod`,
         why: `This is the only reminder. We won’t email ${e.to} about ${f}’s invite again.`,
@@ -276,7 +277,7 @@ ${fontBlock(e.assets)}
         <tr>
           <td class="e-card e-pad" align="center" bgcolor="${c.card}" style="background-color:${c.card};border:1px solid ${c.line};border-radius:${RADIUS.xl}px;padding:48px 80px 44px;">
             ${top}
-            <h1 class="e-ink e-title" style="margin:24px 0 0;color:${c.ink};letter-spacing:-0.02em;${text(TYPE.title1)}">${esc(copy.title)}</h1>
+            <h1 class="e-ink e-title" style="margin:24px 0 0;color:${c.ink};letter-spacing:-0.02em;${text(TYPE.title1)}">${esc(copy.title).replace(/\n/g, "<br>")}</h1>
             ${lede}
             ${middle}
             ${button(copy.cta, e.link, c)}

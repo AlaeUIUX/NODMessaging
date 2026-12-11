@@ -80,7 +80,20 @@ function dropParam(name: string) {
 
 /** The ?invite=<username> an invite link opened the app with (null on the server, which can't know). */
 const readInvite = () => new URLSearchParams(window.location.search).get("invite")?.trim().toLowerCase() || null;
-const noSubscribe = () => () => {};
+const INVITE_EVENT = "nod:invite";
+const onInviteChange = (cb: () => void) => {
+  window.addEventListener(INVITE_EVENT, cb);
+  window.addEventListener("popstate", cb);
+  return () => { window.removeEventListener(INVITE_EVENT, cb); window.removeEventListener("popstate", cb); };
+};
+/** Opens the app as an invite link from this person would (or, with null, closes it), without a reload. */
+function setInvite(username: string | null) {
+  const url = new URL(window.location.href);
+  if (username) url.searchParams.set("invite", username);
+  else url.searchParams.delete("invite");
+  window.history.replaceState(window.history.state, "", url);
+  window.dispatchEvent(new Event(INVITE_EVENT));
+}
 
 /** Each demo person organises their Mind differently (see lib/chat/mind seeds). */
 const MIND_PERSONAS: Record<string, string> = {
@@ -153,9 +166,11 @@ function DevDrawer({ stage, onStage }: { stage: string; onStage: (v: string) => 
               {locked ? "Unlock" : "Lock the phone"}
             </button>
             <button onClick={askForAccess}>Someone asks for access</button>
+            {/* The welcome someone new sees from a friend's invite link: from Reema, or Charles when you're Reema. */}
+            <button onClick={() => setInvite(userById(me === "reema" ? "charles" : "reema").username ?? "reema")}>Open an invite</button>
           </div>
           <p className={styles.devPersona}>
-            Locked counts as closed: notifications go to the lock screen, if allowed. Access requests wait in Mind › Asking for access either way.
+            Locked counts as closed: notifications go to the lock screen, if allowed. Access requests wait in Mind › Asking for access either way. Open an invite shows the welcome from a friend&apos;s invite link; Not now closes it.
           </p>
         </div>
         <div>
@@ -533,19 +548,19 @@ function Device() {
 
   // A friend's invite link (nod.app/i/<username>, here ?invite=<username>) opens on that friend: the
   // welcome for someone new. On a phone already signed in it shows over the app, as a new identity would.
-  const inviteParam = useSyncExternalStore(noSubscribe, readInvite, () => null);
-  const [inviteDone, setInviteDone] = useState(false);
+  // Developer › Open an invite sets it too, without a reload.
+  const inviteParam = useSyncExternalStore(onInviteChange, readInvite, () => null);
   // People made on this phone load with the rest of the data, so wait for it before looking the friend up.
-  const invitePending = !!inviteParam && !inviteDone && !state.hydrated;
-  const invitedBy: User | null = inviteParam && !inviteDone && state.hydrated
+  const invitePending = !!inviteParam && !state.hydrated;
+  const invitedBy: User | null = inviteParam && state.hydrated
     ? allPeople().find((u) => u.username?.toLowerCase() === inviteParam || u.id === inviteParam) ?? null
     : null;
   /** Once in, the chat with the friend who invited you opens. */
   const inviteDm = useRef<string | null>(null);
   const endInvite = (signedInAs?: string) => {
     if (signedInAs && invitedBy && invitedBy.id !== signedInAs) inviteDm.current = invitedBy.id;
-    setInviteDone(true);
-    if (inviteParam) dropParam("invite");
+    // Used once: the link leaves the address, so a reload doesn't open it again.
+    setInvite(null);
   };
   useEffect(() => {
     const friend = inviteDm.current;
