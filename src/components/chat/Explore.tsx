@@ -5,7 +5,7 @@ import { isOffline } from "@/lib/chat/api";
 import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
 import { Emoji, emojify } from "@/lib/chat/emoji";
 import {
-  addCollection, addedFrom, allPublic, asBlock, friendsOf, hasPicture, peopleLine, publicCollection, publicItem, rankGroups,
+  addCollection, addedFrom, allPublic, asBlock, friendsOf, hasPicture, onWall as publicOnWall, peopleLine, publicCollection, publicItem, rankGroups,
   saveItem, shapeOf, suggestCollection, TOPIC_LABEL, topicsOnExplore, type PublicCollection, type PublicItem, type Ranked, type Topic,
   type WallEntry, type WallThing,
 } from "@/lib/chat/explore";
@@ -396,7 +396,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     const cols = allPublic().filter((c) => c.by !== me && [c.name, c.description, creator(c.by).name, ...c.topics.map((t) => TOPIC_LABEL[t])].some((s) => s.toLowerCase().includes(q)));
     const things: WallEntry[] = allPublic().filter((c) => c.by !== me).flatMap((c) => c.items
       // A thing matches on its words, or on its collection's topics ("cinematography" finds film).
-      .filter((i) => i.kind !== "todo" && `${i.title} ${i.body ?? ""} ${i.note ?? ""} ${(i.tags ?? []).join(" ")} ${c.topics.map((t) => TOPIC_LABEL[t]).join(" ")}`.toLowerCase().includes(q))
+      .filter((i) => publicOnWall(i) && `${i.title} ${i.body ?? ""} ${i.note ?? ""} ${(i.tags ?? []).join(" ")} ${c.topics.map((t) => TOPIC_LABEL[t]).join(" ")}`.toLowerCase().includes(q))
       .map((item) => ({ kind: "thing" as const, item, collection: c })))
       .sort((a, b) => Number(hasPicture(b.item)) - Number(hasPicture(a.item)))
       .slice(0, 40);

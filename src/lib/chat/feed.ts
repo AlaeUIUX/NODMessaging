@@ -1,5 +1,5 @@
 import {
-  ACTIVITY, allPublic, collectionsBy, friendActivity, friendsOf, hasPicture, interestsOf, rankGroups, relatedCollections, relatedToMine, shapeOf,
+  ACTIVITY, allPublic, collectionsBy, friendActivity, friendsOf, hasPicture, interestsOf, isTool, onWall, rankGroups, relatedCollections, relatedToMine, shapeOf,
   TOPIC_LABEL, TOPIC_NEAR, type PublicCollection, type PublicItem, type Topic,
 } from "./explore";
 import { isUnassigned, type Mind } from "./mind";
@@ -13,7 +13,8 @@ import type { Chat } from "./types";
  *   2. Score: one number each, from your topics, what you've opened, saved or
  *      hidden, the people you follow, whether it's a picture, how kept it is.
  *   3. Mix: never the same collection twice in a row, a few per person, at most
- *      one thing made of words in six, interest clusters taking turns.
+ *      one thing made of words in six, a tool (a palette, a list, a goal, a
+ *      habit) no closer than every fourth, interest clusters taking turns.
  *   4. Serve a page of about 24, with a module (a row of collections, groups,
  *      searches) every 15 to 25 things, never on a fixed beat.
  *
@@ -177,6 +178,8 @@ interface Cand {
   pic: boolean;
   /** Anything else (a note, a flashcard, a link, a book): a card, one in six at most. */
   words: boolean;
+  /** Made to be used (a palette, a checklist, a goal, a habit): comes in now and then. */
+  tool: boolean;
   /** Wider than it's tall: a run of these makes the columns move in step. */
   wide: boolean;
   base: number;
@@ -221,12 +224,13 @@ function gather(ctx: FeedCtx, s: FeedSession, taste: Taste) {
     const pop = Math.log10(col.saves + 1) * 0.15;
     const fresh = now - col.updatedAt < 4 * DAY ? 0.3 : 0;
     for (const item of col.items) {
-      if (item.kind === "todo") continue;
+      if (!onWall(item)) continue;
       const pic = isPicture(item);
+      const tool = isTool(item);
       const shape = shapeOf(item) ?? 1.3;
       // Tall pictures make the wall: they're what Pinterest is made of.
-      const base = 2.2 * topical + colTaste + person + (pic ? 1.6 : 0) + (pic && shape >= 1.15 ? 0.35 : 0) + pop + fresh + hash(item.id, s.seed) * 0.9;
-      cands.push({ item, col, pic, words: !pic, wide: pic && shape < 0.9, base });
+      const base = 2.2 * topical + colTaste + person + (pic ? 1.6 : tool ? 1.1 : 0) + (pic && shape >= 1.15 ? 0.35 : 0) + pop + fresh + hash(item.id, s.seed) * 0.9;
+      cands.push({ item, col, pic, tool, words: !pic && !tool, wide: pic && shape < 0.9, base });
     }
   }
   return { cands, w, follows, friends, friendSaved };
@@ -312,10 +316,11 @@ export function nextPage(ctx: FeedCtx, s: FeedSession, size = 24): FeedEntry[] {
     if (strict >= 1 && lastCols.includes(c.col.id)) return false;
     if (strict >= 2 && (perCreator.get(c.col.by) ?? 0) >= 3) return false;
     if (strict >= 3 && c.words && placed.slice(-5).some((p) => p.words)) return false;
+    if (strict >= 3 && c.tool && placed.slice(-3).some((p) => p.tool)) return false;
     // Tall and wide take turns, so the columns move at different speeds.
     if (strict >= 3 && c.wide && placed.length >= 2 && placed.slice(-2).every((p) => p.wide)) return false;
     // The wall opens on pictures.
-    if (strict >= 3 && c.words && placed.length < 6 && s.page === 0) return false;
+    if (strict >= 3 && (c.words || c.tool) && placed.length < 4 && s.page === 0) return false;
     return true;
   };
   /** The first that fits from these lists, in order; the rules loosen only when none of them has one. */
@@ -464,13 +469,16 @@ export function relatedThings(ctx: FeedCtx, item: PublicItem, col: PublicCollect
   const out: FeedThing[] = [];
   const perCol = new Map<string, number>();
   let words = 0;
+  let tools = 0;
   for (const c of [...close, ...rest]) {
     if (out.length >= n) break;
     // A mix: a few from any one collection per batch, and only now and then a card of words.
     if ((perCol.get(c.col.id) ?? 0) >= Math.max(2, Math.ceil(n / 5))) continue;
     if (c.words && words >= Math.max(1, Math.floor(n / 6))) continue;
+    if (c.tool && tools >= Math.max(1, Math.floor(n / 4))) continue;
     perCol.set(c.col.id, (perCol.get(c.col.id) ?? 0) + 1);
     if (c.words) words++;
+    if (c.tool) tools++;
     out.push({ kind: "thing", item: c.item, collection: c.col, why: close.includes(c) ? `Like ${item.title || col.name}` : "For you" });
   }
   return out;

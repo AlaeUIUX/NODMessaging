@@ -1,5 +1,5 @@
 import {
-  collectionItems, isUnassigned, makeCollection, newId, peopleMinds, place, tagOf, tagsOf,
+  collectionItems, dayKey, isUnassigned, makeCollection, newId, peopleMinds, place, shiftDays, tagOf, tagsOf,
   type Block, type BlockKind, type Collection, type Mind, type MindView,
 } from "./mind";
 import { groupInfo } from "./groups";
@@ -20,13 +20,13 @@ export type Topic =
   | "film" | "editing" | "photography"
   | "german" | "language" | "travel" | "vienna" | "design" | "work" | "home" | "plants"
   | "coffee" | "food" | "hiking" | "startups" | "reading"
-  | "architecture" | "fashion" | "art" | "nature";
+  | "architecture" | "fashion" | "art" | "nature" | "fitness";
 
 export const TOPIC_LABEL: Record<Topic, string> = {
   film: "Cinematography", editing: "Video editing", photography: "Photography",
   german: "German", language: "Languages", travel: "Travel", vienna: "Vienna", design: "Design", work: "Work",
   home: "Home", plants: "Plants", coffee: "Coffee", food: "Food", hiking: "Hiking", startups: "Startups", reading: "Reading",
-  architecture: "Architecture", fashion: "Fashion", art: "Art", nature: "Nature",
+  architecture: "Architecture", fashion: "Fashion", art: "Art", nature: "Nature", fitness: "Running and fitness",
 };
 
 /** The topics as the first visit offers them, in groups. */
@@ -34,7 +34,7 @@ export const TOPIC_GROUPS: { title: string; topics: Topic[] }[] = [
   { title: "Film and video", topics: ["film", "editing", "photography"] },
   { title: "Making things", topics: ["design", "art", "architecture", "fashion"] },
   { title: "Home and food", topics: ["home", "plants", "food", "coffee"] },
-  { title: "Going places", topics: ["travel", "nature", "hiking", "vienna"] },
+  { title: "Going places", topics: ["travel", "nature", "hiking", "fitness", "vienna"] },
   { title: "Learning", topics: ["language", "german", "reading"] },
   { title: "Work", topics: ["work", "startups"] },
 ];
@@ -48,6 +48,7 @@ export const TOPIC_NEAR: Record<Topic, Topic[]> = {
   food: ["coffee", "travel", "home"], hiking: ["nature", "travel", "photography"], startups: ["work", "design"],
   reading: ["home", "language", "art"], architecture: ["design", "travel", "photography"], fashion: ["design", "art", "photography"],
   art: ["design", "fashion", "photography"], nature: ["hiking", "travel", "plants", "photography"],
+  fitness: ["hiking", "nature", "food"],
 };
 
 const TOPIC_WORDS: Record<Topic, string[]> = {
@@ -71,6 +72,7 @@ const TOPIC_WORDS: Record<Topic, string[]> = {
   fashion: ["fashion", "style", "outfit", "outfits", "knit", "knitwear", "sweater", "wardrobe", "clothes"],
   art: ["art", "painting", "paint", "ceramic", "ceramics", "pottery", "gallery", "sculpture", "illustration"],
   nature: ["nature", "forest", "fog", "ocean", "sea", "waves", "lake", "wild", "outdoors"],
+  fitness: ["run", "running", "runs", "race", "marathon", "10k", "training", "gym", "fitness", "workout", "stretch", "yoga", "km"],
 };
 
 /** The topics a piece of text touches, by the words in it. */
@@ -194,8 +196,26 @@ const img = (col: string, q: string, title: string): PublicItem => it(col, { kin
 const note = (col: string, title: string, body: string): PublicItem => it(col, { kind: "note", title, body });
 const todo = (col: string, title: string): PublicItem => it(col, { kind: "todo", title });
 const book = (col: string, title: string, source: string, image?: string, url?: string): PublicItem => it(col, { kind: "book", title, source, shelf: "want", image, url });
-
 const now = Date.now();
+
+/* The kinds that aren't pictures or words: what someone made to be used, shown as they keep it (their own progress, their streak). */
+/** A list of steps: shown as a list to work through, none ticked. */
+const steps = (col: string, title: string, list: string[], note?: string): PublicItem =>
+  it(col, { kind: "todo", title, checklist: list.map((text, i) => ({ id: `${col}-s${n}-${i}`, text, done: false })), ...(note ? { note } : {}) });
+const palette = (col: string, title: string, colors: string[], note?: string): PublicItem => it(col, { kind: "palette", title, colors, ...(note ? { note } : {}) });
+/** A goal and how far its owner has got. */
+const goal = (col: string, title: string, value: number, total: number, unit: string, note?: string): PublicItem => it(col, { kind: "progress", title, value, total, unit, ...(note ? { note } : {}) });
+/** A habit, kept for the last `streak` days, with a few days missed before that, over five weeks. */
+const habit = (col: string, title: string, streak: number, missed: number[] = [], note?: string): PublicItem => {
+  const days: string[] = [];
+  for (let back = 0; back < 35; back++) if (back < streak || (back > streak && !missed.includes(back))) days.push(dayKey(shiftDays(now, -back)));
+  return it(col, { kind: "habit", title, days, ...(note ? { note } : {}) });
+};
+const quote = (col: string, words: string, who: string): PublicItem => it(col, { kind: "quote", title: words, body: who });
+/** A day to put in your calendar: a race, an exam, a festival. */
+const day = (col: string, title: string, inDays: number, note?: string): PublicItem => it(col, { kind: "date", title, at: shiftDays(now, inDays), ...(note ? { note } : {}) });
+/** Something to download: a plan, a LUT, a template. */
+const file = (col: string, title: string, size: number, note?: string): PublicItem => it(col, { kind: "file", title, size, ...(note ? { note } : {}) });
 
 const AUTHORED: Authored[] = [
   /* ---- Film and video: collections made to be browsed as pictures ---- */
@@ -264,6 +284,7 @@ const AUTHORED: Authored[] = [
       { title: "Settings", emoji: "⚙️", view: "list", defaultKind: "note", items: [
         note("pc-night", "Wide open, ISO up", "f/1.8, ISO 1600 to 3200, 1/50s. Grain is fine; blur isn't."),
         note("pc-night", "Wet streets", "After rain every light doubles. Check the forecast, not the clock."),
+        palette("pc-night", "Neon after rain", ["#0B0F1A", "#1E2A4A", "#7A2E8E", "#E8467C", "#F5B83D"], "Pulled from the taxi frame"),
       ] },
     ],
   },
@@ -304,6 +325,10 @@ const AUTHORED: Authored[] = [
         img("pc-golden", "photo-1526835746352-0b9da4054862", "Sun behind, fence in front"),
         img("pc-golden", "photo-1761206532410-f0042edbeb9b", "Two people, one flare"),
         img("pc-golden", "photo-1762810543525-189cc724409f", "Braids in the desert"),
+      ] },
+      { title: "Before you go", emoji: "🧭", view: "list", defaultKind: "todo", items: [
+        palette("pc-golden", "Last light", ["#3B2414", "#8C4A1E", "#D98A3D", "#F2C27B", "#FBE8C8"]),
+        steps("pc-golden", "Golden hour shot list", ["Check sunset time and the sun's direction", "Arrive 45 minutes early", "Backlit full length, sun just out of frame", "Rim light close-up", "Flare through the grass", "Turn around: front-lit for the last five minutes"]),
       ] },
     ],
   },
@@ -422,6 +447,11 @@ const AUTHORED: Authored[] = [
         note("pc-small-space", "Pothos", "Trails nicely from a shelf; tells you when it’s thirsty."),
         img("pc-small-space", "photo-1598928506311-c55ded91a20c", "A little jungle by the window"),
       ] },
+      { title: "Colours", emoji: "🎨", view: "grid", defaultKind: "palette", items: [
+        palette("pc-small-space", "Sage & oak", ["#2F3A2F", "#5B4636", "#8A9A7B", "#C9B79C", "#EDE6DA"], "Walls in the lightest, wood in the middle"),
+        palette("pc-small-space", "Clay and linen", ["#5A2E22", "#A65A3F", "#D9A588", "#EFE3D3", "#F8F4EE"]),
+        quote("pc-small-space", "Have nothing in your house that you do not know to be useful, or believe to be beautiful.", "William Morris"),
+      ] },
     ],
   },
   {
@@ -455,6 +485,8 @@ const AUTHORED: Authored[] = [
       { title: "Launch day", emoji: "🎉", view: "list", defaultKind: "todo", items: [
         todo("pc-launch", "Post, then reply to everything for two hours"),
         todo("pc-launch", "Watch sign-ups and errors every hour"),
+        steps("pc-launch", "Launch morning", ["Status page green", "Changelog live", "Post on every channel at 9:00", "Pin the post in the community", "Support on call until 18:00", "Thank-you note to the team"]),
+        goal("pc-launch", "Sign-ups, launch week", 412, 500, "sign-ups", "Day 4 of 7"),
       ] },
     ],
   },
@@ -469,8 +501,7 @@ const AUTHORED: Authored[] = [
         placeLink("pc-alps", "Rax plateau", "bergfex.at", "Take the cable car up, walk down", { lat: 47.716, lng: 15.745, zoom: 12, area: "Lower Austria" }, "photo-1631182352098-0c29cc345003"),
       ] },
       { title: "Pack list", emoji: "🎒", view: "list", defaultKind: "todo", items: [
-        todo("pc-alps", "Hut booking printed"),
-        todo("pc-alps", "Layers, not a big jacket"),
+        steps("pc-alps", "Two days, one hut", ["Hut booking, printed", "Layers, not a big jacket", "Sleeping-bag liner (huts want one)", "Cash: most huts don't take cards", "Head torch", "Blister plasters", "Offline map downloaded"]),
         img("pc-alps", "photo-1506905925346-21bda4d32df4", "Worth the early start"),
       ] },
     ],
@@ -485,6 +516,117 @@ const AUTHORED: Authored[] = [
         note("pc-ramen", "Tare first", "Soy, mirin, a little sugar. Make a jar; it keeps for weeks."),
         note("pc-ramen", "Soft eggs", "Six and a half minutes, then ice water, then the marinade overnight."),
         img("pc-ramen", "photo-1504674900247-0877df9cc836", "Sunday table"),
+        steps("pc-ramen", "Sunday broth", ["Blanch the bones, 10 minutes", "Rinse, then cover with fresh water", "Simmer 6 hours with onion, ginger, garlic", "Strain, chill, lift off the fat", "Portion into jars for the week"]),
+      ] },
+    ],
+  },
+  /* ---- Made to be used: palettes, lists, goals and habits, shown the way their owners keep them ---- */
+  {
+    id: "pc-grade-palettes", name: "Colour grades, as palettes", emoji: "🎨", tone: "#2F4F6B", by: "jonas",
+    cover: pic("photo-1551302175-952301267d19", 900),
+    description: "Every look I grade toward, pulled from frames as five colours. The LUTs are free.",
+    topics: ["editing", "film", "design"], saves: 7300, updatedAt: now - 5 * HOUR,
+    stacks: [
+      { title: "Looks", emoji: "🎞️", view: "grid", defaultKind: "palette", items: [
+        palette("pc-grade-palettes", "Teal and orange", ["#0E2A33", "#1F5C66", "#5E9A9A", "#E0A56B", "#F4D3A8"], "Skin warm, everything else cool"),
+        palette("pc-grade-palettes", "Bleach bypass", ["#1A1C1D", "#4A4E4F", "#8B8F8C", "#BFC1B8", "#E6E4DA"], "Low saturation, hard contrast"),
+        palette("pc-grade-palettes", "Nordic overcast", ["#1D2629", "#3E5257", "#7C9599", "#B9C6C4", "#E9EEEC"]),
+        palette("pc-grade-palettes", "Desert dusk", ["#2B1B2E", "#6B3A4A", "#C2654A", "#E9A86B", "#F6DDB0"]),
+        palette("pc-grade-palettes", "Green night", ["#07120E", "#163A2A", "#2F6B4F", "#9BC58A", "#E4F0C8"], "Sodium lights swapped for fluorescent"),
+        img("pc-grade-palettes", "photo-1551302175-952301267d19", "Every clip a colour"),
+      ] },
+      { title: "Downloads", emoji: "⬇️", view: "list", defaultKind: "file", items: [
+        file("pc-grade-palettes", "Teal-and-orange.cube", 1_100_000, "A 33-point LUT for Resolve and Premiere"),
+        file("pc-grade-palettes", "Five-looks-LUT-pack.zip", 6_400_000, "All five, with a before and after for each"),
+        steps("pc-grade-palettes", "Grade in this order", ["Balance: white point and exposure", "Contrast curve", "Skin first, then the rest", "The look, at 60% at most", "Check on a phone screen"]),
+      ] },
+    ],
+  },
+  {
+    id: "pc-brand-kit", name: "Brand kit starter", emoji: "🧰", tone: "#B4462E", by: "elif",
+    cover: pic("photo-1618221195710-dd6b41faaea6", 900),
+    description: "Everything a small brand needs before the first post, as one list and three palettes to start from.",
+    topics: ["design", "startups", "art"], saves: 4200, updatedAt: now - 9 * HOUR,
+    stacks: [
+      { title: "Start here", emoji: "✅", view: "list", defaultKind: "todo", items: [
+        steps("pc-brand-kit", "The brand kit checklist", ["Name and one line on what you do", "Logo: full, mark, and one colour", "Two colours, one accent", "One typeface, two weights", "Photo style in three words", "Social avatar and banner", "Email signature"]),
+        file("pc-brand-kit", "Brand-guidelines-template.fig", 3_800_000, "Twelve pages, fill in the blanks"),
+        quote("pc-brand-kit", "Design is intelligence made visible.", "Alina Wheeler"),
+      ] },
+      { title: "Palettes to start from", emoji: "🎨", view: "grid", defaultKind: "palette", items: [
+        palette("pc-brand-kit", "Quiet confidence", ["#111111", "#3A3A3A", "#F4F1EA", "#2F6BE0", "#FFFFFF"]),
+        palette("pc-brand-kit", "Warm and local", ["#3D2B1F", "#B4462E", "#E8B04B", "#F3E9D8", "#5B8A6B"]),
+        palette("pc-brand-kit", "Soft tech", ["#14213D", "#3E67A6", "#9DB4E0", "#E8EEF8", "#FF8A5B"]),
+      ] },
+    ],
+  },
+  {
+    id: "pc-30-books", name: "30 books this year", emoji: "📖", tone: "#7A5230", by: "freya",
+    cover: pic("photo-1512820790803-83ca734da794", 900),
+    description: "How I went from four books a year to thirty: twenty pages a night, and a list to pick the next one.",
+    topics: ["reading", "home"], saves: 9100, updatedAt: now - 3 * HOUR,
+    stacks: [
+      { title: "Where I am", emoji: "📈", view: "grid", defaultKind: "progress", items: [
+        goal("pc-30-books", "Books this year", 23, 30, "books", "Seven to go, three weeks left"),
+        habit("pc-30-books", "20 pages before bed", 18, [20, 26], "Phone in the kitchen, book on the pillow"),
+        goal("pc-30-books", "Pages this month", 610, 800, "pages"),
+      ] },
+      { title: "Picking the next one", emoji: "🔎", view: "list", defaultKind: "todo", items: [
+        steps("pc-30-books", "Before I start a book", ["Read the first page in the shop", "Under 400 pages, unless it's a friend's pick", "One novel, then one non-fiction", "Give it 50 pages, then you may stop"]),
+        quote("pc-30-books", "A reader lives a thousand lives before he dies.", "George R. R. Martin"),
+        quote("pc-30-books", "You don't have to finish every book you start.", "Freya, to herself, every January"),
+      ] },
+    ],
+  },
+  {
+    id: "pc-10k", name: "Couch to 10k in 10 weeks", emoji: "🏃", tone: "#2F7A5B", by: "kofi",
+    cover: pic("photo-1700225540831-7072e38ec7d5", 900),
+    description: "Three runs a week, never two days in a row. Week 7 of 10, and the race is booked.",
+    topics: ["fitness", "nature", "hiking"], saves: 5600, updatedAt: now - 2 * HOUR,
+    stacks: [
+      { title: "Progress", emoji: "📈", view: "grid", defaultKind: "progress", items: [
+        goal("pc-10k", "Kilometres this month", 64, 100, "km"),
+        habit("pc-10k", "Run, three times a week", 0, [1, 3, 4, 6, 8, 10, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 29, 31, 32, 34], "Mon, Wed, Sat"),
+        goal("pc-10k", "Longest run", 8, 10, "km", "Two weeks to the full ten"),
+        day("pc-10k", "Vienna City Run · 10k", 38, "Rathausplatz, 9:30"),
+      ] },
+      { title: "The plan", emoji: "🗓️", view: "list", defaultKind: "todo", items: [
+        steps("pc-10k", "Week 7", ["Mon: 5k easy", "Wed: 6 × 3 min fast, 2 min slow", "Sat: 8k long and slow", "Stretch 10 minutes after each"]),
+        steps("pc-10k", "Race-day kit", ["Bib pinned the night before", "Shoes you've run 50k in, not new", "Gel at 6k", "Layer to throw away at the start"]),
+        file("pc-10k", "10-week-10k-plan.pdf", 420_000, "Every run, week by week"),
+        quote("pc-10k", "The miracle isn't that I finished. The miracle is that I had the courage to start.", "John Bingham"),
+      ] },
+    ],
+  },
+  {
+    id: "pc-german-daily", name: "German, 10 minutes a day", emoji: "🇩🇪", tone: "#3E67A6", by: "lena",
+    cover: pic("photo-1516550893923-42d28e5677af", 900),
+    description: "From zero to B1 in a year, ten minutes at a time. My streak, my word count and the exam list.",
+    topics: ["german", "language"], saves: 3800, updatedAt: now - 4 * HOUR,
+    stacks: [
+      { title: "Every day", emoji: "🔥", view: "grid", defaultKind: "habit", items: [
+        habit("pc-german-daily", "10 minutes of German", 34, [], "Cards on the tram, one podcast on the way home"),
+        goal("pc-german-daily", "B1 word list", 640, 1200, "words"),
+        day("pc-german-daily", "Goethe-Zertifikat B1", 46, "Goethe-Institut Wien"),
+        fc("pc-german-daily", "die Gewohnheit", "the habit"),
+      ] },
+      { title: "Before the exam", emoji: "📝", view: "list", defaultKind: "todo", items: [
+        steps("pc-german-daily", "Four weeks out", ["One full mock exam a week", "Write 80 words a day, have them corrected", "Speaking: describe a photo for two minutes", "Listen at normal speed, no subtitles", "Sleep before the exam, don't cram"]),
+        file("pc-german-daily", "B1-word-list.pdf", 980_000, "All 1,200, by topic"),
+      ] },
+    ],
+  },
+  {
+    id: "pc-plant-care", name: "Plant care, on a schedule", emoji: "🪴", tone: "#4F7A4F", by: "noah",
+    cover: pic("photo-1598928506311-c55ded91a20c", 900),
+    description: "Fourteen plants, one Sunday routine, nothing dead since March.",
+    topics: ["plants", "home"], saves: 2700, updatedAt: now - DAY,
+    stacks: [
+      { title: "Routine", emoji: "💧", view: "list", defaultKind: "todo", items: [
+        steps("pc-plant-care", "Sunday round", ["Finger in the soil: water only if dry 2 cm down", "Turn every pot a quarter", "Wipe the big leaves", "Check under leaves for bugs", "Feed once a month, spring to autumn"]),
+        habit("pc-plant-care", "Mist the ferns", 9, [11, 15, 19, 23]),
+        palette("pc-plant-care", "Greens I keep", ["#1F3B2C", "#2F5D3A", "#5E8C4F", "#9DBE7A", "#DCE8C4"]),
+        img("pc-plant-care", "photo-1598928506311-c55ded91a20c", "The window shelf"),
       ] },
     ],
   },
@@ -728,7 +870,7 @@ export function suggestCollection(mind: Mind | null, topics: Topic[]) {
 /** One thing, into a collection's top level. Returns the new block id. */
 export function saveItem(m: Mind, item: PublicItem, collectionId: string): { mind: Mind; id: string } {
   const id = newId();
-  const block: Block = { ...asBlock(item, Date.now()), id, ...(item.kind === "todo" ? { done: false } : {}) };
+  const block: Block = { ...asBlock(freshCopy(item), Date.now()), id };
   land(id);
   return { mind: place({ ...m, blocks: { ...m.blocks, [id]: block } }, id, { collectionId }), id };
 }
@@ -737,9 +879,9 @@ export function saveItem(m: Mind, item: PublicItem, collectionId: string): { min
 export function addCollection(m: Mind, pc: PublicCollection): { mind: Mind; id: string } {
   const col: Collection = { ...makeCollection(pc.name, pc.emoji, pc.tone), from: { id: pc.id, by: pc.by }, view: pc.view };
   const blocks = { ...m.blocks };
-  col.items = pc.items.map((item) => {
+  col.items = pc.items.filter((item) => !PRIVATE_KINDS.has(item.kind)).map((item) => {
     const id = newId();
-    blocks[id] = { ...asBlock(item, Date.now()), id };
+    blocks[id] = { ...asBlock(freshCopy(item), Date.now()), id };
     return id;
   });
   land(...col.items);
@@ -778,6 +920,20 @@ export function shapeOf(item: PublicItem): number | null {
   return a?.width && a.height ? a.height / a.width : null;
 }
 export const hasPicture = (item: PublicItem) => !!pictureOf(item) && (item.kind === "image" || item.kind === "book" || item.kind === "video");
+
+/** Never public: money, reminders and messages from a chat are yours alone, even in a collection you publish. */
+const PRIVATE_KINDS = new Set<BlockKind>(["amount", "reminder", "chat"]);
+/** What goes on a wall: anything public but a single to-do, which the collection's page lists instead. */
+export const onWall = (item: PublicItem) => !PRIVATE_KINDS.has(item.kind) && !(item.kind === "todo" && !item.checklist?.length);
+/** Made to be used, not only looked at: a palette, a list, a goal, a habit, a day, a download, a quote. They come in now and then, like words. */
+export const isTool = (item: PublicItem) => ["palette", "todo", "progress", "habit", "date", "file", "quote"].includes(item.kind);
+/** Your own copy, to start from the beginning: the steps unticked, the goal at zero, no days kept yet. */
+export const freshCopy = (item: PublicItem): PublicItem => ({
+  ...item,
+  ...(item.kind === "todo" ? { done: false, checklist: item.checklist?.map((s) => ({ ...s, done: false })) } : {}),
+  ...(item.kind === "progress" ? { value: 0 } : {}),
+  ...(item.kind === "habit" ? { days: [] } : {}),
+});
 
 /** Topics that have something on Explore, the ones you picked first. */
 export function topicsOnExplore(picks: string[]): Topic[] {

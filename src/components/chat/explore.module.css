@@ -796,3 +796,157 @@
 .flashFlip { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border: none; border-radius: var(--r-pill); background: var(--ink); color: var(--bg); font: var(--t-caption1); font-weight: var(--w-emph); cursor: pointer; }
 .flashOver .flashFlip { background: #fff; color: #1a1a1a; }
 .flashFlip:active { transform: scale(.95); }
+
+/* ===========================================================================
+   Things made to be used: palettes, checklists, goals, habits, quotes, days, files.
+   Each on a card tinted with its collection's colour, so the wall stays one wall.
+   =========================================================================== */
+
+.coverPal { display: flex; flex-direction: column; height: 100%; }
+.coverPal > i { flex: 1; display: block; }
+
+/* A palette: bands of colour, then its name on a strip under them. */
+.pal { display: flex; flex-direction: column; border-radius: inherit; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.palBands { display: flex; flex-direction: column; aspect-ratio: 1 / 1.02; }
+.palBands > i { flex: 1; display: block; }
+.palText { display: flex; flex-direction: column; gap: 1px; padding: 9px 11px 10px; text-align: left; }
+.palText b { font-size: 14px; line-height: 18px; font-weight: 650; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palText small { font: var(--t-caption1); color: var(--ink-3); }
+.palBig { box-shadow: none; border-radius: 0; }
+.palBig .palBands { aspect-ratio: auto; height: min(58vh, 440px); }
+.palBig .palBands > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 18px;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: flex-grow 260ms cubic-bezier(.2, .8, .2, 1);
+}
+.palBig .palBands > button:active { flex-grow: 1.25; }
+.palBig .palBands b { display: inline-flex; align-items: center; gap: 5px; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.palBig .palBands small { font: var(--t-footnote); opacity: .75; }
+
+/* The card the rest share: a label, a title, then what it is. */
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 13px 14px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--tone) 11%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent);
+  color: var(--ink);
+  text-align: left;
+}
+.tool > em { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; line-height: 12px; font-style: normal; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--tone) 72%, var(--ink-3)); }
+.tool > em > svg { flex-shrink: 0; }
+.toolTitle { font-size: 16px; line-height: 20px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.toolNote { font: var(--t-caption1); color: var(--ink-2); }
+.toolBig { padding: 22px 20px 24px; gap: 12px; border-radius: 0; box-shadow: none; }
+.toolBig .toolTitle { font-size: 22px; line-height: 27px; }
+.toolBig .toolNote { font: var(--t-footnote); }
+
+/* A checklist: empty circles to tick once it's yours. */
+.listSteps { display: flex; flex-direction: column; gap: 7px; }
+.listSteps > span { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 17px; color: var(--ink); }
+.listSteps i { flex-shrink: 0; width: 15px; height: 15px; margin-top: 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 55%, var(--ink-3)); }
+.listMore { font: var(--t-caption1); font-weight: var(--w-emph); color: color-mix(in srgb, var(--tone) 72%, var(--ink-3)); }
+.toolBig .listSteps { gap: 12px; }
+.toolBig .listSteps > span { font: var(--t-body); }
+.toolBig .listSteps i { width: 22px; height: 22px; margin-top: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone) 55%, var(--ink-3)); }
+
+/* A goal: a ring as far along as its owner is. */
+.ring { position: relative; display: grid; place-items: center; width: 72%; margin: 2px auto 0; aspect-ratio: 1; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ringTrack { fill: none; stroke: color-mix(in srgb, var(--tone) 18%, transparent); stroke-width: 3.4; }
+.ringFill { fill: none; stroke: var(--tone); stroke-width: 3.4; stroke-linecap: round; stroke-dashoffset: 0; }
+.ring > b { font-size: 24px; line-height: 28px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.progNums { font: var(--t-footnote); color: var(--ink-2); text-align: center; }
+.progNums b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.prog .toolNote { text-align: center; }
+.toolBig .ring { width: 46%; margin: 6px auto; }
+.toolBig .ring > b { font-size: 34px; line-height: 40px; }
+.toolBig .progNums { font: var(--t-body); }
+
+/* A habit: five weeks, a square a day. */
+.habitGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.habitGrid > small { font-size: 8.5px; line-height: 10px; font-weight: 600; text-align: center; color: var(--ink-3); }
+.habitGrid > i { display: block; aspect-ratio: 1; border-radius: 3px; background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.habitGrid > i.habitOn { background: var(--tone); }
+.habitGrid > i.habitAhead { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 16%, transparent); }
+.habitFoot { font: var(--t-footnote); color: var(--ink-2); }
+.habitFoot b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.toolBig .habitGrid { gap: 6px; }
+.toolBig .habitGrid > small { font-size: 11px; line-height: 14px; }
+.toolBig .habitGrid > i { border-radius: 6px; }
+.toolBig .habitFoot { font: var(--t-body); }
+
+/* A quote, set like a book page. */
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 14px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  text-align: left;
+}
+.quoteMark { height: 30px; font-family: ui-serif, "New York", Georgia, serif; font-size: 54px; line-height: 58px; color: var(--tone); }
+.quote > b { font-family: ui-serif, "New York", Georgia, serif; font-size: 17px; line-height: 23px; font-weight: 500; text-wrap: pretty; }
+.quote > small { font: var(--t-caption1); color: var(--ink-3); }
+.quote > small::before { content: "— "; }
+.quoteBig { padding: 28px 24px 30px; border-radius: 0; box-shadow: none; }
+.quoteBig .quoteMark { height: 44px; font-size: 80px; line-height: 84px; }
+.quoteBig > b { font-size: 25px; line-height: 33px; }
+.quoteBig > small { font: var(--t-subhead); }
+
+/* A day: a page off a calendar. */
+.cal { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: inherit; background: color-mix(in srgb, var(--tone) 11%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent); color: var(--ink); text-align: left; }
+.calPage { display: flex; flex-direction: column; align-items: center; overflow: hidden; border-radius: 12px; background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.calPage em { align-self: stretch; padding: 4px 0; background: var(--tone); color: #fff; font-size: 11px; line-height: 14px; font-style: normal; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+.calPage b { font-size: 44px; line-height: 50px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.calPage small { padding-bottom: 8px; font: var(--t-caption1); color: var(--ink-3); }
+.calText { display: flex; flex-direction: column; gap: 2px; }
+.calText b { font-size: 14px; line-height: 18px; font-weight: 650; }
+.calText small { font: var(--t-caption1); color: var(--ink-2); }
+.calBig { align-items: center; padding: 28px 20px 24px; border-radius: 0; box-shadow: none; }
+.calBig .calPage { width: 46%; }
+.calBig .calPage em { font-size: 14px; line-height: 20px; padding: 6px 0; }
+.calBig .calPage b { font-size: 72px; line-height: 80px; }
+.calBig .calText { align-items: center; text-align: center; }
+.calBig .calText b { font-size: 20px; line-height: 25px; }
+.calBig .calText small { font: var(--t-footnote); }
+
+/* A file to download. */
+.fileFace { align-items: flex-start; }
+.fileFace .toolTitle { font-size: 14px; line-height: 18px; word-break: break-word; }
+.fileSize { display: inline-flex; align-items: center; gap: 4px; font: var(--t-caption1); font-weight: var(--w-emph); color: color-mix(in srgb, var(--tone) 72%, var(--ink-3)); }
+.toolBig.fileFace { align-items: center; text-align: center; padding: 32px 20px; }
+.toolBig.fileFace .toolTitle { font-size: 20px; line-height: 25px; }
+
+/* A tool on a cover: a small picture of it over its name. */
+.coverTool { justify-content: space-between; gap: 6px; }
+.cvTitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cvRing { position: relative; display: grid; place-items: center; width: 54%; max-width: 92px; aspect-ratio: 1; align-self: center; margin: auto 0; }
+.cvRing svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.cvRing b { font-size: 15px; line-height: 18px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.coverMain .cvRing b { font-size: 22px; line-height: 26px; }
+.cvHabit { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; width: 100%; max-width: 120px; }
+.cvHabit > i { display: block; aspect-ratio: 1; border-radius: 2px; background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.cvHabit > i.habitOn { background: var(--tone); }
+.cvList { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; line-height: 13px; font-weight: 500; color: var(--ink-2); }
+.cvList > span { display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cvList i { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.2px color-mix(in srgb, var(--tone) 60%, var(--ink-3)); }
+.coverMain .cvList { font-size: 13px; line-height: 16px; gap: 6px; }
+.coverMain .cvList i { width: 12px; height: 12px; }
+.cvDay { display: flex; flex-direction: column; align-items: center; width: 56px; overflow: hidden; border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.cvDay em { align-self: stretch; padding: 1px 0; background: var(--tone); color: #fff; font-size: 9px; text-align: center; }
+.cvDay b { font-size: 22px; line-height: 28px; font-weight: 700; }
+.cvQuote { height: 22px; font-family: ui-serif, "New York", Georgia, serif; font-size: 44px; line-height: 44px; color: var(--tone); }

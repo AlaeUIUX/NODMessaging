@@ -2,16 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { initials } from "@/lib/chat/avatar";
+import { dayKey, daysUntil, shiftDays } from "@/lib/chat/mind";
+import { colorName, inkOn } from "@/lib/chat/palette";
 import { Emoji } from "@/lib/chat/emoji";
 import {
-  asBlock, collectionsBy, followersOf, hasPicture, publicCollection, relatedCollections, savesOf, shapeOf,
+  asBlock, collectionsBy, followersOf, hasPicture, isTool, onWall, publicCollection, relatedCollections, savesOf, shapeOf,
   STRANGERS, TOPIC_GROUPS, TOPIC_LABEL, type Geo, type PublicCollection, type PublicItem, type Topic, type WallEntry, type WallThing,
 } from "@/lib/chat/explore";
 import type { FeedEntry, FeedModule, FeedThing, ModuleCard } from "@/lib/chat/feed";
 import { userById } from "@/lib/chat/store";
 import type { AvatarTone } from "@/lib/chat/types";
 import Avatar from "./Avatar";
-import { IconBack, IconBook, IconCheck, IconChevron, IconLink, IconLocation, IconMore, IconPlay, IconPlus, IconRetry, IconShare, IconSparkles } from "./Icons";
+import FileTypeIcon from "./FileTypeIcon";
+import { IconBack, IconBook, IconChart, IconCheck, IconChecklist, IconChevron, IconDownload, IconLink, IconLocation, IconMore, IconPlay, IconPlus, IconRetry, IconShare, IconSparkles } from "./Icons";
+import { fileSize } from "./Media";
 import { BlockView, KIND_LABEL } from "./MindBlocks";
 import { Sheet } from "./ui";
 import { useGlide } from "./useGlide";
@@ -191,10 +195,154 @@ function NoteFace({ item }: { item: PublicItem }) {
   );
 }
 
+/* ---- things made to be used: each shows what it's for at a glance, and how its owner keeps it ---- */
+
+/** A palette, the way Coolors shows one: its colours as bands, tall enough to judge. Big, each band says its hex, and a tap copies it. */
+function PaletteFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  const [copied, setCopied] = useState<number | null>(null);
+  const colors = item.colors ?? [];
+  const copy = (i: number, hex: string) => {
+    void navigator.clipboard?.writeText(hex).catch(() => {});
+    setCopied(i);
+    window.setTimeout(() => setCopied((c) => (c === i ? null : c)), 1400);
+  };
+  return (
+    <span className={`${x.pal} ${big ? x.palBig : ""}`}>
+      <span className={x.palBands}>
+        {colors.map((c, i) => big ? (
+          <button key={`${i}${c}`} style={{ background: c, color: inkOn(c) }} onClick={() => copy(i, c)} aria-label={`Copy ${colorName(c)}, ${c}`}>
+            <b>{copied === i ? <><IconCheck size={13} /> Copied</> : c.replace("#", "")}</b>
+            <small>{colorName(c)}</small>
+          </button>
+        ) : <i key={`${i}${c}`} style={{ background: c }} />)}
+      </span>
+      {!big && <span className={x.palText}><b>{item.title}</b><small>{colors.length} colours</small></span>}
+    </span>
+  );
+}
+
+/** A checklist: the steps to work through, none ticked: it's someone's list for you to copy. */
+function ChecklistFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  const list = item.checklist ?? [];
+  const shown = big ? list : list.slice(0, 5);
+  return (
+    <span className={`${x.tool} ${x.list} ${big ? x.toolBig : ""}`}>
+      <em><IconChecklist size={12} /> Checklist · {list.length} steps</em>
+      <b className={x.toolTitle}>{item.title}</b>
+      <span className={x.listSteps}>
+        {shown.map((s) => <span key={s.id}><i aria-hidden="true" />{s.text}</span>)}
+      </span>
+      {list.length > shown.length && <small className={x.listMore}>+{list.length - shown.length} more</small>}
+    </span>
+  );
+}
+
+/** A goal: a ring filled as far as its owner has got, and the numbers under it. */
+function ProgressFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  const total = Math.max(1, item.total ?? 1);
+  const value = Math.min(total, Math.max(0, item.value ?? 0));
+  const pct = Math.round((value / total) * 100);
+  const r = 15.9155; // a circle 100 round
+  return (
+    <span className={`${x.tool} ${x.prog} ${big ? x.toolBig : ""}`}>
+      <em><IconChart size={12} /> Goal</em>
+      <b className={x.toolTitle}>{item.title}</b>
+      <span className={x.ring}>
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r={r} className={x.ringTrack} />
+          <circle cx="18" cy="18" r={r} className={x.ringFill} strokeDasharray={`${pct} ${100 - pct}`} />
+        </svg>
+        <b>{pct}%</b>
+      </span>
+      <span className={x.progNums}><b>{value.toLocaleString()}</b> of {total.toLocaleString()} {item.unit}</span>
+      {item.note && <small className={x.toolNote}>{item.note}</small>}
+    </span>
+  );
+}
+
+/** A habit: its last five weeks, a square a day (Monday first), and the streak it's on. */
+function HabitFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  const kept = new Set(item.days ?? []);
+  // Five whole weeks ending with this one, so the columns are weekdays.
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const sinceMonday = (today.getDay() + 6) % 7;
+  const start = shiftDays(today.getTime(), -(28 + sinceMonday));
+  const cells = Array.from({ length: 35 }, (_, i) => shiftDays(start, i));
+  let streak = 0;
+  for (let back = kept.has(dayKey(today.getTime())) ? 0 : 1; kept.has(dayKey(shiftDays(today.getTime(), -back))); back++) streak++;
+  const perWeek = Math.round((kept.size / 5) * 10) / 10;
+  return (
+    <span className={`${x.tool} ${x.habit} ${big ? x.toolBig : ""}`}>
+      <em><IconRetry size={12} /> Habit</em>
+      <b className={x.toolTitle}>{item.title}</b>
+      <span className={x.habitGrid} aria-label={`${kept.size} of the last 35 days`}>
+        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <small key={`h${i}`}>{d}</small>)}
+        {cells.map((t) => {
+          const k = dayKey(t);
+          return <i key={k} className={`${kept.has(k) ? x.habitOn : ""} ${t > today.getTime() ? x.habitAhead : ""}`} />;
+        })}
+      </span>
+      <span className={x.habitFoot}>
+        {streak > 1 ? <><b>{streak}</b> days in a row</> : <><b>{perWeek}</b> times a week</>}
+      </span>
+      {big && item.note && <small className={x.toolNote}>{item.note}</small>}
+    </span>
+  );
+}
+
+/** A quote, set like a page from a book: the words in a serif, who said it under them. */
+function QuoteFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  return (
+    <span className={`${x.quote} ${big ? x.quoteBig : ""}`}>
+      <span aria-hidden="true" className={x.quoteMark}>“</span>
+      <b>{item.title}</b>
+      {item.body && <small>{item.body}</small>}
+    </span>
+  );
+}
+
+/** A day worth keeping: a calendar page, and how far off it is. */
+function DateFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  const d = new Date(item.at ?? 0);
+  const n = daysUntil(item.at ?? 0);
+  return (
+    <span className={`${x.cal} ${big ? x.calBig : ""}`}>
+      <span className={x.calPage}>
+        <em>{d.toLocaleDateString(undefined, { month: "short" })}</em>
+        <b>{d.getDate()}</b>
+        <small>{d.toLocaleDateString(undefined, { weekday: "long" })}</small>
+      </span>
+      <span className={x.calText}>
+        <b>{item.title}</b>
+        <small>{n === 0 ? "Today" : n > 0 ? `In ${n} day${n === 1 ? "" : "s"}` : `${-n} days ago`}{item.note ? ` · ${item.note}` : ""}</small>
+      </span>
+    </span>
+  );
+}
+
+/** Something to download: what kind of file, what's in it, how big. */
+function FileFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  return (
+    <span className={`${x.tool} ${x.fileFace} ${big ? x.toolBig : ""}`}>
+      <FileTypeIcon name={item.title} size={big ? 64 : 40} />
+      <b className={x.toolTitle}>{item.title}</b>
+      {item.note && <small className={x.toolNote}>{item.note}</small>}
+      <span className={x.fileSize}><IconDownload size={12} /> {item.size ? fileSize(item.size) : "File"}</span>
+    </span>
+  );
+}
+
 /** A thing's face, the way its kind looks: on the wall, or big on its own page. */
 export function ThingFace({ item, big }: { item: PublicItem; big?: boolean }) {
   if (item.kind === "book") return <BookFace item={item} big={big} />;
   if (item.kind === "link") return <LinkFace item={item} big={big} />;
+  if (item.kind === "palette") return <PaletteFace item={item} big={big} />;
+  if (item.kind === "todo" && item.checklist?.length) return <ChecklistFace item={item} big={big} />;
+  if (item.kind === "progress") return <ProgressFace item={item} big={big} />;
+  if (item.kind === "habit") return <HabitFace item={item} big={big} />;
+  if (item.kind === "quote") return <QuoteFace item={item} big={big} />;
+  if (item.kind === "date") return <DateFace item={item} big={big} />;
+  if (item.kind === "file") return <FileFace item={item} big={big} />;
   const src = hasPicture(item) ? pictureOf(item) : null;
   const shape = shapeOf(item);
   if (src) return (
@@ -224,6 +372,13 @@ function heightOf(item: PublicItem) {
   if (item.kind === "link") return (item.image ? Math.min(shapeOf(item) ?? 0.75, 1.25) : 0.62) + (item.note ? 0.5 : 0.36);
   if (hasPicture(item)) return shapeOf(item) ?? 1.3;
   if (item.kind === "flashcard") return 0.8;
+  if (item.kind === "palette") return 1.3;
+  if (item.kind === "todo") return 0.5 + 0.22 * Math.min(5, item.checklist?.length ?? 0) + ((item.checklist?.length ?? 0) > 5 ? 0.14 : 0);
+  if (item.kind === "progress") return 1.45 + (item.note ? 0.14 : 0);
+  if (item.kind === "habit") return 1.32;
+  if (item.kind === "quote") return 0.5 + Math.min(1, item.title.length / 120);
+  if (item.kind === "date") return 1.15;
+  if (item.kind === "file") return 0.95 + (item.note ? 0.2 : 0);
   return 0.95;
 }
 
@@ -266,6 +421,36 @@ export function ThingTile({ item, from, saved, showFrom = false, grow, grown, le
   );
 }
 
+/** A tool on a cover: a small picture of what it is (a ring, a streak, a list, a day) over its name. */
+function CoverTool({ item }: { item: PublicItem }) {
+  const pct = Math.round(((item.value ?? 0) / Math.max(1, item.total ?? 1)) * 100);
+  const kept = new Set(item.days ?? []);
+  const art = item.kind === "progress" ? (
+    <span className={x.cvRing}>
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="15.9155" className={x.ringTrack} />
+        <circle cx="18" cy="18" r="15.9155" className={x.ringFill} strokeDasharray={`${pct} ${100 - pct}`} />
+      </svg>
+      <b>{pct}%</b>
+    </span>
+  ) : item.kind === "habit" ? (
+    <span className={x.cvHabit}>{Array.from({ length: 21 }, (_, k) => <i key={k} className={kept.has(dayKey(shiftDays(new Date().getTime(), k - 20))) ? x.habitOn : ""} />)}</span>
+  ) : item.kind === "todo" ? (
+    <span className={x.cvList}>{(item.checklist ?? []).slice(0, 3).map((st) => <span key={st.id}><i />{st.text}</span>)}</span>
+  ) : item.kind === "date" ? (
+    <span className={x.cvDay}><em>{new Date(item.at ?? 0).toLocaleDateString(undefined, { month: "short" })}</em><b>{new Date(item.at ?? 0).getDate()}</b></span>
+  ) : item.kind === "file" ? (
+    <FileTypeIcon name={item.title} size={30} />
+  ) : <span className={x.cvQuote} aria-hidden="true">“</span>;
+  return (
+    <span className={`${x.coverWord} ${x.coverTool}`}>
+      {art}
+      <em>{KIND_LABEL[item.kind === "todo" ? "todo" : item.kind]}</em>
+      <span className={x.cvTitle}>{item.title}</span>
+    </span>
+  );
+}
+
 /**
  * A collection's cover: its best picture large, two more beside it, and how
  * many more there are, like a board on Pinterest. Words stand in where it has no pictures.
@@ -273,7 +458,8 @@ export function ThingTile({ item, from, saved, showFrom = false, grow, grown, le
 export function Cover({ pc }: { pc: PublicCollection }) {
   const pics = pc.items.filter((i) => (hasPicture(i) && i.kind !== "book") || (i.kind === "link" && !!i.image));
   const books = pc.items.filter((i) => i.kind === "book");
-  const rest = pc.items.filter((i) => !hasPicture(i) && i.kind !== "todo" && !(i.kind === "link" && i.image));
+  const rest = pc.items.filter((i) => !hasPicture(i) && onWall(i) && !(i.kind === "link" && i.image))
+    .sort((a, b) => Number(b.kind === "palette") - Number(a.kind === "palette"));
   const cells = [...pics, ...books, ...rest].slice(0, 3);
   const more = pc.items.length - cells.length;
   const cell = (i: PublicItem | undefined, k: number) => {
@@ -287,6 +473,8 @@ export function Cover({ pc }: { pc: PublicCollection }) {
       return <img key={i.id} src={pictureOf(i)!} alt="" loading="lazy" draggable={false} />;
     }
     if (i.kind === "link" && i.geo) return <span key={i.id} className={x.coverMap}><MapPreview geo={i.geo} /></span>;
+    if (i.kind === "palette") return <span key={i.id} className={x.coverPal}>{i.colors?.map((c, k) => <i key={k} style={{ background: c }} />)}</span>;
+    if (isTool(i)) return <CoverTool key={i.id} item={i} />;
     return <span key={i.id} className={x.coverWord}><em>{KIND_LABEL[i.kind]}</em>{i.title}</span>;
   };
   return (
@@ -692,10 +880,10 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
   const own = pc.by === nav.me;
   const added = nav.added(pc.id);
   const tags = [...new Set(pc.items.flatMap((i) => i.tags ?? []))];
-  const shown = pc.items.filter((i) => i.kind !== "todo" || !tag).filter((i) => !tag || (i.tags ?? []).includes(tag));
-  const todos = pc.items.filter((i) => i.kind === "todo");
+  const shown = pc.items.filter(onWall).filter((i) => !tag || (i.tags ?? []).includes(tag));
+  const todos = pc.items.filter((i) => i.kind === "todo" && !i.checklist?.length);
   const related = relatedCollections(pc, 8);
-  const entries: WallEntry[] = shown.filter((i) => i.kind !== "todo").map((item) => ({ kind: "thing", item, collection: pc }));
+  const entries: WallEntry[] = shown.map((item) => ({ kind: "thing", item, collection: pc }));
   return (
     <Page
       title={pc.name}
@@ -763,12 +951,19 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
  * where it comes from, then an endless wall of more like it, so one leads to many.
  */
 export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: PublicItem; from: PublicCollection; why?: string; nav: ExploreNav; leaving: boolean; holdThing?: (t: WallThing) => Record<string, unknown> }) {
-  const plain = !hasPicture(item) && item.kind !== "link";
+  const plain = !hasPicture(item) && item.kind !== "link" && !isTool(item);
+  const owner = creator(from.by).name.split(" ")[0];
+  // Things kept over time are shown as their owner has them; yours starts from the beginning.
+  const startsFresh = item.kind === "progress" ? `${owner} is ${(item.value ?? 0).toLocaleString()} of ${(item.total ?? 0).toLocaleString()} ${item.unit ?? ""} in. Yours starts at 0.`
+    : item.kind === "habit" ? `${owner}'s last five weeks. Yours starts today.`
+      : item.kind === "todo" ? "Save it and tick the steps off in your Mind."
+        : item.kind === "palette" ? "Tap a colour to copy its hex."
+          : null;
   const saved = nav.savedTo(item.id);
   const own = from.by === nav.me;
   const into = nav.suggest(from);
   const fans = STRANGERS.filter((s) => s.id !== from.by).slice(0, 3);
-  const words = item.kind === "flashcard" ? item.back : item.body ?? item.note;
+  const words = item.kind === "flashcard" ? item.back : item.kind === "quote" ? null : item.body ?? item.note;
   return (
     <Page
       title={item.title || KIND_LABEL[item.kind]}
@@ -798,8 +993,9 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
       </div>
 
       <div className={x.thingText}>
-        {item.title && <b>{item.title}</b>}
+        {item.title && item.kind !== "quote" && <b>{item.title}</b>}
         {words && <p>{words}</p>}
+        {startsFresh && <span className={x.thingMeta}><IconSparkles size={13} /> {startsFresh}</span>}
         {item.kind === "book" && item.source && <span className={x.thingMeta}><IconBook size={13} /> by {item.source}</span>}
         {item.kind === "link" && (
           <span className={x.thingMeta}>
