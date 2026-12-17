@@ -19,7 +19,7 @@ const BONE = `<Bone w="60%" h={16} />
 
 const ROWS = `<RowSkeleton rows={3} />`;
 const FOLDERS = `<FolderSkeleton count={mind.collections.length || 6} />`;
-const EXPLORE = `{load.state === "loading" && <ExploreSkeleton />}`;
+const EXPLORE = `{load.state === "loading" && <ExploreSkeleton fill />}`;
 const BOOKS = `{loading && <BookSkeleton />}`;
 const VIDEO = `{!read && <VideoSkeleton />}`;
 const SHARED = `if (load.state === "loading") return <SharedSkeleton />`;
@@ -50,7 +50,7 @@ export default function SkeletonPage() {
       </Section>
 
       <Section title="Explore">
-        <p>The top pick, then a heading and a shelf of cards, twice.</p>
+        <p>The wall itself: two columns of square tiles 6px apart, a shelf of collection cards where the feed’s first row goes, then the columns again. In Explore, <code>fill</code> runs it edge to edge and down past the bottom of the screen.</p>
         <Preview code={EXPLORE} minHeight={560} align="start"><SkeletonOf kind="explore" /></Preview>
       </Section>
 
@@ -90,10 +90,12 @@ export default function SkeletonPage() {
           ["h", "number | string", "—", "Height."],
           ["r", "number | string", "var(--r-xs)", "Corner radius. 999 for a pill."],
           ["className", "string", "—", "Extra class, for placing it."],
+          ["style", "CSSProperties", "—", "Extra styles, such as an aspect-ratio for a tile."],
         ]} />
         <ApiTable name="RowSkeleton" props={[["rows", "number", "4", "How many rows."]]} />
         <ApiTable name="FolderSkeleton" props={[["count", "number", "6", "How many collection cards: as many as last time."]]} />
-        <p>ExploreSkeleton, BookSkeleton, VideoSkeleton and SharedSkeleton take no props.</p>
+        <ApiTable name="ExploreSkeleton" props={[["fill", "boolean", "false", "Edge to edge and down to the bottom of Explore’s scroller. Off, it shows a few rows."]]} />
+        <p>BookSkeleton, VideoSkeleton and SharedSkeleton take no props.</p>
       </Section>
     </>
   );

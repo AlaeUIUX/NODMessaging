@@ -23,7 +23,7 @@ import {
 } from "./ExplorePages";
 import { GroupBanner } from "./Groups";
 import { IconBookmark, IconCheck, IconClose, IconFolder, IconOpen, IconSearch, IconShare, IconSparkles, IconUserGroup } from "./Icons";
-import { ExploreSkeleton, LoadFailed, RowSkeleton, useFirstLoad, useSettled } from "./Loading";
+import { ChipSkeleton, ExploreSkeleton, LoadFailed, RowSkeleton, useFirstLoad, useSettled } from "./Loading";
 import Logo from "./Logo";
 import { BlockView, KIND_LABEL } from "./MindBlocks";
 import { HoldMenu, useHoldMenu, type HoldAction } from "./MindHold";
@@ -412,7 +412,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     <>
       <div className={`${x.exHome} ${top.scrolled ? x.isScrolled : ""} ${top.folded ? x.isFolded : ""} ${chipsAway ? x.isChipsAway : ""} ${q ? x.isSearching : ""}`}>
         <div ref={scrollRef} className={x.exScroller} data-scroll-root onScroll={onScroll}>
-          {load.state === "loading" ? <ExploreSkeleton />
+          {load.state === "loading" ? <ExploreSkeleton fill />
             : load.state === "failed" ? <LoadFailed what="Explore" onRetry={load.retry} />
             : <>
           {found && searching.state === "loading" ? <RowSkeleton />
@@ -445,7 +445,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
                 {chip === "following" ? "Follow people from their collections to see what they make here." : `Nothing about ${chip === "foryou" ? "this" : TOPIC_LABEL[chip]} yet.`}
               </p>
             )
-          ) : <ExploreSkeleton />}
+          ) : <ExploreSkeleton fill />}
           </>}
         </div>
 
@@ -481,6 +481,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
               </DragScroll>
             </div>
           )}
+          {!q && load.state === "loading" && <div className={x.chipBar}><ChipSkeleton /></div>}
         </header>
       </div>
 

@@ -121,8 +121,8 @@ export function ProgressRing({ value, size = 44 }: { value: number; size?: numbe
 }
 
 /** One grey shape that shimmers while something loads. */
-export function Bone({ w, h, r, className }: { w?: number | string; h?: number | string; r?: number | string; className?: string }) {
-  return <i className={`${l.bone} ${className ?? ""}`} style={{ width: w, height: h, borderRadius: r }} aria-hidden="true" />;
+export function Bone({ w, h, r, className, style }: { w?: number | string; h?: number | string; r?: number | string; className?: string; style?: React.CSSProperties }) {
+  return <i className={`${l.bone} ${className ?? ""}`} style={{ ...style, width: w, height: h, borderRadius: r }} aria-hidden="true" />;
 }
 
 /** In place of something that couldn't load ("your Mind", "Books"), not a toast: there's nothing behind it to look at. */
@@ -244,20 +244,72 @@ export function RowSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-/** Explore while it loads: the top pick, a heading and a shelf of cards. */
-export function ExploreSkeleton() {
+/**
+ * Tile shapes (width / height) for the skeleton wall: the mix of tall and wide
+ * the feed has. The first two in each column add up the same, so the run above
+ * the shelf ends flush, as the feed's does above a row.
+ */
+const WALL_SHAPES = [
+  ["4/3", "4/3", "3/4", "4/3", "4/5", "2/3", "1/1"],
+  ["6/5", "3/2", "4/5", "1/1", "3/4", "1/1", "4/5"],
+];
+
+/** Two columns of square tiles, 6px apart, like the feed's wall. */
+function WallBones({ from, to }: { from: number; to: number }) {
+  return (
+    <span className={l.exWall}>
+      {WALL_SHAPES.map((col, k) => (
+        <span key={k} className={l.exCol}>
+          {col.slice(from, to).map((ratio, i) => <Bone key={i} r={0} className={l.exTile} style={{ aspectRatio: ratio }} />)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Explore while it loads: the wall itself. Two columns of tiles, a shelf of
+ * collections across it where the feed's first row goes, then the columns
+ * again, on to the bottom of the screen.
+ *
+ * `fill`: in Explore's own scroller, edge to edge as the feed is and down to
+ * the bottom of the screen. Without it (a docs demo), a few rows of it.
+ */
+export function ExploreSkeleton({ fill = false }: { fill?: boolean }) {
   const wait = useShown();
   return (
-    <div className={`${l.explore} ${wait}`} aria-label="Loading Explore" role="status">
-      <span className={l.hero}>
-        <Bone h={168} r={0} className={l.heroCover} />
-        <span className={l.heroBody}><Bone w="62%" h={20} /><Bone w="88%" h={12} /><Bone w="70%" h={12} /><Bone w={110} h={32} r={999} className={l.heroPill} /></span>
+    <div className={`${l.explore} ${fill ? l.exploreFill : ""} ${wait}`} aria-label="Loading Explore" role="status">
+      <WallBones from={0} to={2} />
+      <span className={l.exShelf}>
+        <span className={l.exShelfHead}><Bone w={168} h={17} /><Bone w={96} h={12} /></span>
+        <span className={l.exShelfRow}>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={l.exCard}>
+              <Bone r={12} className={l.exCardPics} />
+              <Bone w="78%" h={13} />
+              <Bone w="52%" h={10} />
+            </span>
+          ))}
+        </span>
       </span>
-      <span className={l.heading}><Bone w={150} h={18} /><Bone w={44} h={14} /></span>
-      <span className={l.strip}>{[0, 1, 2].map((i) => <Bone key={i} w={112} h={112} r={16} />)}</span>
-      <span className={l.heading}><Bone w={120} h={18} /></span>
-      <span className={l.strip}>{[0, 1, 2].map((i) => <Bone key={i} w={112} h={112} r={16} />)}</span>
+      <WallBones from={2} to={7} />
     </div>
+  );
+}
+
+/**
+ * Explore's chip row while it loads: For you and Following, the rule, then
+ * topics, as pills the chips' size, so the wall below doesn't sit under a gap.
+ */
+export function ChipSkeleton() {
+  const wait = useShown();
+  return (
+    <span className={`${l.chipBones} ${wait}`} aria-hidden="true">
+      <Bone w={74} h={34} r={999} />
+      <Bone w={92} h={34} r={999} />
+      <i className={l.chipRule} />
+      {[80, 132, 108].map((w) => <Bone key={w} w={w} h={34} r={999} />)}
+    </span>
   );
 }
 
