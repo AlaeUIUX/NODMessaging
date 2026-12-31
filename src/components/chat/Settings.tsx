@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSay } from "@/lib/chat/words";
+import { useBlocked } from "@/lib/chat/safety";
 import { chatIdentity, initials } from "@/lib/chat/avatar";
 import {
   accountIds, LANGUAGES, readThemePref, removeAccount, requestTheme, resetDemoData, usePrefs, type ThemePref,
@@ -14,12 +16,13 @@ import { useChat, userById } from "@/lib/chat/store";
 import type { AvatarTone } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import {
-  IconBack, IconBell, IconBellOff, IconCamera, IconCheck, IconChevron, IconContacts, IconGlobe, IconHelp, IconImage,
+  IconBack, IconBell, IconBellOff, IconCamera, IconCheck, IconChevron, IconChevronDown, IconContacts, IconGlobe, IconHelp, IconImage,
   IconInfo, IconKeyboard, IconLocation, IconLock, IconLogout, IconMic, IconPalette, IconPlus, IconShare, IconShield, IconStorage,
   IconWallet,
 } from "./Icons";
 import Logo from "./Logo";
 import { AvatarPicker, ProfileFields, profileReady, type ProfileDraft } from "./Profile";
+import { BlockedPage, DeleteAccountPage, LegalPage, type LegalId } from "./Safety";
 import StatusBar from "./StatusBar";
 import { getPermission, PermissionAlert, Segmented, setPermission, Sheet, Toggle, useNow, type PermissionKind } from "./ui";
 import styles from "./chat.module.css";
@@ -31,7 +34,7 @@ import s from "./account.module.css";
  * group pushes in as its own page, the way a chat does.
  */
 
-type Page = "profile" | "notifications" | "privacy" | "chats" | "language" | "currency" | "storage" | "about";
+type Page = "profile" | "notifications" | "privacy" | "chats" | "language" | "currency" | "storage" | "about" | "blocked" | "deleteAccount" | LegalId;
 
 /**
  * A settings row's icon. Neutral, the way WhatsApp's settings are: a plain line icon in the text
@@ -45,14 +48,15 @@ export function Tile({ tone, children }: { tone: AvatarTone | "accent" | "danger
 export function Row({ icon, title, sub, value, onClick, trailing, danger }: {
   icon?: React.ReactNode; title: string; sub?: string; value?: string; onClick?: () => void; trailing?: React.ReactNode; danger?: boolean;
 }) {
+  const say = useSay();
   const inner = (
     <>
       {icon}
       <span className={s.rowText}>
-        <b className={danger ? s.danger : undefined}>{title}</b>
-        {sub && <small>{sub}</small>}
+        <b className={danger ? s.danger : undefined}>{say(title)}</b>
+        {sub && <small>{say(sub)}</small>}
       </span>
-      {value && <span className={s.rowValue}>{value}</span>}
+      {value && <span className={s.rowValue}>{say(value)}</span>}
       {trailing ?? (onClick ? <IconChevron size={14} /> : null)}
     </>
   );
@@ -62,23 +66,25 @@ export function Row({ icon, title, sub, value, onClick, trailing, danger }: {
 }
 
 export function Group({ label, note, children }: { label?: string; note?: string; children: React.ReactNode }) {
+  const say = useSay();
   return (
     <section className={s.group}>
-      {label && <p className={s.groupLabel}>{label}</p>}
+      {label && <p className={s.groupLabel}>{say(label)}</p>}
       <div className={s.groupBody}>{children}</div>
-      {note && <p className={s.groupNote}>{note}</p>}
+      {note && <p className={s.groupNote}>{say(note)}</p>}
     </section>
   );
 }
 
 /** A page that slides in over Settings, with Back and an optional action. */
 export function SubPage({ title, onBack, action, children, leaving }: { title: string; onBack: () => void; action?: React.ReactNode; children: React.ReactNode; leaving?: boolean }) {
+  const say = useSay();
   return (
     <div className={`${styles.screen} ${styles.chatScreen} ${s.settings} ${s.subPage} ${leaving ? styles.leaving : ""}`}>
       <StatusBar />
       <header className={s.bar}>
         <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back"><IconBack /></button>
-        <h2>{title}</h2>
+        <h2>{say(title)}</h2>
         <span className={s.barAction}>{action}</span>
       </header>
       <div className={s.scroll}>{children}</div>
@@ -108,6 +114,13 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
   const { me, setMe } = useChat();
   const user = userById(me);
   const [page, setPage] = useState<{ id: Page; leaving: boolean } | null>(null);
+  // A page opened from another one (Privacy › Blocked people) slides over it, and Back returns there.
+  const [deeper, setDeeper] = useState<{ id: Page; leaving: boolean } | null>(null);
+  const openDeeper = (id: Page) => setDeeper({ id, leaving: false });
+  const closeDeeper = () => {
+    setDeeper((p) => (p ? { ...p, leaving: true } : p));
+    setTimeout(() => setDeeper((p) => (p?.leaving ? null : p)), 220);
+  };
   const [sheet, setSheet] = useState<"logout" | "logoutAll" | "help" | null>(null);
   const [prefs] = usePrefs(me);
   const accounts = accountIds();
@@ -117,6 +130,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
     setTimeout(() => setPage((p) => (p?.leaving ? null : p)), 220);
   };
   const theme = readThemePref();
+  const say = useSay();
 
   const switchTo = (id: string) => {
     setMe(id);
@@ -144,12 +158,14 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
       <StatusBar />
       <header className={s.bar}>
         <button className={`${styles.iconBtn} ${styles.glass}`} onClick={onBack} aria-label="Back to chats"><IconBack /></button>
-        <h2>Settings</h2>
+        <h2>{say("Settings")}</h2>
         <span className={s.barAction} />
       </header>
 
       <div className={s.scroll}>
-        <button className={s.profileCard} onClick={() => open("profile")}>
+        {/* One button for the whole card (like iOS's Apple Account row), named so VoiceOver says
+            "Edit profile" first instead of reading the Edit pill as loose text (E2E 2.2.6). */}
+        <button className={s.profileCard} onClick={() => open("profile")} aria-label={`Edit profile, ${user.fullName}${user.username ? `, @${user.username}` : ""}`}>
           <Avatar glyph={initials(user.fullName)} tone={user.tone} photo={user.photo} size={64} shape="circle" />
           <span className={s.rowText}>
             <b className={s.profileName}>{user.fullName}</b>
@@ -157,7 +173,7 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
             {user.bio && <small className={s.bio}>{user.bio}</small>}
             {user.phone && user.fullName === formatPhone(user.phone) && <small className={s.bio}>Add a photo, a name and a username</small>}
           </span>
-          <span className={s.editPill}>Edit</span>
+          <span className={s.editPill} aria-hidden="true">Edit</span>
         </button>
 
         <Group label="Identities on this device" note="Each identity has its own chats, Mind and settings. Switch any time.">
@@ -216,12 +232,15 @@ export default function Settings({ leaving, onBack, onAddIdentity, onInvite, onT
 
       {page?.id === "profile" && <ProfilePage leaving={page.leaving} onBack={close} onSaved={() => { close(); onToast("Profile updated"); }} />}
       {page?.id === "notifications" && <NotificationsPage leaving={page.leaving} onBack={close} />}
-      {page?.id === "privacy" && <PrivacyPage leaving={page.leaving} onBack={close} onToast={onToast} />}
+      {page?.id === "privacy" && <PrivacyPage leaving={page.leaving} onBack={close} onToast={onToast} onOpen={openDeeper} />}
       {page?.id === "chats" && <ChatsPage leaving={page.leaving} onBack={close} />}
       {page?.id === "language" && <LanguagePage leaving={page.leaving} onBack={close} />}
       {page?.id === "currency" && <CurrencyPage leaving={page.leaving} onBack={close} />}
       {page?.id === "storage" && <StoragePage leaving={page.leaving} onBack={close} onToast={onToast} />}
-      {page?.id === "about" && <AboutPage leaving={page.leaving} onBack={close} />}
+      {page?.id === "about" && <AboutPage leaving={page.leaving} onBack={close} onOpen={openDeeper} />}
+      {deeper?.id === "blocked" && <BlockedPage leaving={deeper.leaving} onBack={closeDeeper} onToast={onToast} />}
+      {deeper?.id === "deleteAccount" && <DeleteAccountPage leaving={deeper.leaving} onBack={closeDeeper} onToast={(t) => { onToast(t); onBack(); }} />}
+      {(deeper?.id === "terms" || deeper?.id === "privacy" || deeper?.id === "licences") && <LegalPage id={deeper.id} leaving={deeper.leaving} onBack={closeDeeper} />}
 
       {sheet === "logout" && (
         <Sheet title="Log out" onClose={() => setSheet(null)}>
@@ -359,8 +378,9 @@ const PERMS: { kind: PermissionKind; label: string; icon: React.ReactNode; tone:
   { kind: "location", label: "Location", icon: <IconLocation size={16} />, tone: "denim" },
 ];
 
-function PrivacyPage({ leaving, onBack, onToast }: { leaving: boolean; onBack: () => void; onToast: (t: string) => void }) {
+function PrivacyPage({ leaving, onBack, onToast, onOpen }: { leaving: boolean; onBack: () => void; onToast: (t: string) => void; onOpen: (id: Page) => void }) {
   const { me } = useChat();
+  const blocked = Object.keys(useBlocked(me)).length;
   const [prefs, set] = usePrefs(me);
   const [, bump] = useState(0);
   // The phone only asks once: after that, a permission changes in its Settings app, which this stands in for.
@@ -377,6 +397,9 @@ function PrivacyPage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
       <Group label="Who can invite me to groups" note={prefs.spaceInvites === "everyone" ? "Anyone can invite you to a group. You choose whether to join." : "Nobody can invite you to a group. You can still join with an invite link."}>
         <div className={s.segRow}><Segmented value={prefs.spaceInvites} options={[{ id: "everyone", label: "Everyone" }, { id: "nobody", label: "Nobody" }]} onChange={(v) => set({ spaceInvites: v })} /></div>
       </Group>
+      <Group>
+        <Row title="Blocked people" value={blocked ? String(blocked) : "Nobody"} onClick={() => onOpen("blocked")} />
+      </Group>
       <Group label="App permissions" note="What you allowed when nod asked. Your phone lets nod ask only once, so you change these in your phone’s Settings.">
         {PERMS.map((p) => {
           const st = getPermission(p.kind);
@@ -390,6 +413,10 @@ function PrivacyPage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
             />
           );
         })}
+      </Group>
+      <Group>
+        <Row title="Privacy policy" onClick={() => onOpen("privacy")} />
+        <Row title="Delete account" danger onClick={() => onOpen("deleteAccount")} />
       </Group>
       {system && (
         <Sheet title="Settings" onClose={() => setSystem(null)}>
@@ -417,6 +444,7 @@ function ChatsPage({ leaving, onBack }: { leaving: boolean; onBack: () => void }
   const [prefs, set] = usePrefs(me);
   const [theme, setTheme] = useState<ThemePref>(readThemePref);
   const pick = (t: ThemePref) => { setTheme(t); requestTheme(t); };
+  const say = useSay();
   return (
     <SubPage title="Chats & appearance" onBack={onBack} leaving={leaving}>
       <Group label="Appearance">
@@ -424,7 +452,7 @@ function ChatsPage({ leaving, onBack }: { leaving: boolean; onBack: () => void }
           {([["light", "Light"], ["dark", "Dark"], ["system", "Automatic"]] as const).map(([id, label]) => (
             <button key={id} role="radio" aria-checked={theme === id} className={`${s.themeCard} ${theme === id ? s.themeOn : ""}`} onClick={() => pick(id)}>
               <span className={`${s.themePreview} ${s[`theme_${id}`]}`} aria-hidden="true"><i /><i /><i /></span>
-              <b>{label}</b>
+              <b>{say(label)}</b>
             </button>
           ))}
         </div>
@@ -441,7 +469,7 @@ function LanguagePage({ leaving, onBack }: { leaving: boolean; onBack: () => voi
   const [prefs, set] = usePrefs(me);
   return (
     <SubPage title="Language" onBack={onBack} leaving={leaving}>
-      <Group note="nod is in English for now. Your choice is kept for when translations arrive.">
+      <Group note="Arabic turns the whole app around to read from the right, with its main screens in Arabic. The other languages show in English until they’re translated.">
         {LANGUAGES.map((l) => (
           <Row
             key={l.id}
@@ -461,7 +489,7 @@ function CurrencyPage({ leaving, onBack }: { leaving: boolean; onBack: () => voi
   const [prefs, set] = usePrefs(me);
   return (
     <SubPage title="Currency" onBack={onBack} leaving={leaving}>
-      <Group note="The Dashboard adds up what you spend, owe and are owed in this currency. Amounts in other currencies keep their own and are converted for totals at reference rates, marked ≈.">
+      <Group note="What Pay, Request and the Dashboard start with. Every amount keeps its own currency, and different currencies are never added together.">
         {MAIN_CURRENCIES.map((c) => (
           <Row
             key={c}
@@ -532,7 +560,7 @@ function StoragePage({ leaving, onBack, onToast }: { leaving: boolean; onBack: (
   );
 }
 
-function AboutPage({ leaving, onBack }: { leaving: boolean; onBack: () => void }) {
+function AboutPage({ leaving, onBack, onOpen }: { leaving: boolean; onBack: () => void; onOpen: (id: Page) => void }) {
   return (
     <SubPage title="About nod" onBack={onBack} leaving={leaving}>
       <div className={s.about}>
@@ -547,17 +575,50 @@ function AboutPage({ leaving, onBack }: { leaving: boolean; onBack: () => void }
         <Row title="Mind" sub="Your own collections, filled from any chat" trailing={<span />} />
         <Row title="Dashboard" sub="Your widgets: spending, boards, and everything that needs you" trailing={<span />} />
       </Group>
+      <Group label="Legal">
+        <Row title="Terms of use" onClick={() => onOpen("terms")} />
+        <Row title="Privacy policy" onClick={() => onOpen("privacy")} />
+        <Row title="Licences" onClick={() => onOpen("licences")} />
+      </Group>
     </SubPage>
   );
 }
 
+/** What to write, per topic. The hint stays above the box once you start typing (a placeholder wouldn't). */
+const HELP_TOPICS = {
+  idea: { hint: "Tell us what you were trying to do, and what would make it easier.", placeholder: "It would help if…" },
+  bug: { hint: "Say what you tapped, what happened, and what you expected instead.", placeholder: "I tapped… and then…" },
+  question: { hint: "Ask us anything. The nod team replies to you here in nod.", placeholder: "What would you like to know?" },
+} as const;
+type HelpTopic = keyof typeof HELP_TOPICS;
+
+/** The questions people ask most, answered before they have to write in. */
+const FAQ = [
+  { q: "Who can see my phone number?", a: "Your number is only how you sign in. People see your name and, if you set one, your username." },
+  { q: "How do I mute a chat?", a: "Hold the chat in your inbox and choose Mute, then pick how long for." },
+  { q: "How do I leave a group?", a: "Open the group, tap its name at the top, then the gear. Leave group is at the bottom." },
+  { q: "What is Mind?", a: "Your own place for what matters: save a message, link or photo from any chat and arrange it into collections." },
+];
+
 function HelpSheet({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
   const [text, setText] = useState("");
-  const [topic, setTopic] = useState("idea");
+  const [topic, setTopic] = useState<HelpTopic>("idea");
+  const t = HELP_TOPICS[topic];
   return (
     <Sheet title="Help & feedback" onClose={onClose} action={{ label: "Send", disabled: !text.trim(), onClick: onSent }}>
-      <Segmented value={topic} options={[{ id: "idea", label: "An idea" }, { id: "bug", label: "Something’s off" }, { id: "question", label: "A question" }]} onChange={setTopic} />
-      <textarea className={`${styles.plainInput} ${s.helpText}`} data-autofocus rows={5} placeholder={topic === "bug" ? "What happened, and what did you expect?" : topic === "question" ? "What would you like to know?" : "What would make nod better for you?"} value={text} onChange={(e) => setText(e.target.value)} />
+      <Segmented label="What it’s about" value={topic} options={[{ id: "idea", label: "An idea" }, { id: "bug", label: "Something’s off" }, { id: "question", label: "A question" }]} onChange={(v) => setTopic(v as HelpTopic)} />
+      <p className={s.helpHint} id="help-hint">{t.hint}</p>
+      <textarea className={`${styles.plainInput} ${s.helpText}`} data-autofocus rows={5} aria-label="Your message" aria-describedby="help-hint" placeholder={t.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+      <p className={s.helpLabel}>Common questions</p>
+      <div className={s.faq}>
+        {FAQ.map((f) => (
+          <details key={f.q}>
+            <summary>{f.q}<IconChevronDown size={16} /></summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <p className={s.helpFoot}>Not here? Choose <b>A question</b> above and write to us.</p>
       <p className={styles.demoNote}>Demo only: nothing is sent.</p>
     </Sheet>
   );

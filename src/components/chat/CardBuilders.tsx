@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSay } from "@/lib/chat/words";
 import { initials, TONES } from "@/lib/chat/avatar";
 import { invoiceTotals, nextInvoiceNumber } from "@/lib/chat/invoice";
+import { DEFAULT_CURRENCY, lastCurrency, limitCents, rememberCurrency, symbolOf } from "@/lib/chat/money";
+import { money } from "@/lib/chat/ops";
+import { centsToInput, parseMoney } from "@/lib/chat/receipt";
+import { nextRound, REPEATS, repeatText } from "@/lib/chat/repeat";
 import { useChat } from "@/lib/chat/store";
-import type { AvatarTone, Card, Invoice, User } from "@/lib/chat/types";
+import type { AvatarTone, Card, Invoice, Repeat, User } from "@/lib/chat/types";
 import Avatar from "./Avatar";
+import { CurrencyButton, CurrencyList } from "./Currency";
 import {
   IconAttachment, IconBell, IconCalendar, IconCamera, IconCheck, IconChecklist, IconClose, IconImage, IconLocation,
   IconMoneyReceive, IconMoneySend, IconPlus, IconPoll, IconSearch, IconSmile,
@@ -16,6 +22,7 @@ import { DateTimeField } from "./TimeWheel";
 import { MoreOptions, Segmented, Sheet, Toggle, uid } from "./ui";
 import styles from "./chat.module.css";
 import iv from "./invoice.module.css";
+import a from "./cardactions.module.css";
 
 export type AddKind =
   | "photos" | "camera" | "file"
@@ -26,6 +33,7 @@ export type AddKind =
   | "opRequest" | "opBroadcast";
 
 type Send = (card: Card, summary: string) => void;
+type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
 
 /* ---------------------------------------------------------------------------
    Add to message — the launcher
@@ -105,12 +113,13 @@ export function AddSheet({ onPick, onClose, operation }: {
   /** Only for an Operation's chats: adds the Operation group (Request, and Broadcast for those who may). */
   operation?: { canBroadcast: boolean };
 }) {
+  const say = useSay();
   const groups = operation ? [operationGroup(operation.canBroadcast), ...GROUPS] : GROUPS;
   return (
     <Sheet title="Add to message" onClose={onClose}>
       {(close) => groups.map((g, gi) => (
         <div key={g.title} className={styles.addGroup}>
-          <p className={styles.sheetLabel}>{g.title}</p>
+          <p className={styles.sheetLabel}>{say(g.title)}</p>
           <div className={styles.addGrid}>
             {g.items.map((it, i) => (
               <button
@@ -120,7 +129,7 @@ export function AddSheet({ onPick, onClose, operation }: {
                 onClick={() => close(() => onPick(it.kind))}
               >
                 <span className={styles.addIcon} style={{ background: TONES[g.tone] }}>{it.icon}</span>
-                {it.label}
+                {say(it.label)}
               </button>
             ))}
           </div>
@@ -169,14 +178,14 @@ export function PollBuilder({ onSend, onClose }: { onSend: Send; onClose: () => 
         }, `Poll: ${question.trim()}`),
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="Ask a question" value={question} onChange={(e) => setQuestion(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus aria-label="Ask a question" placeholder="Ask a question" value={question} onChange={(e) => setQuestion(e.target.value)} />
       <p className={styles.sheetLabel}>Options</p>
       <div className={styles.fieldStack}>
         {options.map((o, i) => (
           <div key={o.id} className={styles.optionField}>
             <span className={styles.optionDot} />
             <input
-              placeholder={`Option ${i + 1}`}
+              aria-label={`Option ${i + 1}`} placeholder={`Option ${i + 1}`}
               value={o.label}
               onChange={(e) => setOptions((prev) => prev.map((x) => (x.id === o.id ? { ...x, label: e.target.value } : x)))}
               onKeyDown={(e) => {
@@ -216,6 +225,33 @@ export function PollBuilder({ onSend, onClose }: { onSend: Send; onClose: () => 
 }
 
 /* ---------------------------------------------------------------------------
+   Repeat — how often it comes back, for anything that can
+--------------------------------------------------------------------------- */
+
+/** The row and its choices. `at` is the first time, so "Weekly" can say which day; `note` says what happens each round. */
+function RepeatRow({ value, at, note, onChange }: { value: Repeat | null; at: number; note: string; onChange: (v: Repeat | null) => void }) {
+  return (
+    <div className={styles.settingRows}>
+      <div className={`${styles.settingRow} ${a.repeatHead}`}>
+        <span><b>Repeat</b><small aria-live="polite">{value ? `${repeatText(value, at)}. ${note}` : "It happens once."}</small></span>
+      </div>
+      <div className={styles.chipGrid} role="radiogroup" aria-label="Repeat">
+        {[{ id: null, short: "Never" }, ...REPEATS].map((o) => (
+          <button key={o.short} type="button" role="radio" aria-checked={value === o.id} className={`${styles.choice} ${value === o.id ? styles.choiceOn : ""}`} onClick={() => onChange(o.id)}>
+            {o.short}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const repeatSummary = (value: Repeat | null, at: number) => (value ? repeatText(value, at) : "Doesn’t repeat");
+
+/** Chores start again at midnight, so the round ends with the day it's named after. */
+const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/* ---------------------------------------------------------------------------
    Checklist — with the edit-permission model
 --------------------------------------------------------------------------- */
 
@@ -223,6 +259,8 @@ export function ChecklistBuilder({ onSend, onClose, ownerName }: { onSend: Send;
   const [title, setTitle] = useState("");
   const [items, setItems] = useState([{ id: uid(), label: "" }, { id: uid(), label: "" }]);
   const [everyone, setEveryone] = useState(true);
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const [today] = useState(midnight);
   const filled = items.filter((i) => i.label.trim());
   return (
     <Sheet
@@ -239,16 +277,17 @@ export function ChecklistBuilder({ onSend, onClose, ownerName }: { onSend: Send;
           everyoneCanEdit: everyone,
           editors: [],
           requests: [],
+          ...(repeat ? { repeat, nextAt: nextRound(repeat, today, Date.now()) } : {}),
         }, `Checklist: ${title.trim()}`),
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="Checklist title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus aria-label="Checklist title" placeholder="Checklist title" value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className={styles.fieldStack}>
         {items.map((it, i) => (
           <div key={it.id} className={styles.optionField}>
             <span className={styles.checkGhost} />
             <input
-              placeholder={`Item ${i + 1}`}
+              aria-label={`Item ${i + 1}`} placeholder={`Item ${i + 1}`}
               value={it.label}
               onChange={(e) => setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, label: e.target.value } : x)))}
               onKeyDown={(e) => { if (e.key === "Enter") setItems((prev) => [...prev, { id: uid(), label: "" }]); }}
@@ -271,6 +310,9 @@ export function ChecklistBuilder({ onSend, onClose, ownerName }: { onSend: Send;
           <Toggle on={everyone} onChange={setEveryone} label="Allow everyone to edit" />
         </label>
       </div>
+      <MoreOptions summary={repeatSummary(repeat, today)}>
+        <RepeatRow value={repeat} at={today} note="The ticks clear each time." onChange={setRepeat} />
+      </MoreOptions>
     </Sheet>
   );
 }
@@ -292,12 +334,19 @@ export function ReminderBuilder({ onSend, onClose, seed }: { onSend: Send; onClo
   const [text, setText] = useState(seed);
   const [who, setWho] = useState<"me" | "everyone">("everyone");
   const [when, setWhen] = useState("1m");
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const [picked, setPicked] = useState(() => tomorrowAt(9));
+  const [min] = useState(() => Date.now());
   const WHENS = [
     { id: "1m", label: "In 1 min", at: () => Date.now() + 60_000 },
     { id: "20m", label: "In 20 min", at: () => Date.now() + 20 * 60_000 },
     { id: "1h", label: "In 1 hour", at: () => Date.now() + 3_600_000 },
     { id: "tm", label: "Tomorrow 9:00", at: () => tomorrowAt(9) },
+    { id: "pick", label: "Pick a time", at: () => picked },
   ];
+  // The day a weekly or monthly one lands on, from when the sheet opened: only "In 20 min" at midnight could differ.
+  const first = when === "pick" ? picked : when === "tm" ? tomorrowAt(9) : min;
+  const passed = when === "pick" && picked <= min;
   return (
     <Sheet
       title="New reminder"
@@ -305,27 +354,36 @@ export function ReminderBuilder({ onSend, onClose, seed }: { onSend: Send; onClo
       onClose={onClose}
       action={{
         label: "Set",
-        disabled: !text.trim(),
-        onClick: () => onSend({
-          type: "reminder",
-          text: text.trim(),
-          at: WHENS.find((w) => w.id === when)!.at(),
-          audience: who,
-          firedAt: null,
-        }, `Reminder: ${text.trim()}`),
+        disabled: !text.trim() || passed,
+        onClick: () => {
+          const at = WHENS.find((w) => w.id === when)!.at();
+          onSend({
+            type: "reminder", text: text.trim(), at, audience: who, firedAt: null,
+            ...(repeat ? { repeat, seriesAt: at } : {}),
+          }, `Reminder: ${text.trim()}`);
+        },
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="What’s the reminder?" value={text} onChange={(e) => setText(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus aria-label="What’s the reminder?" placeholder="What’s the reminder?" value={text} onChange={(e) => setText(e.target.value)} />
       <p className={styles.sheetLabel}>Who</p>
       <Segmented value={who} options={[{ id: "everyone", label: "Everyone here" }, { id: "me", label: "Only me" }]} onChange={setWho} />
       <p className={styles.sheetLabel}>When</p>
       <div className={styles.chipGrid}>
         {WHENS.map((w) => (
-          <button key={w.id} className={`${styles.choice} ${when === w.id ? styles.choiceOn : ""}`} onClick={() => setWhen(w.id)}>
+          <button key={w.id} aria-pressed={when === w.id} className={`${styles.choice} ${when === w.id ? styles.choiceOn : ""}`} onClick={() => setWhen(w.id)}>
             {w.label}
           </button>
         ))}
       </div>
+      {when === "pick" && (
+        <>
+          <DateTimeField label="Remind at" value={picked} min={min} onChange={setPicked} />
+          <p className={styles.whenSays} aria-live="polite">{passed ? "That time has passed. Pick a later one." : whenLine(picked)}</p>
+        </>
+      )}
+      <MoreOptions summary={repeatSummary(repeat, first)}>
+        <RepeatRow value={repeat} at={first} note="It rings at the same time." onChange={setRepeat} />
+      </MoreOptions>
     </Sheet>
   );
 }
@@ -516,34 +574,46 @@ function whenLine(ms: number) {
   return `${date} at ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 }
 
-/** New event: what, when (the day in a calendar pill, the time on iOS's wheels, in one row, as Calendar has it), and where. */
-export function EventBuilder({ onSend, onClose }: { onSend: Send; onClose: () => void }) {
-  const [title, setTitle] = useState("");
-  const [place, setPlace] = useState("");
+const NO_PLACE = "To be decided";
+
+/**
+ * New event: what, when (the day in a calendar pill, the time on iOS's wheels, in one row, as Calendar has it), and where.
+ * `initial` fills it in (a date read from a message); with `editing`, it's one that was already sent.
+ */
+export function EventBuilder({ onSend, onClose, initial, editing }: { onSend: Send; onClose: () => void; initial?: Partial<Of<"event">>; editing?: boolean }) {
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [place, setPlace] = useState(initial?.place && initial.place !== NO_PLACE ? initial.place : "");
+  const [repeat, setRepeat] = useState<Repeat | null>(initial?.repeat ?? null);
   const [startsAt, setStartsAt] = useState(() => {
+    if (initial?.startsAt) return initial.startsAt;
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(12, 30, 0, 0);
     return d.getTime();
   });
-  const [min] = useState(() => Date.now());
+  const [min] = useState(() => Math.min(Date.now(), editing ? initial?.startsAt ?? Infinity : Infinity));
   return (
     <Sheet
-      title="New event"
+      title={editing ? "Edit event" : "New event"}
       solid
       onClose={onClose}
       action={{
-        label: "Send",
+        label: editing ? "Save" : "Send",
         disabled: !title.trim(),
-        onClick: () => onSend({ type: "event", title: title.trim(), startsAt, place: place.trim() || "To be decided", rsvps: {} }, `Event: ${title.trim()}`),
+        onClick: () => onSend({
+          type: "event", title: title.trim(), startsAt, place: place.trim() || NO_PLACE, rsvps: initial?.rsvps ?? {}, ...(repeat ? { repeat } : {}),
+        }, `Event: ${title.trim()}`),
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="What’s happening?" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus aria-label="What’s happening?" placeholder="What’s happening?" value={title} onChange={(e) => setTitle(e.target.value)} />
       <p className={styles.sheetLabel}>When</p>
       <DateTimeField label="Starts" value={startsAt} min={min} onChange={setStartsAt} />
       <p className={styles.whenSays} aria-live="polite">{whenLine(startsAt)}</p>
       <p className={styles.sheetLabel}>Where</p>
-      <input className={styles.plainInput} placeholder="Add a place" value={place} onChange={(e) => setPlace(e.target.value)} />
+      <input className={styles.plainInput} aria-label="Add a place" placeholder="Add a place" value={place} onChange={(e) => setPlace(e.target.value)} />
+      <MoreOptions summary={repeatSummary(repeat, startsAt)}>
+        <RepeatRow value={repeat} at={startsAt} note="People answer again each time." onChange={setRepeat} />
+      </MoreOptions>
     </Sheet>
   );
 }
@@ -556,7 +626,14 @@ export function EventBuilder({ onSend, onClose }: { onSend: Send; onClose: () =>
 
 type Line = { id: string; description: string; quantity: string; unit: string };
 const blankLine = (): Line => ({ id: uid(), description: "", quantity: "1", unit: "" });
-const toCents = (v: string) => Math.round((Number(v.replace(",", ".")) || 0) * 100);
+const toCents = (v: string) => parseMoney(v) ?? 0;
+/** Keeps typing loose but numeric: digits and separators, read by parseMoney. */
+const moneyTyping = (v: string) => v.replace(/[^\d.,]/g, "").slice(0, 14);
+/** The most one payment, and one invoice, can be, in euros (see limitCents). */
+const LIMIT = 10_000;
+const INVOICE_LIMIT = 100_000;
+/** An amount as it was typed: "12", or "12.50" when there are cents. */
+const asTyped = (c: number) => (c % 100 === 0 ? String(c / 100) : centsToInput(c));
 const TERMS = [
   { id: "0", label: "On receipt" },
   { id: "7", label: "7 days" },
@@ -565,41 +642,61 @@ const TERMS = [
 ];
 const VAT_RATES = [{ id: "0", label: "No VAT" }, { id: "10", label: "10%" }, { id: "20", label: "20%" }];
 
-export function PaymentBuilder({ mode, members, onSend, onClose }: {
+/** `initial` fills it in; with `editing`, it's a request (or invoice) already sent, so who it's for stays as it was. */
+export function PaymentBuilder({ mode, members, onSend, onClose, initial, editing }: {
   mode: "pay" | "request";
   members: User[];
   onSend: Send;
   onClose: () => void;
+  initial?: Partial<Of<"payment">>;
+  editing?: boolean;
 }) {
   const { state, me } = useChat();
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [who, setWho] = useState<string[]>(members.length === 1 ? [members[0].id] : []);
+  const was = initial?.invoice;
+  const [amount, setAmount] = useState(() => (initial?.amount ? asTyped(Math.round(initial.amount * 100)) : ""));
+  // The one used last. A card from before there was a choice is in euros, and stays so.
+  const [currency, setCurrency] = useState(() => initial?.currency ?? (editing ? DEFAULT_CURRENCY : lastCurrency()));
+  const [picking, setPicking] = useState(false);
+  const [repeat, setRepeat] = useState<Repeat | null>(initial?.repeat ?? null);
+  const [opened] = useState(() => Date.now());
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [who, setWho] = useState<string[]>(initial?.from ?? (members.length === 1 ? [members[0].id] : []));
   const [confirming, setConfirming] = useState(false);
   // Cancel during the Face ID step wins, even in the last moments of the scan.
   const cancelled = useRef(false);
 
-  const [invoicing, setInvoicing] = useState(false);
-  const [lines, setLines] = useState<Line[]>(() => [blankLine()]);
-  const [vat, setVat] = useState("20");
-  const [terms, setTerms] = useState("14");
-  const [footnote, setFootnote] = useState("");
-  const [number] = useState(() => nextInvoiceNumber(state.data, me));
+  const [invoicing, setInvoicing] = useState(!!was);
+  const [lines, setLines] = useState<Line[]>(() => (was
+    ? was.lines.map((l) => ({ id: l.id, description: l.description, quantity: String(l.quantity), unit: asTyped(l.unit) }))
+    : [blankLine()]));
+  const [vat, setVat] = useState(was ? String(was.taxRate) : "20");
+  const [terms, setTerms] = useState(was ? String(Math.round((was.dueAt - was.issuedAt) / 86_400_000)) : "14");
+  const [footnote, setFootnote] = useState(was?.note ?? "");
+  const [number] = useState(() => was?.number ?? nextInvoiceNumber(state.data, me));
 
   const filled = lines
     .filter((l) => l.description.trim() && toCents(l.unit) > 0)
     .map((l) => ({ id: l.id, description: l.description.trim(), quantity: Math.max(1, Number(l.quantity) || 1), unit: toCents(l.unit) }));
   const totals = invoiceTotals({ lines: filled, taxRate: Number(vat) });
-  const value = invoicing ? totals.total / 100 : Number(amount.replace(",", "."));
+  // Cents throughout; the card keeps whole units.
+  const value = invoicing ? totals.total : toCents(amount);
+  const limit = limitCents(invoicing ? INVOICE_LIMIT : LIMIT, currency);
+  const over = value > limit;
   // An invoice goes to one person; a plain request can go to several.
-  const valid = value > 0 && value < (invoicing ? 100_000 : 10_000) && (invoicing ? who.length === 1 && filled.length > 0 : who.length > 0);
-  const fmt = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+  const valid = value > 0 && !over && (invoicing ? who.length === 1 && filled.length > 0 : who.length > 0);
+  const fmt = (c: number) => money(c, currency);
   const billTo = who.length === 1 ? members.find((m) => m.id === who[0]) : undefined;
+  const problem = over ? `That’s over the limit. ${invoicing ? "An invoice" : mode === "pay" ? "A payment" : "A request"} can be up to ${fmt(limit)}.` : "";
+  const symbol = symbolOf(currency);
 
   const card = (): Card => {
-    const base = { type: "payment" as const, mode: mode === "pay" ? "sent" as const : "request" as const, amount: value, note: note.trim(), from: who, paidBy: [] };
+    const base = {
+      type: "payment" as const, mode: mode === "pay" ? "sent" as const : "request" as const,
+      amount: value / 100, currency, note: note.trim(), from: who, paidBy: [],
+      ...(repeat && mode === "request" && !invoicing ? { repeat, roundAt: opened, nextAt: nextRound(repeat, opened, opened) } : {}),
+    };
     if (!invoicing) return base;
-    const issuedAt = Date.now();
+    const issuedAt = was?.issuedAt ?? opened;
     const invoice: Invoice = {
       number,
       issuedAt,
@@ -610,6 +707,8 @@ export function PaymentBuilder({ mode, members, onSend, onClose }: {
     };
     return { ...base, note: base.note || filled[0].description, invoice };
   };
+  const pickCurrency = (code: string) => { setCurrency(code); setPicking(false); };
+  const send = (summary: string) => { rememberCurrency(currency); onSend(card(), summary); };
   const toggle = (id: string) => setWho((prev) => (mode === "pay" || invoicing ? [id] : prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const setLine = (id: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const startInvoice = (on: boolean) => {
@@ -622,62 +721,73 @@ export function PaymentBuilder({ mode, members, onSend, onClose }: {
 
   return (
     <Sheet
-      title={mode === "pay" ? "Pay" : invoicing ? "Send an invoice" : "Request money"}
+      title={editing ? (invoicing ? "Edit invoice" : "Edit request") : mode === "pay" ? "Pay" : invoicing ? "Send an invoice" : "Request money"}
       onClose={onClose}
       onClosing={() => { cancelled.current = true; }}
       action={mode === "request" ? {
-        label: "Send",
+        label: editing ? "Save" : "Send",
         disabled: !valid,
-        onClick: () => onSend(card(), invoicing ? `Invoice ${number} · ${fmt(value)}` : `Requested ${fmt(value)}${note.trim() ? ` · ${note.trim()}` : ""}`),
+        onClick: () => send(invoicing ? `Invoice ${number} · ${fmt(value)}` : `Requested ${fmt(value)}${note.trim() ? ` · ${note.trim()}` : ""}`),
       } : undefined}
       footer={mode === "pay" ? (
         <div className={styles.sheetFooter}>
           {confirming ? (
             <ConfirmPay amount={fmt(value)} onDone={() => {
               if (cancelled.current) return;
-              onSend(card(), `Sent ${fmt(value)}${note.trim() ? ` · ${note.trim()}` : ""}`);
+              send(`Sent ${fmt(value)}${note.trim() ? ` · ${note.trim()}` : ""}`);
               onClose();
             }} />
           ) : (
             <button className={styles.primaryWide} disabled={!valid} onClick={() => setConfirming(true)}>
-              {valid ? `Pay ${fmt(value)}` : "Enter an amount"}
+              {valid ? `Pay ${fmt(value)}` : over ? `Up to ${fmt(limit)} at a time` : value > 0 ? "Pick who to pay" : "Enter an amount"}
             </button>
           )}
         </div>
       ) : undefined}
     >
       {invoicing ? (
-        <div className={iv.total} aria-live="polite">
-          <b>{fmt(value)}</b>
-          <span>{totals.tax ? `Includes ${fmt(totals.tax / 100)} VAT` : "Total"}</span>
-        </div>
+        <>
+          <div className={iv.total} aria-live="polite">
+            <b>{fmt(value)}</b>
+            <span>{totals.tax ? `Includes ${fmt(totals.tax)} VAT` : "Total"}</span>
+          </div>
+          <div className={a.currencyRow}>
+            <CurrencyButton currency={currency} open={picking} onClick={() => setPicking((o) => !o)} />
+          </div>
+        </>
       ) : (
-        <div className={styles.amountRow}>
-          <span>€</span>
+        <div className={a.amountRow}>
+          <CurrencyButton currency={currency} open={picking} disabled={confirming} onClick={() => setPicking((o) => !o)} />
           <input
+            className={amount.length > 9 ? a.amountTiny : amount.length > 6 ? a.amountSmall : undefined}
+            style={{ width: `calc(${Math.max(1, amount.length)}ch + 6px)` }}
             inputMode="decimal"
             data-autofocus
             placeholder="0"
             disabled={confirming}
             value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, "").slice(0, 7))}
-            aria-label="Amount in euros"
+            onChange={(e) => setAmount(moneyTyping(e.target.value))}
+            aria-label={`Amount in ${currency}`}
+            aria-invalid={over || undefined}
+            aria-describedby={over ? "pay-problem" : undefined}
           />
         </div>
       )}
-      <input className={styles.plainInput} placeholder={invoicing ? "What’s it for? e.g. Website, September" : "What’s it for?"} value={note} disabled={confirming} onChange={(e) => setNote(e.target.value)} />
-      <p className={styles.sheetLabel}>{mode === "pay" ? "To" : invoicing ? "Bill to" : "From"}</p>
-      <div className={styles.memberPick}>
+      {picking && !confirming && <CurrencyList currency={currency} onPick={pickCurrency} />}
+      {problem && <p id="pay-problem" className={a.problem} role="alert">{problem}</p>}
+      <input className={styles.plainInput} aria-label={invoicing ? "What’s it for? e.g. Website, September" : "What’s it for?"} placeholder={invoicing ? "What’s it for? e.g. Website, September" : "What’s it for?"} value={note} disabled={confirming} onChange={(e) => setNote(e.target.value)} />
+      {!editing && <p className={styles.sheetLabel}>{mode === "pay" ? "To" : invoicing ? "Bill to" : "From"}</p>}
+      {!editing && <div className={styles.memberPick}>
         {members.map((m) => (
-          <button key={m.id} className={who.includes(m.id) ? styles.memberOn : undefined} disabled={confirming} onClick={() => toggle(m.id)}>
+          <button aria-pressed={who.includes(m.id)} key={m.id} className={who.includes(m.id) ? styles.memberOn : undefined} disabled={confirming} onClick={() => toggle(m.id)}>
             <Avatar glyph={initials(m.fullName)} tone={m.tone} photo={m.photo} size={40} shape="circle" />
             <span>{m.name}</span>
             {who.includes(m.id) && <i className={styles.memberTick}><IconCheck size={10} /></i>}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {mode === "request" && (
+      {mode === "request" && !editing && (
         <div className={iv.switchRow}>
           <span className={iv.switchIcon}><IconReceipt size={18} /></span>
           <span className={iv.switchText}>
@@ -706,8 +816,9 @@ export function PaymentBuilder({ mode, members, onSend, onClose }: {
                   <span aria-hidden="true">×</span>
                 </label>
                 <label className={iv.price}>
-                  <span aria-hidden="true">€</span>
-                  <input inputMode="decimal" placeholder="0" value={l.unit} onChange={(e) => setLine(l.id, { unit: e.target.value.replace(/[^0-9.,]/g, "").slice(0, 8) })} aria-label={`Price each, item ${i + 1}`} />
+                  {/* A currency written in letters (SAR) would crowd the price out; the total says it. */}
+                  {symbol.length < 3 && <span aria-hidden="true">{symbol}</span>}
+                  <input inputMode="decimal" placeholder="0" value={l.unit} onChange={(e) => setLine(l.id, { unit: moneyTyping(e.target.value) })} aria-label={`Price each in ${currency}, item ${i + 1}`} />
                 </label>
                 <button className={iv.remove} onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.id !== l.id) : [blankLine()]))} aria-label={`Remove item ${i + 1}`}>
                   <IconClose size={14} />
@@ -731,11 +842,16 @@ export function PaymentBuilder({ mode, members, onSend, onClose }: {
             aria-label="Note on the invoice"
           />
           <dl className={iv.sums}>
-            <div><dt>Subtotal</dt><dd>{fmt(totals.subtotal / 100)}</dd></div>
-            {totals.tax > 0 && <div><dt>VAT {vat}%</dt><dd>{fmt(totals.tax / 100)}</dd></div>}
-            <div className={iv.sumTotal}><dt>Total</dt><dd>{fmt(totals.total / 100)}</dd></div>
+            <div><dt>Subtotal</dt><dd>{fmt(totals.subtotal)}</dd></div>
+            {totals.tax > 0 && <div><dt>VAT {vat}%</dt><dd>{fmt(totals.tax)}</dd></div>}
+            <div className={iv.sumTotal}><dt>Total</dt><dd>{fmt(totals.total)}</dd></div>
           </dl>
         </div>
+      )}
+      {mode === "request" && !invoicing && (
+        <MoreOptions summary={repeatSummary(repeat, initial?.roundAt ?? opened)}>
+          <RepeatRow value={repeat} at={initial?.roundAt ?? opened} note="It asks again each time, for rent or a shared plan." onChange={setRepeat} />
+        </MoreOptions>
       )}
       <p className={styles.demoNote}>Demo payments. No real money moves.</p>
     </Sheet>

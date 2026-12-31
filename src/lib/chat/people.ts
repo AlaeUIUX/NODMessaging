@@ -62,8 +62,12 @@ export function usePeopleVersion() {
 
 const fallback = (id: string): User => ({ id, name: id, fullName: id, tone: "graphite" });
 
+/** What's left of someone who deleted their account. */
+const gone = (id: string): User => ({ id, name: "Deleted account", fullName: "Deleted account", tone: "graphite", deleted: true });
+
 export function personById(id: string): User {
   const d = live ? read() : data;
+  if (d.edits[id]?.deleted) return gone(id);
   const seed = USERS.find((u) => u.id === id);
   if (seed) return { ...seed, ...(d.edits[id] ?? {}) };
   return d.created.find((u) => u.id === id) ?? fallback(id);
@@ -71,7 +75,13 @@ export function personById(id: string): User {
 
 export function allPeople(): User[] {
   const d = live ? read() : data;
-  return [...USERS.map((u) => ({ ...u, ...(d.edits[u.id] ?? {}) })), ...d.created];
+  return [...USERS.map((u) => ({ ...u, ...(d.edits[u.id] ?? {}) })), ...d.created].filter((u) => !d.edits[u.id]?.deleted);
+}
+
+/** Deletes an account: the profile goes, and the number is free to sign up again as someone new. */
+export function deletePerson(id: string) {
+  const d = read();
+  write({ created: d.created.filter((u) => u.id !== id), edits: { ...d.edits, [id]: { deleted: true } } });
 }
 
 export const findByPhone = (phone: string) => allPeople().find((u) => u.phone === phone) ?? null;
@@ -115,7 +125,8 @@ export function createPerson(p: { fullName?: string; username?: string; tone: Av
   const fullName = p.fullName?.trim() || formatPhone(p.phone);
   const named = !!p.fullName?.trim();
   const user: User = {
-    id: p.phone,
+    // A number whose old account was deleted starts over under an id of its own, apart from what that one left behind.
+    id: d.edits[p.phone]?.deleted ? `${p.phone}.${Date.now().toString(36)}` : p.phone,
     name: named ? fullName.split(/\s+/)[0] : fullName,
     fullName,
     tone: p.tone,

@@ -22,7 +22,11 @@ export interface ReceiptResult {
 export const MAX_RECEIPT_BYTES = 6 * 1024 * 1024;
 export const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "CZK", "HUF", "PLN", "SEK", "DKK", "NOK", "JPY"];
+/** The common ones, in the order the picker lists them: the Gulf's come right after the euro, dollar and pound. */
+export const CURRENCIES = [
+  "EUR", "USD", "GBP", "SAR", "AED", "QAR", "KWD", "BHD", "OMR",
+  "CHF", "CZK", "HUF", "PLN", "SEK", "DKK", "NOK", "JPY",
+];
 
 /** A team lunch in Vienna — prices on top of which 10% tax and a tip are added. */
 export const SAMPLE_RECEIPT: ReceiptResult = {
@@ -47,15 +51,18 @@ export const SAMPLE_ADDRESS = "Kettenbrückengasse 7, 1050 Wien";
 /**
  * Reads what people type for money: "12,50", "12.50", "€ 1.234,50", "12".
  * The last separator followed by one or two digits is the decimal point; any
- * other separator groups thousands. Null when there is no number at all.
+ * other separator groups thousands ("1.000" and "1,250" are a thousand and
+ * more), except after a lone zero, where it can only be a decimal ("0.500").
+ * Null when there is no number at all.
  */
 export function parseMoney(raw: string): number | null {
   const s = raw.replace(/[^\d.,]/g, "");
   if (!/\d/.test(s)) return null;
   const last = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
   const decimals = last >= 0 ? s.length - last - 1 : -1;
-  const whole = (decimals >= 0 && decimals <= 2 ? s.slice(0, last) : s).replace(/[.,]/g, "");
-  const frac = decimals >= 0 && decimals <= 2 ? s.slice(last + 1) : "";
+  const split = decimals >= 0 && (decimals <= 2 || /^0?$/.test(s.slice(0, last)));
+  const whole = (split ? s.slice(0, last) : s).replace(/[.,]/g, "");
+  const frac = split ? s.slice(last + 1) : "";
   const cents = Number(whole || "0") * 100 + Number((frac + "00").slice(0, 2));
   return Number.isFinite(cents) ? cents : null;
 }

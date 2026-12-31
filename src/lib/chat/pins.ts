@@ -30,11 +30,15 @@ export const pinnedAt = (m: Message) => m.pin?.at ?? m.createdAt;
 export const activePins = (messages: Message[], now = Date.now()) =>
   messages.filter((m) => isPinned(m, now)).sort((a, b) => pinnedAt(b) - pinnedAt(a));
 
-/** "6 days left", "5 hours left", "Under an hour left"; nothing for a pin that never runs out. */
+/**
+ * "Unpins in 6 days", "Unpins in 5 hours", "Unpins within the hour"; nothing for a pin that
+ * never runs out. Said as what the pin will do, not "6 days left", which read like a
+ * deadline for the people in the chat (E2E 2.4.6). The bar itself only ever says "Pinned".
+ */
 export function pinLeft(m: Message, now = Date.now()) {
   if (!m.pin) return "";
   const left = m.pin.until - now;
-  if (left >= DAY) { const d = Math.round(left / DAY); return `${d} ${d === 1 ? "day" : "days"} left`; }
-  if (left >= HOUR) { const h = Math.round(left / HOUR); return `${h} ${h === 1 ? "hour" : "hours"} left`; }
-  return "Under an hour left";
+  if (left >= DAY) { const d = Math.round(left / DAY); return `Unpins in ${d} ${d === 1 ? "day" : "days"}`; }
+  if (left >= HOUR) { const h = Math.round(left / HOUR); return `Unpins in ${h} ${h === 1 ? "hour" : "hours"}`; }
+  return "Unpins within the hour";
 }

@@ -54,6 +54,43 @@ async function get(id: string): Promise<Blob | null> {
   }
 }
 
+/** Photos and videos: what opens full screen. */
+export const isMedia = (a: Attachment) => a.kind === "image" || a.kind === "video";
+
+/** A video's shape, length and a still from its start. Null when this browser can't play it: then it's just a file. */
+function readVideo(file: File): Promise<{ width: number; height: number; durationMs?: number; poster?: string } | null> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    let answered = false;
+    const done = (r: Awaited<ReturnType<typeof readVideo>>) => {
+      if (answered) return;
+      answered = true;
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      resolve(r);
+    };
+    const facts = () => ({ width: v.videoWidth, height: v.videoHeight, durationMs: Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : undefined });
+    const timer = setTimeout(() => done(v.videoWidth ? facts() : null), 6000);
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onerror = () => done(null);
+    v.onloadeddata = () => { v.currentTime = Math.min(.1, (v.duration || 1) / 2); };
+    v.onseeked = () => {
+      try {
+        const k = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(v.videoWidth * k);
+        c.height = Math.round(v.videoHeight * k);
+        c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+        done({ ...facts(), poster: c.toDataURL("image/jpeg", .7) });
+      } catch { done(facts()); }
+    };
+    v.src = url;
+  });
+}
+
 /** Object URLs by attachment id, so each file is read from disk once per tab. */
 const urls = new Map<string, string>();
 
@@ -103,11 +140,12 @@ export async function clearMedia() {
 }
 
 /** Turns a picked/pasted/dropped file into an attachment, storing its bytes. */
-export async function toAttachment(file: File, max = MAX_ATTACHMENT_BYTES): Promise<Attachment | null> {
+export async function toAttachment(file: File, max = file.type.startsWith("video/") ? MAX_VIDEO_BYTES : MAX_ATTACHMENT_BYTES): Promise<Attachment | null> {
   if (file.size > max) return null;
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   urls.set(id, URL.createObjectURL(file));
-  const dims = await naturalSize(file);
+  const video = file.type.startsWith("video/") ? await readVideo(file) : null;
+  const dims = video ?? await naturalSize(file);
   try {
     await put(id, file);
   } catch {
@@ -115,7 +153,7 @@ export async function toAttachment(file: File, max = MAX_ATTACHMENT_BYTES): Prom
   }
   return {
     id,
-    kind: file.type.startsWith("image/") ? "image" : "file",
+    kind: video ? "video" : file.type.startsWith("image/") ? "image" : "file",
     name: file.name || (file.type.startsWith("image/") ? "photo.png" : "file"),
     size: file.size,
     mime: file.type || undefined,

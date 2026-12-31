@@ -10,7 +10,7 @@
   gap: 12px;
   flex-shrink: 0;
   min-height: 52px;
-  padding: 0 8px 0 16px;
+  padding-block: 0; padding-inline: 16px 8px;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);
@@ -58,7 +58,7 @@
 @keyframes calOut { to { opacity: 0; transform: scale(.86); } }
 @keyframes fadeOut { to { opacity: 0; } }
 
-.calHead { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 0 0 4px; }
+.calHead { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-block: 0; padding-inline: 4px 0; }
 .calTitle {
   display: inline-flex;
   align-items: center;

@@ -1,0 +1,105 @@
+/* ==========================================================================
+   What happens to a card after it's sent: its More button and list of
+   actions, the quiet lines (repeats, changed), the cancelled look, snooze,
+   and the amount with its currency in Pay and Request.
+   ========================================================================== */
+
+/* ---- quiet lines ---- */
+.notes { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 6px 0 0; font: var(--t-footnote); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.notes > span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---- cancelled: still there to read, and nothing else ---- */
+.cancelled { opacity: .62; }
+.cancelled h4, .cancelled .struck { text-decoration: line-through; text-decoration-thickness: 1px; }
+.cancelledTag { color: var(--ink-2); }
+
+/* ---- three dots, at the end of the card's first line ---- */
+.more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-block: -6px;
+  margin-inline: auto -6px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.more::after { content: ""; position: absolute; inset: -8px; }
+.more:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.more:active { transform: scale(.94); }
+
+.menu { display: grid; gap: 2px; }
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  font: var(--t-body);
+  text-align: var(--start, left);
+  cursor: pointer;
+}
+.menu button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.menu button:active { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.menu button > svg { flex-shrink: 0; color: var(--ink-2); }
+.menu button.danger, .menu button.danger > svg { color: var(--danger); }
+
+/* ---- snooze, on a reminder that just rang ---- */
+.snooze { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.snooze > small { flex-basis: 100%; font: var(--t-footnote); color: var(--ink-3); }
+
+/* ---- who paid ---- */
+.people { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.people li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.people li > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
+.people b { font: var(--t-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people small { font: var(--t-footnote); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.people li > svg { color: var(--ok); }
+.rowBtn { position: relative; height: 28px; padding: 0 12px; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: var(--t-footnote); font-weight: var(--w-emph); white-space: nowrap; cursor: pointer; transition: transform var(--t-fast); }
+.rowBtn::after { content: ""; position: absolute; inset: -6px 0; }
+.rowBtn:active { transform: scale(.96); }
+
+/* ---- the amount and its currency ---- */
+.amountRow { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; }
+.amountRow input {
+  min-width: 34px;
+  max-width: 100%;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(54px * var(--ts, 1));
+  line-height: calc(60px * var(--ts, 1));
+  font-weight: 600;
+  letter-spacing: -.04em;
+  text-align: var(--start, left);
+  font-variant-numeric: tabular-nums;
+}
+.amountRow input.amountSmall { font-size: calc(40px * var(--ts, 1)); }
+.amountRow input.amountTiny { font-size: calc(28px * var(--ts, 1)); }
+.amountRow input[aria-invalid="true"] { color: var(--danger); }
+.currencyRow { display: flex; justify-content: center; }
+/* Doubled, to win over the picker's own margin whichever stylesheet loads first. */
+.currencyBtn.currencyBtn { margin-inline: 0; }
+.currencyBtn:disabled { opacity: .6; cursor: default; }
+.problem { margin: 0; font: var(--t-footnote); color: var(--danger); text-align: center; text-wrap: balance; }
+
+/* ---- repeat ---- */
+.repeatHead { cursor: default; padding-bottom: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .more, .rowBtn { transition: none; }
+}

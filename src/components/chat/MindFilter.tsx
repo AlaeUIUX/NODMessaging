@@ -122,7 +122,7 @@ export function ScopeSearch({ value, placeholder, onChange, onCancel }: { value:
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
-          placeholder={placeholder}
+          aria-label={placeholder} placeholder={placeholder}
           enterKeyHint="search"
         />
         {value && <button className={styles.mindClear} onClick={() => onChange("")} aria-label="Clear search"><IconClose size={14} /></button>}
@@ -161,7 +161,7 @@ export function AnchorMenu({ anchor, label, onClose, children }: {
     <div ref={rootRef} className={`${styles.overlay} ${closing ? styles.closing : ""}`} role="dialog" aria-modal="true" aria-label={label}>
       <div className={styles.mindMenuScrim} onClick={() => close()} />
       {place && (
-        <div className={`${styles.menu} ${styles.glassStrong} ${styles.mindMenu}`} style={place} role="menu">
+        <div className={`${styles.menu} ${styles.glassStrong} ${styles.mindMenu}`} style={place} role="menu" aria-label="Options">
           {/* `close` reads its ref only when called from an event handler, never while rendering (as in Sheet). */}
           {/* eslint-disable-next-line react-hooks/refs */}
           {children(close)}

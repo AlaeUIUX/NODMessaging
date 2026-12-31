@@ -178,6 +178,10 @@ export function shareLink(ref: ShareRef) {
 const copyOf = (b: Block): Block => {
   const out: Block = { ...b, id: newId(), createdAt: Date.now(), updatedAt: undefined };
   delete out.sharing;
+  // Whether it's on Explore is its owner's choice, not the copy's.
+  delete out.public;
+  // Nor who sent it to them, in which chat.
+  delete out.sentBy;
   return out;
 };
 

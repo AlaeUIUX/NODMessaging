@@ -411,7 +411,7 @@ function moduleFor(ctx: FeedCtx, s: FeedSession, taste: Taste, recentCol: Public
         }
       }
     }
-    if (type === "like" && recentCol) {
+    if (type === "like" && recentCol && !recentCol.single) {
       const cards = relatedCollections(recentCol, 10).filter(visible).slice(0, 6);
       if (cards.length >= 2) return done({ kind: "module", key: key(), type: "collections", title: `More like ${recentCol.name}`, sub: "Because you looked at it", cards: cards.map((pc) => ({ pc })) });
     }

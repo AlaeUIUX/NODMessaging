@@ -282,7 +282,7 @@ function FileLink({ block }: { block: Block }) {
   const url = useMediaUrl(block.attachment!);
   if (!url) return null;
   return (
-    <a className={styles.mbOpen} href={url} download={block.title} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    <a className={styles.mbOpen} aria-label={`Download ${block.title}`} href={url} download={block.title} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       <IconDownload size={14} />
     </a>
   );

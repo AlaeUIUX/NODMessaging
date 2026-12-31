@@ -91,6 +91,21 @@ export function rolesOf(info: GroupInfo, userId: string) {
 export function isAdmin(info: GroupInfo, userId: string) {
   return info.createdBy === userId || (info.memberRoles[userId] ?? []).includes(ADMIN);
 }
+/** Whether a message calls someone: by name, or everyone with @all. */
+export const mentions = (body: string, name: string) => new RegExp(`@(?:all|${name.replace(/[^\p{L}\p{N}_]/gu, "")})(?![\\p{L}\\p{N}_])`, "iu").test(body);
+
+/** Everyone who's an admin of a group, and still in it. */
+export function adminIds(group: Chat) {
+  const info = groupInfo(group);
+  return group.memberIds.filter((id) => isAdmin(info, id));
+}
+/**
+ * Whether `me` may change someone's roles or remove them. Admins answer only to
+ * other admins, whoever else can manage roles; and whoever made the group stays one.
+ */
+export function mayManage(info: GroupInfo, me: string, userId: string) {
+  return userId !== me && info.createdBy !== userId && can(info, me, "manageRoles") && (!isAdmin(info, userId) || isAdmin(info, me));
+}
 export function can(info: GroupInfo, userId: string, perm: GroupPermission) {
   if (isAdmin(info, userId)) return true;
   const mine = rolesOf(info, userId);
@@ -160,7 +175,7 @@ const withInfo = (group: Chat, fn: (info: GroupInfo) => GroupInfo): Chat => ({ .
 
 /** Join: in the group, and no longer invited. */
 export function addMember(group: Chat, userId: string): Chat {
-  const g = withInfo(group, (info) => ({ ...info, invites: info.invites.filter((i) => i.userId !== userId) }));
+  const g = withInfo(group, (info) => ({ ...info, invites: info.invites.filter((i) => i.userId !== userId), barred: info.barred?.filter((u) => u !== userId) }));
   return g.memberIds.includes(userId) ? g : { ...g, memberIds: [...g.memberIds, userId] };
 }
 
@@ -177,6 +192,25 @@ export function removeMember(group: Chat, userId: string): Chat {
     }
     return { ...info, memberRoles, createdBy };
   });
+}
+
+/** Removed by someone else: links don't let them back in, only a new invitation does. */
+export function expel(group: Chat, userId: string): Chat {
+  return withInfo(removeMember(group, userId), (info) => ({ ...info, barred: [...new Set([...(info.barred ?? []), userId])] }));
+}
+
+/** A new invite link; the old one stops working. */
+export function resetInviteCode(group: Chat): Chat {
+  return withInfo(group, (info) => ({ ...info, inviteCode: rand() }));
+}
+
+/** Someone else runs the group from now on. */
+export function handOver(group: Chat, userId: string): Chat {
+  return withInfo(group, (info) => ({
+    ...info,
+    createdBy: userId,
+    memberRoles: { ...info.memberRoles, [userId]: [...new Set([...(info.memberRoles[userId] ?? []), ADMIN])] },
+  }));
 }
 
 export function invite(group: Chat, userIds: string[], by: string): Chat {

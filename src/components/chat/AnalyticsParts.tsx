@@ -75,7 +75,9 @@ export function dummyMessages(dayIndex: number): number {
   return Math.max(1, Math.round(7 + 4 * Math.sin(dayIndex * 0.9) + 2 * Math.sin(dayIndex * 2.1 + 1)));
 }
 export type Upcoming = {
-  key: string; at: number; title: string; sub: string; icon: ReactNode; timed: boolean; chat: Chat; message: Message;
+  key: string; at: number; title: string; sub: string; icon: ReactNode; timed: boolean;
+  /** Where it is. A reminder from Mind is in no chat: it has `mind`, its item's id, instead. */
+  chat?: Chat; message?: Message; mind?: string;
   /** A plan stop someone ticked off. */
   done?: boolean;
 };

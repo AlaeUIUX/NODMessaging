@@ -1,0 +1,79 @@
+/* Voice notes, stickers, link previews, video, choosing several messages, suggestions and catching up. */
+
+/* ---- stickers and GIFs ---- */
+.sticker { display: block; overflow: visible; }
+.stickerGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.stickerGrid button { display: grid; place-items: center; padding: 10px 0 6px; border: none; border-radius: var(--r-md); background: none; cursor: pointer; transition: transform var(--t-fast), background var(--t-fast); }
+.stickerGrid button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.stickerGrid button:active { transform: scale(.94); }
+.gifGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+.gifGrid button { padding: 0; border: none; border-radius: var(--r-md); overflow: hidden; background: none; cursor: pointer; aspect-ratio: 1; }
+.gifGrid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ---- recording ---- */
+.recBar { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 0; padding-inline: 14px 6px; touch-action: none; user-select: none; }
+.recDot { width: 9px; height: 9px; flex-shrink: 0; border-radius: 50%; background: var(--bad-mark); animation: recBlink 1.2s ease-in-out infinite; }
+@keyframes recBlink { 50% { opacity: .25; } }
+.recTime { font: var(--t-subhead); font-variant-numeric: tabular-nums; color: var(--ink); min-width: 36px; }
+.recWave { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
+.recWave i { width: 3px; min-height: 3px; flex-shrink: 0; border-radius: 2px; background: var(--ink-2); }
+.recHint { flex: 1; text-align: center; font: var(--t-footnote); color: var(--ink-3); white-space: nowrap; }
+.recHint[data-near] { color: var(--danger); }
+.recBtn { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border: none; border-radius: var(--r-pill); background: none; color: var(--ink-2); cursor: pointer; }
+.recSend { background: var(--accent-fill); color: var(--on-accent); }
+.recLock { position: absolute; inset-inline-end: 6px; bottom: 54px; width: 34px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-pill); color: var(--ink-2); }
+.recLock i { font-style: normal; font-size: calc(13px * var(--ts, 1)); line-height: 1; }
+.allIcon { width: 28px; height: 28px; flex-shrink: 0; display: grid !important; place-items: center; margin: 0 !important; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink) !important; }
+.micOn.micOn { background: var(--accent-fill); color: var(--on-accent); transform: scale(1.3); }
+
+/* ---- voice notes ---- */
+.scrub { position: relative; flex: 1; min-width: 96px; display: flex; }
+.scrub > div { flex: 1; }
+.scrub input { position: absolute; inset: -6px 0; width: 100%; height: calc(100% + 12px); margin: 0; opacity: 0; cursor: pointer; }
+.scrub input:focus-visible + div, .scrub:focus-within { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
+.scrub:not(:has(input:focus-visible)) { outline: none; }
+.speed { min-width: 38px; height: 24px; padding: 0 7px; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: var(--t-caption1); font-weight: var(--w-emph); font-variant-numeric: tabular-nums; cursor: pointer; }
+
+/* ---- links ---- */
+/* The lower half of the bubble: edge to edge, in the bubble's own bottom corners. Its tint and the tail's are --preview (chat.module.css). */
+.link.link { display: block; margin-block: 10px -10px; margin-inline: -14px; border-end-start-radius: inherit; border-end-end-radius: inherit; overflow: hidden; background: var(--preview); color: inherit; text-decoration: none; }
+.link[data-preview="alone"] { margin-block-start: -10px; border-radius: inherit; }
+.link img { display: block; width: 100%; aspect-ratio: 1.91; object-fit: cover; background: color-mix(in srgb, currentColor 8%, transparent); }
+.link > span { display: flex; flex-direction: column; gap: 2px; padding: 9px 14px 11px; }
+.link b { font: var(--t-subhead); font-weight: var(--w-emph); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.link small { font: var(--t-footnote); opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- video ---- */
+.videoPlay { position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; pointer-events: none; }
+.videoTime { position: absolute; inset-inline-start: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(0, 0, 0, .55); color: #fff; font: var(--t-caption1); font-variant-numeric: tabular-nums; }
+.video { max-width: 100%; max-height: 100%; }
+
+/* ---- forwarded, and a private reminder ---- */
+.forwarded { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 3px; font: var(--t-caption1); color: var(--ink-3); }
+.nudged { display: inline-flex; align-items: center; gap: 4px; margin: 4px 4px 0; padding: 0; border: none; background: none; font: var(--t-caption1); color: var(--accent-ink); cursor: pointer; }
+
+/* ---- choosing several ---- */
+.pickRow { position: relative; display: flex; align-items: center; gap: 10px; }
+.pickRow > :last-child { flex: 1; min-width: 0; pointer-events: none; }
+.pickHit { position: absolute; inset: -2px 0; z-index: 3; width: 100%; border: none; border-radius: var(--r-md); background: none; cursor: pointer; }
+.pickHit[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.pickBar { position: absolute; inset-inline: 12px; bottom: calc(var(--inset-bottom, 0px) + 18px); z-index: 20; display: flex; align-items: center; gap: 4px; min-height: 52px; padding-block: 4px; padding-inline: 18px 8px; border-radius: var(--r-pill); font: var(--t-subhead); }
+.pickBar > span { flex: 1; font-weight: var(--w-emph); }
+.pickBar button { height: 40px; min-width: 40px; padding: 0 10px; display: grid; place-items: center; border: none; border-radius: var(--r-pill); background: none; color: var(--ink); font: var(--t-subhead); cursor: pointer; }
+.pickBar button:disabled { opacity: .35; cursor: default; }
+.pickBar button[data-danger] { color: var(--danger); }
+
+/* ---- a suggested card, and catching up ---- */
+.suggest { display: flex; align-items: center; width: fit-content; max-width: 100%; margin-top: 6px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-2); }
+.suggest[data-mine] { margin-inline-start: auto; }
+.suggest button { display: flex; align-items: center; gap: 7px; min-height: 34px; padding-block: 0; padding-inline: 12px 4px; border: none; background: none; color: var(--accent-ink); font: var(--t-footnote); font-weight: var(--w-emph); cursor: pointer; text-align: var(--start, left); }
+.suggest button:last-child { padding-block: 0; padding-inline: 6px 10px; color: var(--ink-3); }
+.catchPill { position: absolute; z-index: 15; inset-inline: 0; top: calc(var(--inset-top) + 100px + var(--catch-off, 0px)); margin: auto; width: fit-content; display: flex; align-items: center; border-radius: var(--r-pill); }
+.catchPill button { display: flex; align-items: center; gap: 7px; height: 38px; padding-block: 0; padding-inline: 14px 6px; border: none; background: none; color: var(--ink); font: var(--t-subhead); font-weight: var(--w-control); cursor: pointer; }
+.catchPill button:last-child { padding-block: 0; padding-inline: 6px 12px; color: var(--ink-3); }
+.catchPill svg { color: var(--accent); }
+.catchPill button:last-child svg { color: inherit; }
+.catchLead { margin: 0 4px 4px; font: var(--t-body); color: var(--ink); text-wrap: pretty; }
+.catchRow { align-items: flex-start !important; }
+.catchRow p { margin: 0; font: var(--t-subhead); color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.catchRow small { font: var(--t-footnote); color: var(--ink-3); }

@@ -71,7 +71,7 @@ export function MuteSheet({ me, chatId, name, group, onClose, onToast }: {
               <p className={styles.sheetLabel}>For</p>
               <div className={styles.chipGrid}>
                 {MUTE_FOR.map((f) => (
-                  <button key={f.id} className={`${styles.choice} ${length === f.id ? styles.choiceOn : ""}`} onClick={() => setLength(f.id)}>{f.label}</button>
+                  <button aria-pressed={length === f.id} key={f.id} className={`${styles.choice} ${length === f.id ? styles.choiceOn : ""}`} onClick={() => setLength(f.id)}>{f.label}</button>
                 ))}
               </div>
             </>

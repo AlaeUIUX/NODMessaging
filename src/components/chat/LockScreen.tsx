@@ -78,7 +78,7 @@ export default function LockScreen({ notes, onOpen, onUnlock }: {
       <p className={l.date}>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
       <p className={l.time}>9:41</p>
 
-      <div className={l.notes}>
+      <div className={l.notes} role="log" aria-label="Notifications">
         {open && notes.length > 1 && (
           <div className={l.notesHead}>
             <b>Notification Centre</b>

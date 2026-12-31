@@ -1,6 +1,9 @@
 export type DeliveryStatus = "pending" | "sent" | "delivered" | "read" | "failed";
 
-export type MessageKind = "text" | "voice" | "card";
+export type MessageKind = "text" | "voice" | "card" | "sticker";
+
+/** How often something comes back (see lib/chat/repeat.ts). */
+export type Repeat = "daily" | "weekdays" | "weekly" | "monthly";
 
 export interface PollOption { id: string; label: string; votes: string[] }
 export type Rsvp = "going" | "maybe" | "no";
@@ -24,8 +27,20 @@ export type Card =
       everyoneCanEdit: boolean;
       editors: string[];
       requests: string[];
+      /** Chores: every tick clears when the next round starts. */
+      repeat?: Repeat;
+      /** With `repeat`: when the next round starts (ms). */
+      nextAt?: number;
     }
-  | { type: "reminder"; text: string; at: number; audience: "me" | "everyone"; firedAt: number | null }
+  | {
+      type: "reminder"; text: string; at: number; audience: "me" | "everyone"; firedAt: number | null;
+      repeat?: Repeat;
+      /** With `repeat`: the series' own time, kept when one round is snoozed. */
+      seriesAt?: number;
+      /** Snoozed: `at` was moved to this time by someone. */
+      snoozedBy?: string;
+      cancelledAt?: number;
+    }
   | {
       type: "location"; place: string; address: string; live: boolean; until: number | null;
       /** Where the pin sits on the drawn map (0–1). */
@@ -33,12 +48,32 @@ export type Card =
       /** The real point, for Directions. Older cards have only the address. */
       lat?: number; lng?: number;
     }
-  | { type: "event"; title: string; startsAt: number; place: string; rsvps: Record<string, Rsvp> }
+  | {
+      type: "event"; title: string; startsAt: number; place: string; rsvps: Record<string, Rsvp>;
+      /** Weekly football, monthly dinner: once one is over the card moves to the next, with fresh answers. */
+      repeat?: Repeat;
+      cancelledAt?: number;
+      /** Last changed by its owner (time, place, title). */
+      changedAt?: number;
+    }
   | {
       type: "payment";
       mode: "request" | "sent";
       amount: number;
+      /** Left out on older cards: euros. */
+      currency?: string;
       note: string;
+      /** Requests only: rent, a shared subscription. Asks again each round, with nobody paid. */
+      repeat?: Repeat;
+      /** With `repeat`: when this round started, and the next one does. */
+      roundAt?: number;
+      nextAt?: number;
+      cancelledAt?: number;
+      changedAt?: number;
+      /** Reminders sent for it, newest last (ms). */
+      nudgedAt?: number;
+      /** Sent by Settle up: what it covered. */
+      settles?: { bills: number; requests: number };
       /** Request: who is asked to pay. Sent: the recipient. */
       from: string[];
       paidBy: string[];
@@ -123,6 +158,12 @@ export interface BillCard {
   claims: Record<string, string[]>;
   /** Everyone who has paid their share (or was marked settled). */
   paid: string[];
+  /** What each person actually paid, and when. Cents. Older bills only have `paid`. */
+  payments?: { userId: string; amount: number; at: number }[];
+  cancelledAt?: number;
+  changedAt?: number;
+  /** The last reminder sent to whoever still owes (ms). */
+  nudgedAt?: number;
 }
 
 export type Priority = "low" | "medium" | "high";
@@ -166,7 +207,12 @@ export type CardOp =
   | { kind: "plan.rsvp"; userId: string; value: Rsvp | null }
   | { kind: "bill.claim"; itemId: string; userId: string; on: boolean }
   | { kind: "bill.claimAll"; userIds: string[] }
-  | { kind: "bill.pay"; userId: string }
+  /** What they still owe, unless `amount` says otherwise (cents; below zero is money given back). `at` tells two payments apart. */
+  | { kind: "bill.pay"; userId: string; amount?: number; at?: number }
+  /** Its owner changed it. Claims stay with the items they were on. */
+  | { kind: "bill.edit"; merchant: string; items: BillItem[]; tax: number; tip: number; at: number }
+  | { kind: "bill.cancel"; at: number }
+  | { kind: "bill.nudge"; at: number }
   | { kind: "task.add"; task: Task }
   | { kind: "task.update"; id: string; patch: Partial<Pick<Task, "title" | "column" | "order" | "assignee" | "due" | "priority" | "zone">>; at: number }
   | { kind: "task.remove"; id: string }
@@ -179,7 +225,7 @@ export interface SketchStroke { id: string; by: string; color: string; size: num
 
 export interface Attachment {
   id: string;
-  kind: "image" | "file";
+  kind: "image" | "video" | "file";
   name: string;
   size: number;
   /** Inline bytes (seeded demo files only). */
@@ -192,6 +238,9 @@ export interface Attachment {
   /** Natural image size, so photos reserve their shape before loading. */
   width?: number;
   height?: number;
+  /** Videos: how long, and a still from it (data URL). */
+  durationMs?: number;
+  poster?: string;
 }
 
 export interface Reaction {
@@ -232,6 +281,12 @@ export interface Message {
   /** Voice notes only. */
   durationMs?: number;
   waveform?: number[];
+  /** Stickers and GIFs: the id in lib/chat/stickers.ts (kind "sticker"; the body is its name). */
+  sticker?: string;
+  /** Sent on from another chat. */
+  forwarded?: boolean;
+  /** "Delete for me": gone for these people only (the store leaves them out of what they see). */
+  hiddenFor?: string[];
 }
 
 /** Named avatar colours — resolved to real values in `lib/chat/avatar.ts`. */
@@ -250,6 +305,8 @@ export interface User {
   /** A small square photo (data URL); initials show when there's none. */
   photo?: string;
   bio?: string;
+  /** They deleted their account: only what they sent to others is left. */
+  deleted?: true;
 }
 
 export interface Chat {
@@ -297,6 +354,19 @@ export interface GroupChannel {
   postRoles: string[];
 }
 
+/** What happened to the group, for the quiet lines in its thread ("Charles added Reema"). */
+export interface GroupLog {
+  id: string;
+  at: number;
+  kind: "created" | "joined" | "added" | "left" | "removed" | "renamed" | "photo" | "admin";
+  /** Who did it. */
+  by: string;
+  /** Who it happened to (added, removed, made admin). */
+  who?: string;
+  /** The new name. */
+  value?: string;
+}
+
 export interface GroupInvite { userId: string; by: string; at: number }
 
 export interface GroupInfo {
@@ -310,8 +380,12 @@ export interface GroupInfo {
   invites: GroupInvite[];
   /** The invite link: nod.app/g/<code>. */
   inviteCode: string;
+  /** Removed by an admin: no link lets them back in, only a new invitation. */
+  barred?: string[];
   createdBy: string;
   createdAt: number;
+  /** Newest last; the last 60. */
+  log?: GroupLog[];
   /** Listed on Explore: anyone can find it and join. `members` is the total shown there. */
   discover?: { topics: string[]; members: number };
   /** An Operation: a group running a live event, with zones, crews and Command (see lib/chat/operation.ts). */
@@ -395,6 +469,10 @@ export type TransportEvent =
   | { type: "reaction"; chatId: string; messageId: string; emoji: string; userId: string; op: "add" | "remove" }
   | { type: "edit"; chatId: string; messageId: string; body: string; editedAt: number }
   | { type: "delete"; chatId: string; messageId: string; deletedAt: number }
+  /** Undo of a delete: the message as it was. */
+  | { type: "restore"; chatId: string; message: Message }
+  /** Delete for me (or its undo). */
+  | { type: "hide"; chatId: string; messageIds: string[]; userId: string; hidden: boolean }
   | { type: "pin"; chatId: string; messageId: string; pinned: boolean; pin?: MessagePin }
   | { type: "card"; chatId: string; messageId: string; card: Card }
   | { type: "card-op"; chatId: string; messageId: string; op: CardOp; by: string }

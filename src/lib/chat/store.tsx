@@ -12,21 +12,23 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { sendMessage as apiSend } from "./api";
+import { isOffline, sendMessage as apiSend } from "./api";
 import { releaseMedia } from "./media";
 import { reduceCardOp, tasksIn, unclaimedItems } from "./ops";
 import { accountIds, addAccount, getPrefs, initAccounts } from "./account";
 import { allPeople, enablePeople, personById, usePeopleVersion } from "./people";
-import { addMember, canPost, cancelInvite, groupInfo, groupOf, invite, newGroupInfo, setMemberRoles, syncChannels } from "./groups";
+import { ADMIN, addMember, canPost, cancelInvite, groupInfo, groupOf, invite, newGroupInfo, setMemberRoles, syncChannels } from "./groups";
 import { findLink } from "./operation";
 import { opDispatch } from "./opstore";
+import { blockedAt, hasBlocked, useBlocked } from "./safety";
+import { NET_CHANGED } from "./api";
 import { activePins, isPinned, PIN_FOR_DEFAULT, PIN_LIMIT, pinMs } from "./pins";
 import { buildSeedState, CHATS } from "./seed";
 import { localStorageAdapter, readKey } from "./storage";
 import {
   createBroadcastTransport, NULL_TRANSPORT, PRESENCE_INTERVAL_MS, PRESENCE_TIMEOUT_MS, samePeers, type Peer,
 } from "./transport";
-import type { Attachment, AvatarTone, Card, CardOp, Chat, ChatState, ChatTransport, DeliveryStatus, Message, MessagePin, TransportEvent } from "./types";
+import type { Attachment, AvatarTone, Card, CardOp, Chat, ChatState, ChatTransport, DeliveryStatus, GroupLog, Message, MessagePin, TransportEvent } from "./types";
 
 /**
  * One id per browsing context, fixed at module load — two tabs get different
@@ -57,6 +59,8 @@ type Action =
   | { type: "react"; chatId: string; messageId: string; emoji: string; userId: string; op: "add" | "remove" }
   | { type: "edit"; chatId: string; messageId: string; body: string; editedAt: number }
   | { type: "delete"; chatId: string; messageId: string; deletedAt: number }
+  | { type: "restore"; chatId: string; message: Message }
+  | { type: "hide"; chatId: string; messageIds: string[]; userId: string; hidden: boolean }
   | { type: "pin"; chatId: string; messageId: string; pinned: boolean; pin?: MessagePin }
   | { type: "card"; chatId: string; messageId: string; card: Card }
   | { type: "card-op"; chatId: string; messageId: string; op: CardOp }
@@ -148,9 +152,21 @@ function reducer(state: State, action: Action): State {
       // Nothing of the old message survives in storage: not its text, earlier versions or card.
       return mapMessages(state, action.chatId, (m) =>
         m.id === action.messageId && !m.deletedAt
-          ? { ...m, deletedAt: action.deletedAt, body: "", attachments: [], editHistory: [], reactions: [], card: undefined, pinned: false }
+          ? { ...m, deletedAt: action.deletedAt, body: "", attachments: [], editHistory: [], reactions: [], card: undefined, pinned: false, sticker: undefined, waveform: undefined }
           : m,
       );
+
+    case "restore":
+      return mapMessages(state, action.chatId, (m) => (m.id === action.message.id ? action.message : m));
+
+    case "hide": {
+      const ids = new Set(action.messageIds);
+      return mapMessages(state, action.chatId, (m) => {
+        const had = m.hiddenFor?.includes(action.userId) ?? false;
+        if (!ids.has(m.id) || had === action.hidden) return m;
+        return { ...m, hiddenFor: action.hidden ? [...(m.hiddenFor ?? []), action.userId] : m.hiddenFor?.filter((u) => u !== action.userId) };
+      });
+    }
 
     case "pin":
       return mapMessages(state, action.chatId, (m) =>
@@ -254,7 +270,9 @@ interface ChatContextValue {
   lastReadAt: (chatId: string) => number;
   /** True once a save failed (storage full or blocked); changes since then live only in this tab. */
   saveFailed: boolean;
-  send: (chatId: string, body: string, opts?: { replyToId?: string | null; attachments?: Attachment[] }) => void;
+  send: (chatId: string, body: string, opts?: SendOpts) => void;
+  /** Sends messages on to other chats, oldest first (text, photos, voice, stickers and location cards; other cards go as their summary). */
+  forward: (messages: Message[], chatIds: string[]) => void;
   /** Sends a structured message; `summary` is what previews and quotes show. Returns its id. */
   sendCard: (chatId: string, card: Card, summary: string) => string;
   /** A message from a simulated person (someone with no tab of their own): text, or a card with `body` as its summary. */
@@ -267,8 +285,8 @@ interface ChatContextValue {
   inviteToGroup: (groupId: string, userIds: string[]) => number;
   /** The signed-in person's answer to an invitation. */
   respondInvite: (groupId: string, accept: boolean) => void;
-  /** Joins through an invite link's code; the group, or null if there's none. */
-  joinByCode: (code: string) => Chat | null;
+  /** Joins through an invite link's code: the group, "dead" when no group has that link any more, "removed" when an admin took you out of it. */
+  joinByCode: (code: string) => Chat | "dead" | "removed";
   /** The direct chat with someone, started if there isn't one yet. */
   openDm: (userId: string) => Chat;
   /** Changes when anyone's profile does (name, photo…), so views that show people re-render. */
@@ -280,7 +298,10 @@ interface ChatContextValue {
   retry: (message: Message) => void;
   toggleReaction: (message: Message, emoji: string) => void;
   editMessage: (message: Message, body: string) => void;
-  deleteMessage: (message: Message) => void;
+  /** Deletes for everyone. The returned function puts it back as it was; its media is only released once undo has passed. */
+  deleteMessage: (message: Message) => () => void;
+  /** Deletes for the signed-in person only; returns the undo. */
+  hideMessages: (messages: Message[]) => () => void;
   /** Pins for `forMs` (or unpins). A fourth pin in a chat takes the oldest one's place. */
   togglePin: (message: Message, forMs?: number) => void;
   loadEarlier: (chatId: string) => void;
@@ -291,9 +312,43 @@ interface ChatContextValue {
   markRead: (chatId: string) => void;
 }
 
+export interface SendOpts {
+  replyToId?: string | null;
+  attachments?: Attachment[];
+  /** A voice note: the sound is the first attachment. */
+  voice?: { durationMs: number; waveform: number[] };
+  /** A sticker or GIF, by id; `body` is its name. */
+  sticker?: string;
+  forwarded?: boolean;
+}
+
+/** How long a deleted message can be brought back; its photos and files stay on the phone until then. */
+export const UNDO_MS = 6000;
+
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 export interface NewGroup { name: string; description: string; tone: AvatarTone; photo?: string; invite: string[] }
+
+/** What an edit to a group changed, as lines for its thread. */
+function groupChanges(prev: Chat, next: Chat, by: string): GroupLog[] {
+  const at = Date.now();
+  const before = groupInfo(prev);
+  const after = groupInfo(next);
+  const line = (l: Omit<GroupLog, "id" | "at" | "by"> & { by?: string }): GroupLog => ({ id: newId(), at, by, ...l });
+  const out: GroupLog[] = [];
+  for (const u of next.memberIds.filter((x) => !prev.memberIds.includes(x))) {
+    const asked = before.invites.find((i) => i.userId === u);
+    out.push(asked ? line({ kind: "added", by: asked.by, who: u }) : line({ kind: "joined", by: u }));
+  }
+  for (const u of prev.memberIds.filter((x) => !next.memberIds.includes(x))) out.push(u === by ? line({ kind: "left" }) : line({ kind: "removed", who: u }));
+  if (prev.name !== next.name) out.push(line({ kind: "renamed", value: next.name }));
+  if (prev.photo !== next.photo && next.photo) out.push(line({ kind: "photo" }));
+  for (const u of next.memberIds) {
+    const had = (before.memberRoles[u] ?? []).includes(ADMIN) || before.createdBy === u;
+    if (!had && (after.memberRoles[u] ?? []).includes(ADMIN) && prev.memberIds.includes(u)) out.push(line({ kind: "admin", who: u }));
+  }
+  return out;
+}
 
 /** A plain text message, for simulated people. */
 function textFrom(chatId: string, authorId: string, body: string): Message {
@@ -468,6 +523,11 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
           const m = event.message;
           // Sent by this same person from another tab: show it as-is, no receipts.
           const own = m.authorId === meRef.current;
+          // From someone I blocked, in our own chat: kept (as a server would), but no receipt and nothing to see.
+          if (!own && hasBlocked(meRef.current, m.authorId) && chatOf(m.chatId)?.kind === "dm") {
+            dispatch({ type: "append", message: m });
+            break;
+          }
           dispatch({ type: "append", message: own ? m : { ...m, status: "delivered" } });
           if (own || !chatOf(m.chatId)?.memberIds.includes(meRef.current)) break;
           signal("in");
@@ -518,8 +578,7 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
           });
           break;
         case "delete": {
-          const gone = latest.current.messages[event.chatId]?.find((m) => m.id === event.messageId);
-          if (gone) releaseMedia(gone.attachments.filter((a) => a.stored === "idb").map((a) => a.id));
+          // The tab that deleted it clears its photos and files, once Undo has passed.
           dispatch({
             type: "delete",
             chatId: event.chatId,
@@ -528,6 +587,12 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
           });
           break;
         }
+        case "restore":
+          dispatch({ type: "restore", chatId: event.chatId, message: event.message });
+          break;
+        case "hide":
+          dispatch({ type: "hide", chatId: event.chatId, messageIds: event.messageIds, userId: event.userId, hidden: event.hidden });
+          break;
         case "pin":
           dispatch({
             type: "pin",
@@ -668,6 +733,12 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
     [chatOf, clearTypingLater, later, publish, receipt],
   );
 
+  /** In a direct chat with someone who blocked me: it goes out, and nothing ever comes back. */
+  const shutOut = useCallback((chatId: string) => {
+    const c = chatOf(chatId);
+    return c?.kind === "dm" && c.memberIds.some((u) => u !== meRef.current && hasBlocked(u, meRef.current));
+  }, [chatOf]);
+
   const send = useCallback<ChatContextValue["send"]>(
     (chatId, body, opts) => {
       const trimmed = body.trim();
@@ -678,7 +749,7 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
         clientId: id,
         chatId,
         authorId: meRef.current,
-        kind: "text",
+        kind: opts?.voice ? "voice" : opts?.sticker ? "sticker" : "text",
         body: trimmed,
         createdAt: Date.now(),
         status: "pending",
@@ -689,6 +760,9 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
         pinned: false,
         deletedAt: null,
         attachments: opts?.attachments ?? [],
+        ...(opts?.voice ? { durationMs: opts.voice.durationMs, waveform: opts.voice.waveform } : {}),
+        ...(opts?.sticker ? { sticker: opts.sticker } : {}),
+        ...(opts?.forwarded ? { forwarded: true } : {}),
       };
 
       dispatch({ type: "append", message: optimistic });
@@ -698,13 +772,13 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
         .then((accepted) => {
           dispatch({ type: "patch", chatId, clientId: optimistic.clientId, patch: { status: "sent" } });
           publish({ type: "message", message: { ...accepted, status: "sent" } });
-          if (!memberOnline(chatId)) simulate(accepted);
+          if (!memberOnline(chatId) && !shutOut(chatId)) simulate(accepted);
         })
         .catch(() => {
           dispatch({ type: "patch", chatId, clientId: optimistic.clientId, patch: { status: "failed" } });
         });
     },
-    [memberOnline, publish, simulate],
+    [memberOnline, publish, shutOut, simulate],
   );
 
   const retry = useCallback<ChatContextValue["retry"]>(
@@ -714,14 +788,34 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
         .then((accepted) => {
           dispatch({ type: "patch", chatId: message.chatId, clientId: message.clientId, patch: { status: "sent" } });
           publish({ type: "message", message: { ...accepted, status: "sent" } });
-          if (!memberOnline(message.chatId)) simulate(accepted);
+          if (!memberOnline(message.chatId) && !shutOut(message.chatId)) simulate(accepted);
         })
         .catch(() => {
           dispatch({ type: "patch", chatId: message.chatId, clientId: message.clientId, patch: { status: "failed" } });
         });
     },
-    [memberOnline, publish, simulate],
+    [memberOnline, publish, shutOut, simulate],
   );
+
+  // Back online: whatever didn't go out while the phone was offline goes now, oldest first, without a tap.
+  const retryRef = useRef(retry);
+  useEffect(() => { retryRef.current = retry; }, [retry]);
+  useEffect(() => {
+    if (sandbox) return;
+    const flush = () => {
+      if (isOffline()) return;
+      const waiting = Object.values(latest.current.messages).flat()
+        .filter((m) => m.status === "failed" && m.authorId === meRef.current && !m.deletedAt)
+        .sort((a, b) => a.createdAt - b.createdAt);
+      waiting.forEach((m, i) => later(() => {
+        const now = latest.current.messages[m.chatId]?.find((x) => x.id === m.id);
+        if (now?.status === "failed" && !now.deletedAt) retryRef.current(now);
+      }, 300 + i * 250));
+    };
+    window.addEventListener("online", flush);
+    window.addEventListener(NET_CHANGED, flush);
+    return () => { window.removeEventListener("online", flush); window.removeEventListener(NET_CHANGED, flush); };
+  }, [later, sandbox]);
 
   const updateCard = useCallback<ChatContextValue["updateCard"]>(
     (message, update) => {
@@ -824,7 +918,10 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
     (groupId, edit) => {
       const current = chatOf(groupId);
       if (!current) return;
-      const next = edit(current);
+      const edited = edit(current);
+      // What changed leaves a line in the group's thread. Leaving or removing says who; edits to settings that nobody would miss say nothing.
+      const lines = groupChanges(current, edited, meRef.current);
+      const next = lines.length ? { ...edited, group: { ...groupInfo(edited), log: [...(edited.group?.log ?? []), ...lines].slice(-60) } } : edited;
       putChats([next, ...syncChannels(next, latest.current.chats)]);
     },
     [chatOf, putChats],
@@ -891,6 +988,7 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
         const { group, link } = crew;
         // Already in it (Command trying their own link, a member opening it again): just open it.
         if (group.memberIds.includes(who)) return chatOf(group.id) ?? group;
+        if (groupInfo(group).barred?.includes(who)) return "removed";
         updateGroup(group.id, (g) => {
           const joined = addMember(g, who);
           const had = groupInfo(joined).memberRoles[who] ?? [];
@@ -900,7 +998,8 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
         return chatOf(group.id) ?? group;
       }
       const group = latest.current.chats.find((c) => c.kind === "group" && !c.groupId && !c.removedAt && c.group?.inviteCode === code);
-      if (!group) return null;
+      if (!group) return "dead";
+      if (group.group?.barred?.includes(who)) return "removed";
       if (!group.memberIds.includes(who)) updateGroup(group.id, (g) => addMember(g, who));
       return chatOf(group.id) ?? group;
     },
@@ -964,6 +1063,20 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
     [chatOf, later, memberOnline, publish, receipt, simulateCard],
   );
 
+  const forward = useCallback<ChatContextValue["forward"]>((messages, chatIds) => {
+    const list = messages.filter((m) => !m.deletedAt).sort((a, b) => a.createdAt - b.createdAt);
+    for (const chatId of chatIds) {
+      for (const m of list) {
+        // A card belongs to its chat (votes, shares, who's coming): what travels is what it says. A place is just a place.
+        if (m.card?.type === "location" && !m.card.live) { sendCard(chatId, m.card, m.body); continue; }
+        send(chatId, m.body, {
+          attachments: m.attachments, forwarded: true, sticker: m.sticker,
+          ...(m.kind === "voice" ? { voice: { durationMs: m.durationMs ?? 0, waveform: m.waveform ?? [] } } : {}),
+        });
+      }
+    }
+  }, [send, sendCard]);
+
   const postAs = useCallback<ChatContextValue["postAs"]>(
     (chatId, authorId, body, card) => {
       const message: Message = card ? { ...textFrom(chatId, authorId, body), kind: "card", card } : textFrom(chatId, authorId, body);
@@ -999,9 +1112,40 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
   const deleteMessage = useCallback<ChatContextValue["deleteMessage"]>(
     (message) => {
       const deletedAt = Date.now();
-      releaseMedia(message.attachments.filter((a) => a.stored === "idb").map((a) => a.id));
+      const was = latest.current.messages[message.chatId]?.find((m) => m.id === message.id) ?? message;
+      let undone = false;
       dispatch({ type: "delete", chatId: message.chatId, messageId: message.id, deletedAt });
       publish({ type: "delete", chatId: message.chatId, messageId: message.id, deletedAt });
+      const stored = was.attachments.filter((a) => a.stored === "idb").map((a) => a.id);
+      if (stored.length) {
+        later(() => {
+          // A forwarded copy may still show the same photo.
+          const used = new Set(Object.values(latest.current.messages).flat().flatMap((m) => m.attachments.map((a) => a.id)));
+          if (!undone) releaseMedia(stored.filter((id) => !used.has(id)));
+        }, UNDO_MS);
+      }
+      return () => {
+        if (undone) return;
+        undone = true;
+        dispatch({ type: "restore", chatId: was.chatId, message: was });
+        publish({ type: "restore", chatId: was.chatId, message: was });
+      };
+    },
+    [later, publish],
+  );
+
+  const hideMessages = useCallback<ChatContextValue["hideMessages"]>(
+    (messages) => {
+      const who = meRef.current;
+      const set = (hidden: boolean) => {
+        for (const chatId of new Set(messages.map((m) => m.chatId))) {
+          const messageIds = messages.filter((m) => m.chatId === chatId).map((m) => m.id);
+          dispatch({ type: "hide", chatId, messageIds, userId: who, hidden });
+          publish({ type: "hide", chatId, messageIds, userId: who, hidden });
+        }
+      };
+      set(true);
+      return () => set(false);
     },
     [publish],
   );
@@ -1074,14 +1218,30 @@ export function ChatProvider({ children, sandbox = false }: { children: ReactNod
     [state.data.lastReadAt, me],
   );
 
+  // What this person sees: without what they deleted for themselves, nor what someone they blocked
+  // wrote to them since. Every screen reads this one copy; saving and syncing keep the whole one.
+  const blocked = useBlocked(me);
+  const seen = useMemo<State>(() => {
+    let changed = false;
+    const messages = Object.fromEntries(Object.entries(state.data.messages).map(([chatId, list]) => {
+      const dm = state.data.chats.find((c) => c.id === chatId)?.kind === "dm";
+      const hides = (m: Message) => !!m.hiddenFor?.includes(me)
+        || (dm && m.authorId !== me && m.createdAt > (blockedAt(blocked, m.authorId) ?? Infinity));
+      if (!list.some(hides)) return [chatId, list];
+      changed = true;
+      return [chatId, list.filter((m) => !hides(m))];
+    }));
+    return changed ? { ...state, data: { ...state.data, messages } } : state;
+  }, [state, me, blocked]);
+
   const value = useMemo<ChatContextValue>(
     () => ({
-      state, me, setMe, peers, isOnline, lastReadAt, saveFailed, send, sendCard, postAs, updateCard, cardOp, createGroup, updateGroup, inviteToGroup, respondInvite, joinByCode, openDm, retry,
-      toggleReaction, editMessage, deleteMessage, togglePin, loadEarlier, hasEarlier, setTyping, typingUsers, markRead,
+      state: seen, me, setMe, peers, isOnline, lastReadAt, saveFailed, send, sendCard, postAs, updateCard, cardOp, createGroup, updateGroup, inviteToGroup, respondInvite, joinByCode, openDm, retry, forward,
+      toggleReaction, editMessage, deleteMessage, hideMessages, togglePin, loadEarlier, hasEarlier, setTyping, typingUsers, markRead,
       peopleVersion: `${peopleReady ? 1 : 0}:${peopleVersion}`,
     }),
-    [state, me, setMe, peers, isOnline, lastReadAt, saveFailed, send, sendCard, postAs, updateCard, cardOp, createGroup, updateGroup, inviteToGroup, respondInvite, joinByCode, openDm, retry,
-      toggleReaction, editMessage, deleteMessage, togglePin, loadEarlier, hasEarlier, setTyping, typingUsers, markRead, peopleReady, peopleVersion],
+    [seen, me, setMe, peers, isOnline, lastReadAt, saveFailed, send, sendCard, postAs, updateCard, cardOp, createGroup, updateGroup, inviteToGroup, respondInvite, joinByCode, openDm, retry, forward,
+      toggleReaction, editMessage, deleteMessage, hideMessages, togglePin, loadEarlier, hasEarlier, setTyping, typingUsers, markRead, peopleReady, peopleVersion],
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animateSpring, project, SPRINGS, VelocityTracker } from "@/lib/chat/motion";
 import { initials } from "@/lib/chat/avatar";
-import { useMediaUrl } from "@/lib/chat/media";
+import { isMedia, useMediaUrl } from "@/lib/chat/media";
 import { userById } from "@/lib/chat/store";
 import type { Attachment, Chat, Message } from "@/lib/chat/types";
 import Avatar from "./Avatar";
@@ -11,8 +11,25 @@ import { IconBack, IconChevron, IconClose, IconDownload } from "./Icons";
 import { Photo } from "./Media";
 import { Sheet, useDialog } from "./ui";
 import styles from "./chat.module.css";
+import x from "./messaging.module.css";
 
-const photosOf = (m: Message) => m.attachments.filter((a) => a.kind === "image");
+const photosOf = (m: Message) => m.attachments.filter(isMedia);
+/** A double tap zooms to this; two fingers go up to the most. */
+const ZOOM = 2.5;
+const MOST_ZOOM = 5;
+
+/** A video, full screen: it plays when you're on it and stops when you leave it. */
+function VideoSlide({ a, on }: { a: Attachment; on: boolean }) {
+  const url = useMediaUrl(a);
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (on) void v.play().catch(() => { /* waits for a tap on Play */ });
+    else v.pause();
+  }, [on, url]);
+  return url ? <video ref={ref} className={x.video} src={url} poster={a.poster} controls playsInline loop={false} /> : <Photo a={a} className={styles.viewerImg} bare />;
+}
 const clock = (ts: number) => {
   const d = new Date(ts);
   const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -26,7 +43,7 @@ function DownloadLink({ a }: { a: Attachment }) {
   const url = useMediaUrl(a);
   if (!url) return null;
   return (
-    <a className={styles.viewerBtn} href={url} download={a.name} target="_blank" rel="noopener noreferrer" aria-label="Download photo">
+    <a className={styles.viewerBtn} href={url} download={a.name} target="_blank" rel="noopener noreferrer" aria-label={`Download ${a.kind === "video" ? "video" : "photo"}`}>
       <IconDownload size={20} />
     </a>
   );
@@ -82,6 +99,42 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
     flingV.current = 0;
   }, [index]);
 
+  /* ---- zoom: two fingers, a double tap, or Ctrl and the wheel ---- */
+  const zoom = useRef({ k: 1, x: 0, y: 0 });
+  const [zoomed, setZoomed] = useState(false);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; k: number; cx: number; cy: number; x: number; y: number } | null>(null);
+  const lastTap = useRef({ at: 0, x: 0, y: 0 });
+  const paintZoom = (k: number, tx: number, ty: number, eased = false) => {
+    const stage = stageRef.current;
+    const el = stage?.querySelectorAll<HTMLElement>("[data-zoom]")[index];
+    if (!stage || !el) return;
+    const kk = Math.max(1, Math.min(MOST_ZOOM, k));
+    // The photo never leaves the edges it could show.
+    const maxX = Math.max(0, (el.offsetWidth * kk - stage.offsetWidth) / 2);
+    const maxY = Math.max(0, (el.offsetHeight * kk - stage.offsetHeight) / 2);
+    zoom.current = { k: kk, x: Math.max(-maxX, Math.min(maxX, tx)), y: Math.max(-maxY, Math.min(maxY, ty)) };
+    el.style.transition = eased ? "transform .26s cubic-bezier(.22, 1, .36, 1)" : "";
+    el.style.transform = kk === 1 ? "" : `translate3d(${zoom.current.x}px, ${zoom.current.y}px, 0) scale(${kk})`;
+    setZoomed(kk > 1.01);
+  };
+  /** Zooms so the point under the finger stays under it. `px`, `py` are from the middle of the screen. */
+  const zoomAt = (k: number, px: number, py: number, eased = false) => {
+    const z = zoom.current;
+    const kk = Math.max(1, Math.min(MOST_ZOOM, k));
+    paintZoom(kk, px - ((px - z.x) * kk) / z.k, py - ((py - z.y) * kk) / z.k, eased);
+  };
+  const fromMiddle = (cx: number, cy: number) => {
+    const r = stageRef.current!.getBoundingClientRect();
+    return [cx - r.left - r.width / 2, cy - r.top - r.height / 2] as const;
+  };
+  // Another photo starts at its own size.
+  useEffect(() => () => {
+    zoom.current = { k: 1, x: 0, y: 0 };
+    stageRef.current?.querySelectorAll<HTMLElement>("[data-zoom]").forEach((el) => { el.style.transform = ""; });
+    setZoomed(false);
+  }, [index]);
+
   const close = () => {
     setClosing(true);
     setTimeout(onClose, 220);
@@ -102,12 +155,35 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     // The arrows are plain buttons: capturing their pointer would steal their click.
-    if ((e.target as HTMLElement).closest("button") || e.button > 0) return;
+    if ((e.target as HTMLElement).closest("button, video") || e.button > 0) return;
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size === 2 && photos[index].kind !== "video") {
+      const [p, q] = [...fingers.current.values()];
+      const [cx, cy] = fromMiddle((p.x + q.x) / 2, (p.y + q.y) / 2);
+      pinch.current = { d: Math.hypot(p.x - q.x, p.y - q.y), k: zoom.current.k, cx, cy, x: zoom.current.x, y: zoom.current.y };
+      drag.current = null;
+      return;
+    }
     const track = new VelocityTracker();
     track.reset(e.timeStamp, e.clientX);
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, mode: "", base: 0, track };
   };
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const was = fingers.current.get(e.pointerId);
+    if (was) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && fingers.current.size === 2) {
+      const [p, q] = [...fingers.current.values()];
+      const o = pinch.current;
+      const k = Math.max(1, Math.min(MOST_ZOOM, (o.k * Math.hypot(p.x - q.x, p.y - q.y)) / o.d));
+      const [cx, cy] = fromMiddle((p.x + q.x) / 2, (p.y + q.y) / 2);
+      paintZoom(k, cx - ((o.cx - o.x) * k) / o.k, cy - ((o.cy - o.y) * k) / o.k);
+      return;
+    }
+    // Zoomed in, one finger moves the photo around instead of turning the page.
+    if (zoom.current.k > 1.01 && was && drag.current) {
+      paintZoom(zoom.current.k, zoom.current.x + e.clientX - was.x, zoom.current.y + e.clientY - was.y);
+      return;
+    }
     const d = drag.current;
     if (!d) return;
     const dx = e.clientX - d.x;
@@ -145,9 +221,24 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
       paintPull(y > 0 ? y : y * .2);
     }
   };
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    fingers.current.delete(e.pointerId);
+    if (pinch.current) {
+      if (!fingers.current.size) { pinch.current = null; if (zoom.current.k < 1.05) paintZoom(1, 0, 0, true); }
+      drag.current = null;
+      return;
+    }
     const d = drag.current;
     drag.current = null;
+    if (d && !d.mode && e.type === "pointerup" && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && photos[index].kind !== "video") {
+      const t = lastTap.current;
+      const twice = e.timeStamp - t.at < 320 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 40;
+      lastTap.current = { at: twice ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+      if (twice) {
+        if (zoom.current.k > 1.01) paintZoom(1, 0, 0, true);
+        else zoomAt(ZOOM, ...fromMiddle(e.clientX, e.clientY), true);
+      }
+    }
     if (!d?.mode) return;
     const v = d.track.velocity();
     if (d.mode === "page") {
@@ -173,7 +264,7 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
   };
 
   return (
-    <div ref={rootRef} className={`${styles.viewer} ${closing ? styles.viewerClosing : ""}`} role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <div ref={rootRef} data-ltr="" className={`${styles.viewer} ${closing ? styles.viewerClosing : ""}`} role="dialog" aria-modal="true" aria-label="Photo viewer">
       <header className={styles.viewerTop}>
         <button ref={closeRef} className={styles.viewerBtn} onClick={close} aria-label="Close"><IconClose size={20} /></button>
         <div className={styles.viewerMeta}>
@@ -190,10 +281,14 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
+        onWheel={(e) => { if (e.ctrlKey && photos[index].kind !== "video") zoomAt(zoom.current.k * Math.exp(-e.deltaY / 200), ...fromMiddle(e.clientX, e.clientY)); }}
+        data-zoomed={zoomed || undefined}
       >
         <div ref={trackRef} className={styles.viewerTrack}>
-          {photos.map((a) => (
-            <div key={a.id} className={styles.viewerSlide}><Photo a={a} className={styles.viewerImg} /></div>
+          {photos.map((a, i) => (
+            <div key={a.id} className={styles.viewerSlide}>
+              <div className={x.zoomBox} data-zoom>{a.kind === "video" ? <VideoSlide a={a} on={i === index} /> : <Photo a={a} className={styles.viewerImg} />}</div>
+            </div>
           ))}
         </div>
         {photos.length > 1 && index > 0 && (
@@ -207,8 +302,8 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
       {photos.length > 1 && (
         <div className={styles.viewerThumbs}>
           {photos.map((a, i) => (
-            <button key={a.id} className={i === index ? styles.thumbOn : undefined} onClick={() => go(i)} aria-label={`Photo ${i + 1}`}>
-              <Photo a={a} className={styles.photoImg} />
+            <button key={a.id} aria-current={i === index || undefined} className={i === index ? styles.thumbOn : undefined} onClick={() => go(i)} aria-label={`${a.kind === "video" ? "Video" : "Photo"} ${i + 1}`}>
+              <Photo a={a} className={styles.photoImg} bare />
             </button>
           ))}
         </div>
@@ -221,13 +316,13 @@ export function MediaViewer({ message, start, onClose }: { message: Message; sta
 export function MediaGrid({ message, onPick, onClose }: { message: Message; onPick: (i: number) => void; onClose: () => void }) {
   const photos = photosOf(message);
   return (
-    <Sheet title={`${photos.length} photos`} onClose={onClose}>
+    <Sheet title={`${photos.length} ${photos.some((a) => a.kind === "video") ? "items" : "photos"}`} onClose={onClose}>
       {(close) => (
         <>
           <p className={styles.gridFrom}>From {userById(message.authorId).name} · {clock(message.createdAt)}</p>
           <div className={styles.mediaGrid}>
             {photos.map((a, i) => (
-              <button key={a.id} onClick={() => close(() => onPick(i))} aria-label={`Open photo ${i + 1}`}>
+              <button key={a.id} onClick={() => close(() => onPick(i))} style={{ position: "relative" }} aria-label={`Open ${a.kind === "video" ? "video" : "photo"} ${i + 1}`}>
                 <Photo a={a} className={styles.photoImg} />
               </button>
             ))}

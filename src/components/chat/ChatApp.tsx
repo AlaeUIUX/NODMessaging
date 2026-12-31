@@ -24,6 +24,13 @@ import Inbox from "./Inbox";
 import LockScreen, { type LockNote } from "./LockScreen";
 import Logo from "./Logo";
 import Onboarding from "./Onboarding";
+import { setFault, useFault } from "@/lib/chat/faults";
+import { useLayout } from "@/lib/chat/layout";
+import { GOTO_CHAT } from "@/lib/chat/goto";
+import { fireNudge, readNudges } from "@/lib/chat/nudges";
+import { ScreenBoundary } from "./Boundary";
+import { RepeatKeeper } from "./CardActions";
+import { SettleWatcher } from "./SettleUp";
 import { OperationOverlays } from "./operation/Overlays";
 import { PersonaSwitcher, personGroups, SecondWindowMenu } from "./operation/Personas";
 import { OperationSimulator } from "./operation/Simulator";
@@ -34,7 +41,7 @@ import styles from "./chat.module.css";
 
 const LEAVE_MS = 220;
 /** The screens stacked on a chat, each with its own history entry (see useBackLayer). */
-const LAYER_KEYS = ["nodContact", "nodBoard", "nodOp", "nodOpsBoard", "nodZone", "nodRadio"] as const;
+const LAYER_KEYS = ["nodContact", "nodTrip", "nodBoard", "nodOp", "nodOpsBoard", "nodZone", "nodRadio"] as const;
 function stripLayers(s: Record<string, unknown>) {
   const out = { ...s };
   for (const k of LAYER_KEYS) delete out[k];
@@ -113,6 +120,8 @@ function DevDrawer({ stage, onStage }: { stage: string; onStage: (v: string) => 
   const people = personGroups(state.data.chats);
   // How a Mind collection or item shows in a chat: four styles to compare.
   const mindCard = useMindCardStyle();
+  const brokenCards = useFault("card");
+  const brokenScreen = useFault("screen");
   const locked = useLocked();
 
   // Someone asks for one of your collections, from another phone: the shared one first, by someone who hasn't got it yet.
@@ -177,7 +186,7 @@ function DevDrawer({ stage, onStage }: { stage: string; onStage: (v: string) => 
           <span className={styles.devLabel}>Stage colour</span>
           <div className={styles.swatches}>
             {STAGE_COLORS.map((c) => (
-              <button
+              <button aria-pressed={stage === c.value}
                 key={c.value}
                 className={stage === c.value ? styles.swatchOn : undefined}
                 style={{ background: c.value }}
@@ -225,6 +234,14 @@ function DevDrawer({ stage, onStage }: { stage: string; onStage: (v: string) => 
           Go offline
         </label>
         {/* Fresh seed for demos: conversations, drafts, identities, profiles, settings, permission answers and stored files. */}
+        <label className={styles.devToggle}>
+          <input type="checkbox" checked={brokenCards} onChange={(e) => setFault("card", e.target.checked)} />
+          <span><b>Break the cards</b><small>See what shows when a card can’t be drawn</small></span>
+        </label>
+        <label className={styles.devToggle}>
+          <input type="checkbox" checked={brokenScreen} onChange={(e) => setFault("screen", e.target.checked)} />
+          <span><b>Break the screen</b><small>“Something went wrong”, with a way back</small></span>
+        </label>
         <button className={styles.devReset} onClick={() => { void resetDemoData(); }}>
           Reset demo data
         </button>
@@ -278,6 +295,15 @@ function ReminderWatcher({ onBanner }: { onBanner: (b: Banner) => void }) {
           if (b.kind !== "reminder" || b.done || !b.at || b.at > now) continue;
           notify(`mind:${b.id}:${b.at}`, null, "Reminder", b.title, true);
         }
+      }
+      // "Remind me about this": rings once, only for this person, and goes to the message.
+      for (const n of readNudges(me)) {
+        if (n.firedAt !== null || n.at > now) continue;
+        fireNudge(me, n.id);
+        const chat = latest.current.chats.find((c) => c.id === n.chatId && c.memberIds.includes(me));
+        const m = latest.current.messages[n.chatId]?.find((x) => x.id === n.messageId);
+        if (!chat || !m || m.deletedAt || getPermission("notifications") !== "granted") continue;
+        onBanner({ id: now, chatId: chat.id, messageId: n.messageId, title: "You asked to be reminded", body: prefs.previews ? n.text : "Tap to open the chat" });
       }
       for (const chat of latest.current.chats) {
         if (!chat.memberIds.includes(me)) continue;
@@ -337,6 +363,7 @@ function Device() {
   // Another identity: whatever chat was open belongs to the previous one.
   const [shownFor, setShownFor] = useState<string | null>(null);
   const { state, saveFailed, me, setMe, joinByCode, openDm } = useChat();
+  const reads = useLayout(me);
   const accounts = useAccounts();
   // Nobody signed in on this device: the app starts at its welcome.
   const signedIn = !!accounts?.includes(me);
@@ -505,13 +532,34 @@ function Device() {
   };
   // For the Operation overlays (a move prompt's "open the chat"): a stable callback that opens by id.
   const openById = useRef<(chatId: string) => void>(() => {});
+  const gotoRef = useRef<(chat: Chat, messageId?: string) => void>(() => {});
   useEffect(() => {
+    gotoRef.current = (chat, messageId) => {
+      if (chat.id !== openRef.current?.id) open(chat, messageId);
+      else if (messageId) window.dispatchEvent(new CustomEvent(JUMP_EVENT, { detail: { chatId: chat.id, messageId } }));
+    };
     openById.current = (chatId) => {
       const chat = latestChats.current.find((c) => c.id === chatId);
       if (chat && chat.id !== openRef.current?.id) open(chat);
     };
   });
   const openChatById = useCallback((chatId: string) => openById.current(chatId), []);
+  // From a person's page, an answer in Mind, a forwarded message: open that chat (one just started may take a moment to exist).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const go = (e: Event) => {
+      const { chatId, messageId } = (e as CustomEvent<{ chatId: string; messageId?: string }>).detail;
+      const attempt = (left: number) => {
+        const chat = latestChats.current.find((c) => c.id === chatId);
+        if (!chat) { if (left) timer = setTimeout(() => attempt(left - 1), 60); return; }
+        gotoRef.current(chat, messageId);
+      };
+      clearTimeout(timer);
+      attempt(12);
+    };
+    window.addEventListener(GOTO_CHAT, go);
+    return () => { window.removeEventListener(GOTO_CHAT, go); clearTimeout(timer); };
+  }, []);
   // An invite link (nod.app/g/<code>, here ?join=<code>) joins the group and opens it, once loaded and signed in.
   const joined = useRef(false);
   useEffect(() => {
@@ -525,7 +573,13 @@ function Device() {
     const crew = findLink(state.data.chats, code);
     const wasMember = !!crew && crew.group.memberIds.includes(me);
     const group = joinByCode(code);
-    if (!group) return;
+    if (group === "dead" || group === "removed") {
+      const why = group === "dead"
+        ? { title: "This invite link doesn’t work any more", body: "Ask someone in the group for a new one." }
+        : { title: "You can’t join with this link", body: "An admin removed you from this group. They can invite you again." };
+      setTimeout(() => flash({ id: Date.now(), chatId: "", ...why }), 300);
+      return;
+    }
     let joinedAs: Banner | null = null;
     if (crew && !wasMember) {
       const info = groupInfo(crew.group);
@@ -650,7 +704,7 @@ function Device() {
       <i className={`${styles.key} ${styles.keyVolDown}`} />
       <i className={`${styles.key} ${styles.keyPower}`} />
       <div className={styles.bezel}>
-        <div className={styles.screenBox}>
+        <div className={styles.screenBox} dir={reads} lang={reads === "rtl" ? "ar" : undefined}>
           <div className={styles.island} />
           {accounts === null || (!signedIn && invitePending) ? null : !signedIn ? (
             <Onboarding
@@ -661,8 +715,9 @@ function Device() {
             />
           ) : (
             <>
-              <Inbox key={me} onOpen={open} pushed={showing && !leaving} />
+              <ScreenBoundary key={`inbox-${me}`}><Inbox key={me} onOpen={open} pushed={showing && !leaving} /></ScreenBoundary>
               {showing && openLive && (
+                <ScreenBoundary key={`chat-${openLive.id}`} onBack={() => back(true)}>
                 <ChatView
                   key={openLive.id}
                   chat={openLive}
@@ -672,7 +727,10 @@ function Device() {
                   onSwitchChannel={switchChannel}
                   instant={instant}
                 />
+                </ScreenBoundary>
               )}
+              <RepeatKeeper />
+              <SettleWatcher />
               {linkShare && <SharedLink key={shareToken(linkShare)} share={linkShare} onClose={() => setLinkShare(null)} />}
               {requestShare && <ShareSettingsLink key={shareToken(requestShare)} share={requestShare} onClose={() => setRequestShare(null)} />}
               <ReminderWatcher onBanner={showBanner} />
@@ -691,7 +749,7 @@ function Device() {
               )}
             </>
           )}
-          {banner && (
+          <div role="status" style={{ display: "contents" }}>{banner && (
             <button
               key={banner.id}
               className={`${styles.banner} ${styles.glassStrong}`}
@@ -704,7 +762,7 @@ function Device() {
               </span>
               <small>now</small>
             </button>
-          )}
+          )}</div>
           {locked && (
             <LockScreen
               notes={lockNotes}

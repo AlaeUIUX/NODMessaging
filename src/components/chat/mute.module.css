@@ -13,7 +13,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
 }
 .option + .option { border-top: 1px solid var(--line); }
@@ -29,5 +29,5 @@
   color: var(--ink-2);
 }
 .on .icon { background: var(--accent-fill); color: var(--on-accent); }
-.follow { font-size: 18px; line-height: 1; }
+.follow { font-size: calc(18px * var(--ts, 1)); line-height: 1; }
 .calls { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 4%, transparent); }

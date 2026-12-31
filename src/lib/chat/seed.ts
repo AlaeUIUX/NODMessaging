@@ -109,13 +109,22 @@ export const CHATS: Chat[] = [
 
 const HOUR = 60 * 60 * 1000;
 
+/** "By the way, my birthday is on the 16th of January…" */
+function birthdayNote(at: number) {
+  const d = new Date(at);
+  const n = d.getDate();
+  const th = n > 10 && n < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `By the way, my birthday is on the ${n}${th} of ${d.toLocaleDateString("en-GB", { month: "long" })}. Dinner at mine, you’re coming!`;
+}
+
 export function buildSeedState(now = Date.now()): ChatState {
   const dm: Message[] = [
     msg({ id: "dm-1", chatId: "dm", authorId: "charles", body: "Hey, I've finished the requirements doc!", createdAt: now - 5 * HOUR }),
     msg({ id: "dm-2", chatId: "dm", authorId: "charles", body: "Took longer than planned, but the edge cases are all in there now.", createdAt: now - 5 * HOUR + 40_000 }),
     msg({
       id: "dm-3", chatId: "dm", authorId: "charles", body: "", createdAt: now - 4 * HOUR,
-      kind: "voice", durationMs: 28_000, waveform: Array.from({ length: 26 }, (_, i) => 4 + Math.round(Math.abs(Math.sin(i * 0.9 + 3)) * 16)),
+      kind: "voice", durationMs: 28_000, // Loudness the way talking has it: phrases, and the breaths between them.
+      waveform: [0.23, 0.48, 0.28, 0.51, 0.41, 0.24, 0.34, 0.02, 0.32, 0.32, 0.36, 0.02, 0.27, 0.37, 0.64, 0.88, 0.67, 0.55, 0.83, 0.28, 0.57, 0.02, 0.02, 0.39, 0.51, 0.55, 0.56, 0.23, 0.02, 0.36, 0.24, 0.27, 0.36, 0.59, 0.44, 0.34, 0.37, 0.02, 0.02, 0.29, 0.34, 0.62, 0.23, 0.02, 0.02, 0.51, 0.57, 0.42, 0.8, 0.33, 0.43, 0.47, 0.02, 0.43, 0.84, 0.38, 0.68, 0.74, 0.6, 0.02, 0.02],
     }),
     msg({
       id: "dm-4", chatId: "dm", authorId: "me", body: "Listened on the way in. The offline section is exactly what we needed.", createdAt: now - 2 * HOUR,
@@ -276,6 +285,9 @@ export function buildSeedState(now = Date.now()): ChatState {
   );
 
   const reema: Message[] = [
+    msg({ id: "r-0", chatId: "reema", authorId: "reema", body: "For Vienna: Café Sperl. The apple strudel, and they have billiard tables. cafesperl.at", createdAt: now - 7 * 24 * HOUR }),
+    // Ask: "When is Reema's birthday?" finds it (it's always a couple of weeks away).
+    msg({ id: "r-birthday", chatId: "reema", authorId: "reema", body: birthdayNote(now + 16 * 24 * HOUR), createdAt: now - 3 * 24 * HOUR }),
     msg({ id: "r-1", chatId: "reema", authorId: "reema", body: "Moodboard for the new inbox is up. Leaning warm neutrals with one sharp accent.", createdAt: now - 30 * HOUR }),
     msg({ id: "r-2", chatId: "reema", authorId: "me", body: "Yes. Less chrome, more content.", createdAt: now - 29 * HOUR, status: "read" }),
     msg({ id: "r-3", chatId: "reema", authorId: "reema", body: "Exactly. Sending the type scale tonight ✨", createdAt: now - 29 * HOUR + 60_000, reactions: [{ emoji: "❤️", userIds: ["me"] }] }),

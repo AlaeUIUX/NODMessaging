@@ -35,6 +35,8 @@
 .rs_approved { background: var(--accent-soft); color: var(--accent); }
 .rs_declined { background: var(--fill); color: var(--ink-3); }
 .rs_done { background: var(--ok-soft); color: var(--ok); }
+/* Asked, and too few can come: open again. */
+.rs_short { background: var(--warn-soft); color: var(--warn); }
 
 .gone {
   display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--r-lg);
@@ -75,7 +77,7 @@
 
 .reqTags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .zoneChip {
-  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 3px; border: none; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding-block: 0; padding-inline: 3px 9px; border: none; border-radius: var(--r-pill);
   background: var(--fill); color: var(--ink); font: var(--t-caption1); font-weight: var(--w-control); white-space: nowrap;
 }
 button.zoneChip { cursor: pointer; }
@@ -98,7 +100,8 @@ button.zoneChip:active { background: var(--fill-2); }
 .accepts { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--fill); }
 .acceptRow { display: flex; align-items: center; gap: 8px; font: var(--t-footnote); font-weight: var(--w-control); min-width: 0; }
 .acceptRow > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acceptRow em { margin-left: auto; font: var(--t-caption1); font-style: normal; font-weight: var(--w-emph); white-space: nowrap; }
+.acceptRow em { margin-inline-start: auto; font: var(--t-caption1); font-style: normal; font-weight: var(--w-emph); white-space: nowrap; }
+.acceptSum { margin: 0; font: var(--t-caption1); font-weight: var(--w-emph); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ac_pending em { color: var(--ink-3); }
 .ac_accepted em { color: var(--ok); }
 .ac_declined em { color: var(--bad); }
@@ -142,7 +145,7 @@ button.zoneChip:active { background: var(--fill-2); }
 .input::placeholder { color: var(--ink-3); }
 .input:focus { box-shadow: 0 0 0 2px var(--accent-soft), inset 0 0 0 1px var(--accent); }
 .field {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; padding-inline: 14px 12px;
   border-radius: var(--r-md); background: var(--fill); color: var(--ink);
 }
 .field > span:first-child { min-width: 0; display: flex; flex-direction: column; gap: 1px; font: var(--t-subhead); font-weight: var(--w-control); }
@@ -157,7 +160,7 @@ button.zoneChip:active { background: var(--fill-2); }
 .stepper b { min-width: 22px; text-align: center; font: var(--t-headline); font-variant-numeric: tabular-nums; }
 .attach {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border-radius: var(--r-md); cursor: pointer;
-  border: 1.5px dashed var(--line-2); background: none; color: var(--ink-2); font: var(--t-subhead); font-weight: var(--w-control); text-align: left;
+  border: 1px solid var(--line); background: var(--card-bg); color: var(--ink-2); font: var(--t-subhead); font-weight: var(--w-control); text-align: var(--start, left);
 }
 .attachOn { border-style: solid; border-color: var(--ok-mark); background: var(--ok-soft); color: var(--ok); }
 .codes { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -183,7 +186,7 @@ button.zoneChip:active { background: var(--fill-2); }
 .pickList { display: flex; flex-direction: column; gap: 4px; }
 .pickRow {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: none; border-radius: var(--r-md); cursor: pointer;
-  background: var(--fill); color: var(--ink); text-align: left; font: inherit;
+  background: var(--fill); color: var(--ink); text-align: var(--start, left); font: inherit;
 }
 .pickOn { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .pickMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -237,7 +240,7 @@ button.zoneChip:active { background: var(--fill-2); }
 .takeoverBtn:active { transform: scale(.98); }
 .takeoverMore { position: relative; margin: 0; text-align: center; font: var(--t-caption1); opacity: .75; }
 
-.moveHost { position: absolute; left: 10px; right: 10px; bottom: calc(var(--inset-bottom) + 6px); z-index: 80; }
+.moveHost { position: absolute; inset-inline-start: 10px; inset-inline-end: 10px; bottom: calc(var(--inset-bottom) + 6px); z-index: 80; }
 .move {
   display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--r-xl);
   /* Floats over whatever screen is open, like a notification: frosted, not see-through. */
@@ -247,7 +250,7 @@ button.zoneChip:active { background: var(--fill-2); }
 }
 @keyframes opRise { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
 .moveTag { display: flex; align-items: center; gap: 6px; font: var(--t-caption1); font-weight: var(--w-emph); color: var(--ink-2); letter-spacing: .05em; text-transform: uppercase; }
-.moveTag span:last-child { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: var(--w-control); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moveTag span:last-child { margin-inline-start: auto; text-transform: none; letter-spacing: 0; font-weight: var(--w-control); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .moveUrgent { color: var(--bad); }
 .move h3 { margin: 0; font: var(--t-title3); font-weight: var(--w-emph); letter-spacing: -.01em; }
 .codeInline {

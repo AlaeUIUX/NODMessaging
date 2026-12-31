@@ -19,8 +19,8 @@
 /* The band across the middle: what's in it is the time. */
 .band {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   top: calc(var(--item) * (var(--rows) - 1) / 2);
   height: var(--item);
   border-radius: 9px;
@@ -53,7 +53,7 @@
   justify-content: center;
   scroll-snap-align: center;
   color: var(--ink);
-  font-size: 22px;
+  font-size: calc(22px * var(--ts, 1));
   font-variant-numeric: tabular-nums;
   letter-spacing: -.01em;
   backface-visibility: hidden;
@@ -86,7 +86,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
   transition: box-shadow var(--t-fast);

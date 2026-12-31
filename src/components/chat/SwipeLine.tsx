@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { flow } from "@/lib/chat/layout";
 import { haptic } from "@/lib/chat/haptics";
 import { IconTrash } from "./Icons";
 import { ARM_AT, DISARM_AT, PROJECT_S, SPRING_ARM, SPRING_ROW, step } from "./InboxRow";
@@ -137,13 +138,13 @@ export function SwipeLine({ children, label, open, onOpenChange, onDelete }: {
         e.stopPropagation();
         if (e.button !== 0 || m.current.gone) return;
         swallow.current = false;
-        drag.current = { x: e.clientX, y: e.clientY, base: m.current.x, active: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
+        drag.current = { x: flow() * e.clientX, y: e.clientY, base: m.current.x, active: false, samples: [{ t: e.timeStamp, x: flow() * e.clientX }] };
       }}
       onPointerMove={(e) => {
         e.stopPropagation();
         const d = drag.current;
         if (!d) return;
-        const dx = e.clientX - d.x;
+        const dx = flow() * e.clientX - d.x;
         const dy = e.clientY - d.y;
         if (!d.active) {
           if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; return; }
@@ -156,7 +157,7 @@ export function SwipeLine({ children, label, open, onOpenChange, onDelete }: {
           d.base = s.x - dx;
           wrapRef.current?.setPointerCapture(e.pointerId);
         }
-        d.samples.push({ t: e.timeStamp, x: e.clientX });
+        d.samples.push({ t: e.timeStamp, x: flow() * e.clientX });
         if (d.samples.length > 8) d.samples.shift();
         const w = width();
         let x = Math.min(0, d.base + dx);

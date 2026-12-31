@@ -59,6 +59,11 @@ export function useOperation(groupId: string | null | undefined) {
       opDispatch(gid, { t: "request.decide", id: requestId, approve, by: as, people, at: now(), feedId: opId("f") });
     },
 
+    /** Asks more people, after others said they can't. Returns nothing: their answers arrive one by one. */
+    askOthers(requestId: string, people: string[], as = me) {
+      opDispatch(gid, { t: "request.ask", id: requestId, by: as, people, at: now(), feedId: opId("f") });
+    },
+
     /**
      * A moved person's answer. Accepting checks them in; a zone that was only
      * busy for want of people settles to OK once staffed (credited to whoever

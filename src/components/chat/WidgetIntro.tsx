@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import { flow } from "@/lib/chat/layout";
 import styles from "./chat.module.css";
 import w from "./widgetintro.module.css";
 
 /**
- * The first time someone opens + on an empty dashboard: four short steps,
+ * The first time someone opens + (and again from "How widgets work"): four short steps,
  * each a small scene that plays on a loop above a line or two of text (what a
  * widget is, its sizes, its views, how to move one). Swipe or tap Next; the
  * last step hands over to picking the first widget.
@@ -159,12 +160,12 @@ export function WidgetIntro({ step, onStep, onDone }: { step: number; onStep: (n
       <div
         key={step}
         className={w.stage}
-        onPointerDown={(e) => { swipe.current = e.clientX; }}
+        onPointerDown={(e) => { swipe.current = flow() * e.clientX; }}
         onPointerUp={(e) => {
           const from = swipe.current;
           swipe.current = null;
-          if (from === null || Math.abs(e.clientX - from) < 40) return;
-          if (e.clientX < from) { if (last) onDone(); else onStep(step + 1); } else if (step > 0) onStep(step - 1);
+          if (from === null || Math.abs(flow() * e.clientX - from) < 40) return;
+          if (flow() * e.clientX < from) { if (last) onDone(); else onStep(step + 1); } else if (step > 0) onStep(step - 1);
         }}
         aria-hidden="true"
       >

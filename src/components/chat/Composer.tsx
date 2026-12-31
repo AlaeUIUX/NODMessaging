@@ -9,19 +9,22 @@ import { releaseMedia, toAttachment, useMediaUrl } from "@/lib/chat/media";
 import { canDictate, useDictation } from "@/lib/chat/dictation";
 import { prepare as prepareDictation, sttStatus } from "@/lib/chat/stt";
 import { localStorageAdapter } from "@/lib/chat/storage";
-import { userById } from "@/lib/chat/store";
+import { userById, type SendOpts } from "@/lib/chat/store";
 import type { Attachment, Message, User } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import FileTypeIcon from "./FileTypeIcon";
 import type { AddKind } from "./CardBuilders";
 import {
-  IconArrowUp, IconAt, IconBell, IconBold, IconBullets, IconCheck, IconChecklist, IconClose, IconCode, IconHeading,
-  IconItalic, IconLink, IconMic, IconNumbers, IconPlus, IconPoll, IconQuote, IconStrike, IconUnderline,
+  IconArrowUp, IconAt, IconBold, IconBullets, IconCheck, IconChecklist, IconClose, IconCode, IconDictate, IconHeading,
+  IconItalic, IconLink, IconMic, IconNumbers, IconPlus, IconPoll, IconQuote, IconSticker, IconStrike, IconUnderline, IconUserGroup,
 } from "./Icons";
+import { StickerSheet } from "./Stickers";
+import { RecordingBar, useRecorder, useVoiceGesture } from "./Voice";
 import { getPermission, useOptionalChatUi } from "./ui";
 import { useGlide } from "./useGlide";
 import styles from "./chat.module.css";
 import r from "./operation/radio.module.css";
+import x from "./messaging.module.css";
 
 const TYPING_IDLE_MS = 3000;
 /** How often "typing" is said again while it goes on (others drop it after 5 s). */
@@ -63,7 +66,9 @@ interface Props {
   editing: Message | null;
   onCancelReply: () => void;
   onCancelEdit: () => void;
-  onSend: (body: string, attachments: Attachment[]) => void;
+  onSend: (body: string, attachments: Attachment[], extra?: Pick<SendOpts, "voice" | "sticker">) => void;
+  /** How many people @all reaches; left out in a direct chat, where there's nobody else. */
+  everyone?: number;
   onSaveEdit: (body: string) => void;
   onTyping: (isTyping: boolean) => void;
   onHint: (text: string) => void;
@@ -81,7 +86,7 @@ function AttachChip({ a, onRemove }: { a: Attachment; onRemove: () => void }) {
   return (
     <span className={styles.attachChip}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {a.kind === "image" && url ? <img src={url} alt="" /> : a.kind !== "image" && <FileTypeIcon name={a.name} mime={a.mime} size={22} />}
+      {a.kind === "video" && a.poster ? <img src={a.poster} alt="" /> : a.kind === "image" && url ? <img src={url} alt="" /> : a.kind !== "image" && <FileTypeIcon name={a.name} mime={a.mime} size={22} />}
       {a.name.length > 16 ? `${a.name.slice(0, 16)}…` : a.name}
       <button onClick={onRemove} aria-label="Remove">×</button>
     </span>
@@ -130,7 +135,7 @@ function closestIn(root: HTMLElement, node: Node | null, selector: string): HTML
 
 export default function Composer({
   chatId, meId, members, placeholder, replyTo, editing,
-  onCancelReply, onCancelEdit, onSend, onSaveEdit, onTyping, onHint, onOpenAdd, onQuick, incoming,
+  onCancelReply, onCancelEdit, onSend, onSaveEdit, onTyping, onHint, onOpenAdd, onQuick, incoming, everyone,
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -156,6 +161,23 @@ export default function Composer({
   const listeningRef = useRef(false);
   const dictNode = useRef<Text | null>(null);
   const dictLead = useRef("");
+
+  // Voice notes: held or hands-free, sent as a message of their own.
+  const rec = useRecorder();
+  const voice = useVoiceGesture({
+    rec,
+    allow: async () => {
+      if (getPermission("microphone") === "granted") return { ok: true, asked: false };
+      return { ok: ui ? await ui.ask("microphone") : true, asked: true };
+    },
+    onTake: (t) => {
+      void toAttachment(t.file).then((a) => { if (a) onSend("", [a], { voice: { durationMs: t.durationMs, waveform: t.waveform } }); });
+    },
+    onHint,
+  });
+  const openStickers = () => ui?.openSheet(
+    <StickerSheet onClose={ui.closeSheet} onSticker={(id, name) => onSend(name, [], { sticker: id })} onGif={(a) => onSend("", [a])} />,
+  );
 
   const placeCaretAtEnd = () => {
     const el = editorRef.current;
@@ -342,8 +364,11 @@ export default function Composer({
     afterEdit();
   };
 
-  const mentionCandidates = mention
-    ? members.filter((m) => m.name.toLowerCase().startsWith(mention.query.toLowerCase()))
+  const mentionCandidates: User[] = mention
+    ? [
+        ...(everyone && "all".startsWith(mention.query.toLowerCase()) ? [{ id: "@all", name: "all", fullName: "Everyone", tone: "graphite" as const }] : []),
+        ...members.filter((m) => m.name.toLowerCase().startsWith(mention.query.toLowerCase())),
+      ]
     : [];
   const showMentions = focused && mentionCandidates.length > 0;
 
@@ -364,9 +389,9 @@ export default function Composer({
   // Up to 10 files per message; anything over the size cap is skipped with a note.
   const addFiles = async (files: FileList | File[]) => {
     const list = Array.from(files).slice(0, 10);
-    const next = await Promise.all(list.map(toAttachment));
+    const next = await Promise.all(list.map((f) => toAttachment(f)));
     const kept = next.filter((a): a is Attachment => !!a);
-    if (kept.length < next.length) onHint("Files over 100 MB can't be sent.");
+    if (kept.length < next.length) onHint("That’s too big: files go up to 100 MB, videos up to 200 MB.");
     setAttachments((prev) => [...prev, ...kept].slice(0, 10));
   };
 
@@ -377,10 +402,10 @@ export default function Composer({
   useEffect(() => {
     if (!incoming) return;
     let live = true;
-    void Promise.all(incoming.files.slice(0, 10).map(toAttachment)).then((next) => {
+    void Promise.all(incoming.files.slice(0, 10).map((f) => toAttachment(f))).then((next) => {
       if (!live) return;
       const kept = next.filter((a): a is Attachment => !!a);
-      if (kept.length < next.length) hintRef.current("Files over 100 MB can't be sent.");
+      if (kept.length < next.length) hintRef.current("That’s too big: files go up to 100 MB, videos up to 200 MB.");
       setAttachments((prev) => [...prev, ...kept].slice(0, 10));
     });
     return () => { live = false; };
@@ -568,16 +593,19 @@ export default function Composer({
           }}
         >
           {showMentions && (
-            <div className={`${styles.mentionPop} ${styles.glassStrong}`}>
+            <div className={`${styles.mentionPop} ${styles.glassStrong}`} role="listbox" id="mentions" aria-label="People to mention">
               {mentionCandidates.map((m, i) => (
                 <button
                   key={m.id}
+                  id={`mention-${i}`}
+                  role="option"
+                  aria-selected={i === mentionIndex}
                   className={`${styles.mentionItem} ${i === mentionIndex ? styles.mentionOn : ""}`}
                   onClick={() => insertMention(m)}
                 >
-                  <Avatar glyph={initials(m.fullName)} tone={m.tone} photo={m.photo} size={28} shape="circle" />
+                  {m.id === "@all" ? <span className={x.allIcon}><IconUserGroup size={16} /></span> : <Avatar glyph={initials(m.fullName)} tone={m.tone} photo={m.photo} size={28} shape="circle" />}
                   {m.fullName}
-                  <span>@{m.name}</span>
+                  <span>{m.id === "@all" ? `@all · ${everyone} people` : `@${m.name}`}</span>
                 </button>
               ))}
             </div>
@@ -629,14 +657,18 @@ export default function Composer({
             </div>
           )}
 
-          <div className={styles.inputRow}>
+          {rec.on && <RecordingBar rec={rec} voice={voice} />}
+          <div className={styles.inputRow} style={rec.on ? { display: "none" } : undefined}>
             <div
               ref={editorRef}
               className={`${styles.input} ${styles.editor}`}
               contentEditable
+              dir="auto"
               suppressContentEditableWarning
               role="textbox"
               aria-multiline="true"
+              aria-controls={showMentions ? "mentions" : undefined}
+              aria-activedescendant={showMentions ? `mention-${mentionIndex}` : undefined}
               aria-label={placeholder}
               data-placeholder={listening ? "Listening…" : placeholder}
               onFocus={() => { setFocused(true); syncCaret(); }}
@@ -651,14 +683,11 @@ export default function Composer({
                 afterEdit();
               }}
             />
-            {(!expanded || listening) && (
-              <button
-                className={`${styles.micInline} ${listening ? r.micListening : ""}`}
-                onClick={() => void (listening ? stopDictation() : dictate())}
-                aria-label={listening ? "Stop dictation" : "Dictate"}
-                aria-pressed={listening}
-                title={listening ? "Listening… tap to stop" : "Dictate"}
-              >
+            {!expanded && ui && (
+              <button className={styles.micInline} onClick={openStickers} aria-label="Stickers and GIFs" title="Stickers and GIFs"><IconSticker size={20} /></button>
+            )}
+            {!expanded && (
+              <button className={styles.micInline} style={{ touchAction: "none" }} {...voice.button} aria-label="Record a voice message" title="Hold to record, tap for hands-free">
                 <IconMic size={19} />
               </button>
             )}
@@ -703,6 +732,17 @@ export default function Composer({
                     >
                       <IconAt size={18} />
                     </button>
+                    <button
+                      className={`${styles.toolBtn} ${listening ? r.micListening : ""}`}
+                      onClick={() => void (listening ? stopDictation() : dictate())}
+                      aria-label={listening ? "Stop dictation" : "Dictate"}
+                      aria-pressed={listening}
+                      title={listening ? "Listening… tap to stop" : "Dictate: talk, and it’s written down"}
+                      tabIndex={expanded ? 0 : -1}
+                    >
+                      <IconDictate size={18} />
+                    </button>
+                    {ui && <button className={styles.toolBtn} onClick={openStickers} aria-label="Stickers and GIFs" title="Stickers and GIFs" tabIndex={expanded ? 0 : -1}><IconSticker size={19} /></button>}
                     <i className={styles.toolSep} />
                     <button className={styles.toolBtn} onClick={() => onQuick("poll")} aria-label="New poll" title="Poll" tabIndex={expanded ? 0 : -1}>
                       <IconPoll size={18} />
@@ -710,13 +750,15 @@ export default function Composer({
                     <button className={styles.toolBtn} onClick={() => onQuick("checklist")} aria-label="New checklist" title="Checklist" tabIndex={expanded ? 0 : -1}>
                       <IconChecklist size={18} />
                     </button>
-                    <button className={styles.toolBtn} onClick={() => onQuick("reminder")} aria-label="New reminder" title="Reminder" tabIndex={expanded ? 0 : -1}>
-                      <IconBell size={18} />
-                    </button>
                   </div>
                 )}
 
-                <button
+                {/* Nothing written yet: the same spot records a voice message instead. */}
+                {ui && !canSend && !replyTo && !formatting ? (
+                  <button className={`${styles.sendBtn} ${styles.sendIdle} ${styles.sendMic}`} style={{ touchAction: "none" }} {...voice.button} aria-label="Record a voice message" title="Hold to record, tap for hands-free" tabIndex={expanded ? 0 : -1}>
+                    <IconMic size={18} />
+                  </button>
+                ) : <button
                   className={`${styles.sendBtn} ${canSend ? "" : styles.sendIdle}`}
                   onClick={submit}
                   disabled={!canSend}
@@ -724,7 +766,7 @@ export default function Composer({
                   tabIndex={expanded ? 0 : -1}
                 >
                   <IconArrowUp size={17} />
-                </button>
+                </button>}
               </div>
             </div>
           </div>

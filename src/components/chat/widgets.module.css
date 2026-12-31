@@ -47,7 +47,7 @@
 .cell, .slot, .guides i {
   position: absolute;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: calc(var(--w) * var(--step) - var(--gap));
   height: calc(var(--h) * var(--step) - var(--gap));
   transform: translate3d(calc(var(--x) * var(--step)), calc(var(--y) * var(--step)), 0);
@@ -61,21 +61,21 @@
 
 /* The grid, faintly, while something is carried. */
 .guides { position: absolute; inset: 0; pointer-events: none; animation: guidesIn .3s var(--ease-out) both; }
-.guides i { border-radius: 22px; border: 1.5px dashed color-mix(in srgb, var(--accent) 16%, transparent); }
+.guides i { border-radius: 22px; border: 1.5px solid color-mix(in srgb, var(--ink) 8%, transparent); }
 @keyframes guidesIn { from { opacity: 0; } }
 
 /* Where it will land: a blue slot that glides along as the others make room. */
 .slot {
   border-radius: 22px;
-  border: 2px dashed color-mix(in srgb, var(--accent) 65%, transparent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 2px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--accent) 4%, transparent);
   transition: transform .45s var(--spring), width .35s var(--spring), height .35s var(--spring);
   animation: slotIn .25s var(--ease-out) both, slotBreathe 1.6s ease-in-out .25s infinite;
   pointer-events: none;
 }
 @keyframes slotIn { from { opacity: 0; } }
-@keyframes slotBreathe { 50% { background: color-mix(in srgb, var(--accent) 15%, transparent); } }
+@keyframes slotBreathe { 50% { background: color-mix(in srgb, var(--ink) 9%, transparent); } }
 /* Each time it moves to a new place, a ring spreads from it. */
 .slotRipple { position: absolute; inset: -2px; border-radius: 22px; box-shadow: 0 0 0 2px var(--accent); animation: ripple .6s var(--ease-out) both; }
 @keyframes ripple { from { opacity: .7; transform: scale(.96); } to { opacity: 0; transform: scale(1.05); } }
@@ -164,7 +164,7 @@
   color: var(--ink-2);
   font: var(--t-footnote);
   font-weight: var(--w-emph);
-  text-align: left;
+  text-align: var(--start, left);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -179,7 +179,7 @@
 .jiggle .body { pointer-events: none; }
 @keyframes jiggle { from { transform: rotate(-.45deg); } to { transform: rotate(.45deg); } }
 @media (prefers-reduced-motion: reduce) { .jiggle { animation: none; } }
-.tools { display: flex; gap: 4px; flex-shrink: 0; margin: -3px -5px -3px 0; }
+.tools { display: flex; gap: 4px; flex-shrink: 0; margin-block: -3px; margin-inline: 0 -5px; }
 .tool {
   width: 26px;
   height: 26px;
@@ -203,7 +203,7 @@
 /* A small widget spreads out: its number up top, the detail at the foot. */
 .widget.small .body > .col { justify-content: space-between; }
 .colCenter { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.colBtn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.colBtn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 /* A line of text keeps its height. (A line that hides its overflow would otherwise be squeezed to nothing
    when space runs out: "Spent in October" vanishing under the total.) Only charts and lists give way. */
 .col > *, .colCenter > *, .colBtn > * { flex-shrink: 0; }
@@ -217,11 +217,11 @@
 .sideBySide { flex: 1; min-height: 0; display: flex; gap: 16px; }
 .sideBySide > * { flex: 1; min-width: 0; }
 .halves { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.halves > * + * { padding-left: 14px; border-left: 1px solid var(--line); }
+.halves > * + * { padding-inline-start: 14px; border-inline-start: 1px solid var(--line); }
 
 .bigRow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.big { font-size: 32px; line-height: 1; font-weight: var(--w-control); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
-.bigLarge { font-size: 46px; }
+.big { font-size: calc(32px * var(--ts, 1)); line-height: 1; font-weight: var(--w-control); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.bigLarge { font-size: calc(46px * var(--ts, 1)); }
 .bigLabel { min-width: 0; font: var(--t-footnote); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap, .capBad { min-width: 0; font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .capBad { color: var(--bad); font-weight: var(--w-emph); }
@@ -239,7 +239,7 @@
   color: var(--ink);
   font: var(--t-subhead);
   font-weight: var(--w-control);
-  text-align: left;
+  text-align: var(--start, left);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -248,7 +248,7 @@
 .clampBtn { cursor: pointer; }
 .clampBig { font: var(--t-headline); letter-spacing: -.01em; }
 .oneLine { min-width: 0; font: var(--t-subhead); font-weight: var(--w-control); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.countdown { font-size: 28px; line-height: 1.05; font-weight: var(--w-control); letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+.countdown { font-size: calc(28px * var(--ts, 1)); line-height: 1.05; font-weight: var(--w-control); letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
 .pill { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: var(--r-pill); background: var(--fill); color: var(--ink); font: var(--t-caption1); font-weight: var(--w-emph); white-space: nowrap; }
 
 .empty { margin: 0; display: flex; align-items: center; gap: 6px; font: var(--t-footnote); color: var(--ink-3); text-wrap: pretty; }
@@ -256,7 +256,7 @@
 
 /* Charts fill what's left of the widget (Charts.tsx sizes them to it, never stretched). */
 .spark { margin-top: auto; height: 36px; flex-shrink: 0; }
-.chartFill { flex: 1.3 !important; min-width: 0; min-height: 0; margin: -4px -6px -6px 0; }
+.chartFill { flex: 1.3 !important; min-width: 0; min-height: 0; margin-block: -4px -6px; margin-inline: 0 -6px; }
 .chartGrow { flex: 1; min-height: 0; margin: 4px -4px 0; }
 .chartFixed { height: 132px; flex-shrink: 0; margin: 4px -4px 0; }
 .figures { flex: 0 0 auto !important; max-width: 48%; }
@@ -266,18 +266,18 @@
 .donutRow .legend { flex: 1; min-width: 0; }
 .donutSmall { width: 92px; height: 92px; }
 .donutCenter { display: flex; flex-direction: column; align-items: center; gap: 0; font: var(--t-caption2); color: var(--ink-3); line-height: 1.1; }
-.donutCenter b { font-size: 22px; line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; color: var(--ink); }
+.donutCenter b { font-size: calc(22px * var(--ts, 1)); line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; color: var(--ink); }
 
 /* Balances */
-.balance { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.balance { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .stack > .balance + .balance { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.balNum { font-size: 26px; line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.balSmall { font-size: 20px; line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.balNum { font-size: calc(26px * var(--ts, 1)); line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.balSmall { font-size: calc(20px * var(--ts, 1)); line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .balance > .pill { margin-top: auto; background: var(--ink); color: var(--bg); }
 .balFoot { margin-top: auto; }
 
 /* A row: dot or icon, title and a line, a figure at the end. */
-.line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 3px 0; border: none; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 3px 0; border: none; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .stack > .line:first-child, .capHead + .line { border-top: none; }
 .lineDot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
 .lineIcon { display: inline-flex; flex-shrink: 0; color: var(--ink-3); }
@@ -287,7 +287,7 @@
 .lineRight { flex-shrink: 0; font: var(--t-footnote); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* A share of a whole: label and figure, a track under. */
-.meter { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 4px 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.meter { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 4px 0; border: none; background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .meterTop { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 .meterTop b { min-width: 0; font: var(--t-footnote); font-weight: var(--w-control); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meterTop em { flex-shrink: 0; font-style: normal; font: var(--t-caption1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -312,11 +312,11 @@
 .tiles b { font: var(--t-title3); font-weight: var(--w-control); font-variant-numeric: tabular-nums; }
 .tiles span { font: var(--t-caption1); color: var(--ink-3); }
 
-.poll { display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.poll { display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .stack > .poll + .poll { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .pollOpt { display: flex; flex-direction: column; gap: 4px; }
 
-.check { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 0; border: none; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.check { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 0; border: none; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .stack > .check:first-child { border-top: none; }
 .checkName { flex: 1; min-width: 0; font: var(--t-subhead); font-weight: var(--w-control); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -332,13 +332,13 @@
   .body { margin: -3px 0 -4px; }
   .col, .colBtn { gap: 4px; }
   .colCenter { gap: 5px; }
-  .big { font-size: 28px; }
-  .countdown { font-size: 24px; }
+  .big { font-size: calc(28px * var(--ts, 1)); }
+  .countdown { font-size: calc(24px * var(--ts, 1)); }
   .clampBig { font: var(--t-subhead); font-weight: var(--w-emph); }
   .spark { height: 28px; }
   .donutSmall { width: 78px; height: 78px; }
-  .donutCenter b { font-size: 19px; }
-  .balNum { font-size: 23px; }
+  .donutCenter b { font-size: calc(19px * var(--ts, 1)); }
+  .balNum { font-size: calc(23px * var(--ts, 1)); }
   .balance { gap: 5px; }
   .stack > .balance + .balance { margin-top: 6px; padding-top: 6px; }
   .line { min-height: 38px; padding: 2px 0; }
@@ -356,7 +356,10 @@
 .previewGrid.small { width: var(--cell); height: var(--cell); }
 .previewGrid.medium { width: 100%; height: var(--cell); }
 .previewGrid.large { width: 100%; height: calc(var(--cell) * 2 + var(--gap)); }
-.starter { align-self: center; margin-top: 4px; padding: 6px 10px; border: none; background: none; color: var(--accent); font: var(--t-subhead); font-weight: var(--w-control); cursor: pointer; }
+.starter { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 6px 10px; border: none; background: none; color: var(--accent); font: var(--t-subhead); font-weight: var(--w-control); cursor: pointer; }
+
+/* A wide button with an icon before its words. */
+.wideRow { flex-direction: row !important; gap: 8px; }
 
 /* ---- an empty dashboard: a sketch of widgets to come, and the way in ---- */
 
@@ -369,8 +372,8 @@
   position: relative;
   height: 92px;
   border-radius: 20px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 30%, transparent);
-  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  background: var(--card-bg);
+  box-shadow: 0 0 0 1px var(--line), var(--e1);
   overflow: hidden;
   animation: sketchIn .6s var(--ease-spring) both;
 }
@@ -380,7 +383,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--accent) 12%, transparent) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ink) 6%, transparent) 50%, transparent 70%);
   transform: translateX(-100%);
   animation: shimmer 2.8s ease-in-out infinite;
   animation-delay: inherit;
@@ -406,7 +409,7 @@
 }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 .sketchBits { position: absolute; left: 14px; top: 14px; right: 14px; display: flex; flex-direction: column; gap: 7px; }
-.sketchBits i { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sketchBits i { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .sketchBits i:first-child { width: 40%; }
 .sketchBits i:nth-child(2) { width: 62%; height: 16px; }
 
@@ -416,7 +419,7 @@
 }
 .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: none; color: var(--accent); font: var(--t-subhead); font-weight: var(--w-control); cursor: pointer; }
 .blurb { margin: -4px 2px 0; font: var(--t-footnote); color: var(--ink-3); }
-.option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 9px 14px; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 9px 14px; border: none; background: none; color: inherit; font: inherit; text-align: var(--start, left); cursor: pointer; }
 .option + .option { border-top: 1px solid var(--line); }
 .optionOn { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .swap { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -464,4 +467,4 @@
 
 /* Options sheet: a note under a choice, and "All 12 chats". */
 .optionNote { margin: 8px 4px 0; font: var(--t-footnote); color: var(--ink-3); text-wrap: pretty; }
-.optionMore { width: 100%; min-height: 48px; padding: 0 14px; border: none; border-top: 1px solid var(--line); background: none; color: var(--accent); font: var(--t-subhead); font-weight: var(--w-control); text-align: left; cursor: pointer; }
+.optionMore { width: 100%; min-height: 48px; padding: 0 14px; border: none; border-top: 1px solid var(--line); background: none; color: var(--accent); font: var(--t-subhead); font-weight: var(--w-control); text-align: var(--start, left); cursor: pointer; }

@@ -30,12 +30,16 @@ import g from "./widgets.module.css";
  */
 
 type Open = (chat: Chat, message: Message) => void;
+/** Something in a list that opens: in its chat, or (a reminder from Mind) on its own. */
+type Openable = { chat?: Chat; message?: Message; mind?: string };
 interface BodyProps {
   w: Widget; d: DashData; now: number; me: string;
   /** A row that is one thing opens its message, scrolled to and highlighted. */
   open: Open;
   /** A row that is a chat opens the chat. */
   openChat?: (chat: Chat) => void;
+  /** A reminder from Mind: opens it, or (its "Done" in Needs you) ticks it off. */
+  openMind?: (id: string, done?: boolean) => void;
   /** A row that sums things up opens the widget's sheet. */
   sheet: (kind: string) => void;
 }
@@ -48,6 +52,12 @@ const LIST = `${g.stack} ${g.fit}`;
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
 const NO_CHAT = () => {};
+const opener = ({ open, openMind }: Pick<BodyProps, "open" | "openMind">, done?: boolean) => (x: Openable) => {
+  if (x.mind) openMind?.(x.mind, done);
+  else if (x.chat && x.message) open(x.chat, x.message);
+};
+/** Where a row's thing is: its chat, or your Mind. */
+export const placeOf = (x: Openable, me: string) => (x.chat ? chatIdentity(x.chat, me, userById).label : "From Mind");
 export function WidgetBody(given: BodyProps) {
   const p = { ...given, openChat: given.openChat ?? NO_CHAT };
   switch (p.w.kind) {
@@ -316,7 +326,8 @@ function Balances({ w, d, me, sheet, open }: BodyProps) {
    Together
 --------------------------------------------------------------------------- */
 
-function Needs({ w, d, me, open }: BodyProps) {
+function Needs({ w, d, me, open, openMind }: BodyProps) {
+  const go = opener({ open, openMind }, true);
   const n = d.needsEntries.length;
   if (n === 0) return <div className={g.col}><Big tone="var(--ok)">0</Big><Empty done>Nothing needs you.</Empty></div>;
   const parts = NEEDS.map((c) => ({ value: d.needsCounts[c], color: NEEDS_TONE[c] }));
@@ -324,7 +335,7 @@ function Needs({ w, d, me, open }: BodyProps) {
   const list = (count: number) => (
     <div className={LIST}>
       {d.needsEntries.slice(0, count).map((it) => (
-        <Line key={it.key} dot={NEEDS_TONE[it.category]} title={it.title} sub={`${it.detail} · ${chatIdentity(it.chat, me, userById).label}`} right={<span className={g.pill}>{NEEDS_ACTION[it.category]}</span>} onClick={() => open(it.chat, it.message)} />
+        <Line key={it.key} dot={NEEDS_TONE[it.category]} title={it.title} sub={`${it.detail} · ${placeOf(it, me)}`} right={<span className={g.pill}>{NEEDS_ACTION[it.category]}</span>} onClick={() => go(it)} />
       ))}
     </div>
   );
@@ -877,23 +888,23 @@ export function nextUp(d: DashData, view: string, now: number): Upcoming[] {
     && (view !== "events" || u.key.startsWith("ev:") || u.key.startsWith("stop:")));
 }
 
-const isReminder = (u: Upcoming) => u.key.startsWith("rem:");
-const isTask = (u: Upcoming) => u.key.startsWith("task:");
-/** Only a task can be overdue: an event, a stop or a reminder that's gone by has simply happened. */
-export const isOverdue = (u: Upcoming, now: number) => isTask(u) && !u.done && u.at < now;
+const isReminder = (u: Upcoming) => /^(rem|mind|nudge):/.test(u.key);
+/** Only what you tick off yourself can be overdue: a task, or a reminder in Mind (once its 30 minutes are up). An event, a stop or a chat's reminder that's gone by has simply happened. */
+export const isOverdue = (u: Upcoming, now: number) => !u.done && (u.key.startsWith("task:") ? u.at < now : !!u.mind && u.at < now - LIVE_FOR);
 /** Already happened (or ticked off): drawn quieter, never "Overdue". */
-export const isPast = (u: Upcoming, now: number) => !!u.done || (!isTask(u) && u.at < now - (u.timed ? LIVE_FOR : 0));
+export const isPast = (u: Upcoming, now: number) => !!u.done || (!u.key.startsWith("task:") && !u.mind && u.at < now - (u.timed ? LIVE_FOR : 0));
 
-function Next({ w, d, now, open }: BodyProps) {
+function Next({ w, d, now, open, openMind }: BodyProps) {
+  const go = opener({ open, openMind });
   const list = nextUp(d, w.view, now);
   if (list.length === 0) return <Empty>Nothing coming up this week.</Empty>;
   const first = list[0];
   const live = first.at <= now;
   const hero = (
-    <button className={g.colBtn} onClick={tap(() => open(first.chat, first.message))}>
+    <button className={g.colBtn} onClick={tap(() => go(first))}>
       <b className={`${g.countdown} ${live ? g.countdownLive : ""}`}>{live && <i className={g.liveDot} aria-hidden="true" />}<span>{countdown(first.at, now, isReminder(first))}</span></b>
       <b className={g.clampBig}>{first.title}</b>
-      <span className={g.cap}>{dayLabel(first.at, now)}{first.timed ? ` · ${clock(first.at)}` : ""}</span>
+      <span className={g.cap}>{dayLabel(first.at, now)}{first.timed ? ` · ${clock(first.at)}` : ""}{first.mind ? " · From Mind" : ""}</span>
     </button>
   );
   if (w.size === "small") return hero;
@@ -902,7 +913,7 @@ function Next({ w, d, now, open }: BodyProps) {
       {hero}
       <div className={LIST}>
         {list.slice(1, 3).map((u) => (
-          <Line key={u.key} title={u.title} sub={whenText(u, now)} onClick={() => open(u.chat, u.message)} />
+          <Line key={u.key} title={u.title} sub={`${whenText(u, now)}${u.mind ? " · From Mind" : ""}`} onClick={() => go(u)} />
         ))}
         {list.length === 1 && <Empty>Nothing else this week.</Empty>}
       </div>
@@ -922,7 +933,7 @@ export const whenText = (u: Upcoming, now: number) => {
   return `${dayLabel(u.at, now)}${u.timed ? ` ${clock(u.at)}` : ""}`;
 };
 
-/** This week, Monday to Sunday: what's in it, with overdue tasks (from any week) on top. */
+/** This week, Monday to Sunday: what's in it, with what's overdue (from any week) on top. */
 export function weekItems(d: DashData, now: number) {
   const end = d.monday + WEEK;
   const all = d.upcoming.filter((u) => (u.at >= d.monday && u.at < end) || isOverdue(u, now));
@@ -934,7 +945,8 @@ export function weekItems(d: DashData, now: number) {
   };
 }
 
-function Week({ w, d, now, open, sheet }: BodyProps) {
+function Week({ w, d, now, open, openMind, sheet }: BodyProps) {
+  const go = opener({ open, openMind });
   const days = Array.from({ length: 7 }, (_, i) => shiftDays(d.monday, i));
   const today = dayKey(now);
   const { all, late, coming, earlier } = weekItems(d, now);
@@ -947,7 +959,7 @@ function Week({ w, d, now, open, sheet }: BodyProps) {
       sub={u.sub}
       muted={isPast(u, now)}
       right={<span className={isOverdue(u, now) ? g.late : undefined}>{whenText(u, now)}</span>}
-      onClick={() => open(u.chat, u.message)}
+      onClick={() => go(u)}
     />
   );
   const room = 5;

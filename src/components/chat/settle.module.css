@@ -1,0 +1,62 @@
+/* Settle up: what's open between two people, as one figure, and what it's made of. */
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 4px;
+  text-align: center;
+}
+.head p { margin: 8px 0 0; font: var(--t-subhead); color: var(--ink-2); text-wrap: pretty; }
+.sum {
+  font: var(--t-large-title);
+  font-weight: var(--w-emph);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.even { margin-top: 12px; font: var(--t-headline); color: var(--ink); }
+.even + p { margin-top: 0; }
+.head .asked { margin-top: 4px; font: var(--t-footnote); color: var(--ink-3); max-width: 280px; }
+
+.label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 4px -4px;
+  font: var(--t-footnote);
+  color: var(--ink-2);
+}
+.label em { font-style: normal; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), var(--e1);
+}
+.lines li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 9px 14px;
+}
+.lines li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 58px 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.note { margin: 0 4px; font: var(--t-footnote); color: var(--ink-3); text-wrap: pretty; }
+.foot { display: flex; flex-direction: column; gap: 8px; }
+.foot button { flex-direction: row; gap: 8px; }
+.foot > p { margin: 0; }

@@ -128,7 +128,15 @@ export function migrate(stored: unknown): ChatState {
   if (
     raw.version === CURRENT_VERSION && Array.isArray(raw.chats) && isRecord(raw.messages)
     && isRecord(raw.archive) && isRecord(raw.lastReadAt)
-  ) return raw as ChatState;
+  ) {
+    // Demo chats kept from before Reema mentioned her birthday get that one message; nothing else changes.
+    const state = raw as ChatState;
+    const reema = state.messages.reema ?? [];
+    const birthday = seed.messages.reema?.find((m) => m.id === "r-birthday");
+    const i = reema.findIndex((m) => m.id === "r-1");
+    if (!birthday || i < 0 || reema.some((m) => m.id === birthday.id)) return state;
+    return { ...state, messages: { ...state.messages, reema: [...reema.slice(0, i), birthday, ...reema.slice(i)] } };
+  }
 
   const messages: Record<string, Message[]> = {};
   for (const [chatId, list] of Object.entries(isRecord(raw.messages) ? raw.messages : {})) {

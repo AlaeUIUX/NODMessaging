@@ -16,7 +16,7 @@ import { MindEditor } from "./Mind";
 import { BlockView, KIND_LABEL } from "./MindBlocks";
 import { FilterBar, FilterMenu, isFiltering, NO_FILTER, passes, type MindFilter } from "./MindFilter";
 import { HoldMenu, useHoldMenu } from "./MindHold";
-import { Sheet, useChatUi } from "./ui";
+import { Sheet, useChatUi, pressed } from "./ui";
 import styles from "./chat.module.css";
 import gm from "./groupmind.module.css";
 
@@ -112,7 +112,7 @@ export default function GroupMind({ group, files, links, onJump, onToast }: {
   const masonry = (items: Block[]) => (
     <div className={gm.masonry}>
       {items.map((b) => (
-        <div key={b.id} role="button" tabIndex={0} className={gm.item} onClick={() => openItem(b)} onKeyDown={(e) => { if (e.key === "Enter") openItem(b); }} {...itemMenu(b)}>
+        <div key={b.id} role="button" tabIndex={0} className={gm.item} onClick={() => openItem(b)} onKeyDown={(e) => { if (pressed(e)) openItem(b); }} {...itemMenu(b)}>
           <BlockView block={b} shape="tile" />
         </div>
       ))}

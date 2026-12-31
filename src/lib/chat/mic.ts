@@ -13,6 +13,9 @@ let ctx: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
 let stream: MediaStream | null = null;
 let bins: Uint8Array<ArrayBuffer> | null = null;
+/** The sound itself, unsmoothed, for how loud it is right now. */
+let meter: AnalyserNode | null = null;
+let samples: Float32Array<ArrayBuffer> | null = null;
 let source: MediaStreamAudioSourceNode | null = null;
 let tapNode: AudioWorkletNode | null = null;
 const sinks = new Set<(pcm: Float32Array, rate: number) => void>();
@@ -36,6 +39,12 @@ export function open(): Promise<boolean> {
       analyser.smoothingTimeConstant = 0.6;
       source = ctx.createMediaStreamSource(s);
       source.connect(analyser);
+      meter = ctx.createAnalyser();
+      meter.fftSize = 2048;
+      source.connect(meter);
+      samples = new Float32Array(meter.fftSize);
+      // Some browsers start it asleep when the permission question came in between.
+      if (ctx.state === "suspended") void ctx.resume().catch(() => {});
       bins = new Uint8Array(analyser.frequencyBinCount);
       return true;
     })
@@ -44,6 +53,9 @@ export function open(): Promise<boolean> {
   return opening;
 }
 
+/** The live sound itself, for recording it (null while no mic is open). */
+export const current = () => stream;
+
 export function close() {
   users = Math.max(0, users - 1);
   if (users > 0) return;
@@ -51,6 +63,8 @@ export function close() {
   void ctx?.close();
   ctx = null;
   analyser = null;
+  meter = null;
+  samples = null;
   source = null;
   tapNode = null;
   sinks.clear();
@@ -72,6 +86,15 @@ export function levels(out: Float32Array): boolean {
     out[i] = Math.min(1, (sum / (to - from) / 255) * 1.6);
   }
   return true;
+}
+
+/** How loud it is right now: the sound's real strength (RMS) over the last 40 ms or so, 0 to 1. */
+export function loudness(): number {
+  if (!meter || !samples) return 0;
+  meter.getFloatTimeDomainData(samples);
+  let sum = 0;
+  for (const v of samples) sum += v * v;
+  return Math.sqrt(sum / samples.length);
 }
 
 // Hands the raw sound on in batches of 2048 samples (about 40 ms), off the audio thread.

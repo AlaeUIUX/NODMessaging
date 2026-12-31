@@ -5,8 +5,8 @@ import { initials, TONES } from "@/lib/chat/avatar";
 import { getPrefs } from "@/lib/chat/account";
 import {
   ADMIN, can, canManage, cancelInvite, channelName, deleteChannel, deleteRole, groupInfo, isAdmin, MEMBER, moveChannel,
-  newChannelId, newRoleId, PERMISSIONS, permissionsFor, removeMember, ROLE_TONES, roleNames, rolesOf, setMemberRoles, upsertChannel,
-  upsertRole,
+  expel, mayManage, newChannelId, newRoleId, PERMISSIONS, permissionsFor, removeMember, resetInviteCode, ROLE_TONES, roleNames, rolesOf, setMemberRoles,
+  upsertChannel, upsertRole,
 } from "@/lib/chat/groups";
 import { describe, isQuiet, ruleFor, useMutes } from "@/lib/chat/mutes";
 import { canManageZones, joinUrl, opId, type OperationSetup } from "@/lib/chat/operation";
@@ -24,7 +24,7 @@ import { DragScroll } from "./Composer";
 import { MuteSheet } from "./Mute";
 import {
   IconBack, IconBell, IconCamera, IconCheck, IconChevron, IconCopy, IconLocation, IconLock, IconLogout, IconMegaphone, IconPlus, IconSearch,
-  IconTrash, IconUserAdd, IconUserGroup,
+  IconFlag, IconHash, IconRetry, IconTrash, IconUserAdd, IconUserGroup,
 } from "./Icons";
 import { QrPattern } from "./Invite";
 import {
@@ -32,9 +32,10 @@ import {
   OperationSettingsPages, OperationSettingsRows, TemplatePicker, TurnIntoOperationSheet, useStartOperation, type OperationPageId,
 } from "./operation/Setup";
 import { squarePhoto } from "./Profile";
+import { PersonSheet, ReportSheet } from "./Safety";
 import { Group, Row, SubPage, Tile } from "./Settings";
 import StatusBar from "./StatusBar";
-import { Segmented, Sheet, Toggle, useNow } from "./ui";
+import { ConfirmAlert, Segmented, Sheet, Toggle, useNow } from "./ui";
 import styles from "./chat.module.css";
 import a from "./account.module.css";
 import g from "./groups.module.css";
@@ -130,7 +131,7 @@ function PeoplePicker({ exclude, invited = [], selected, onToggle }: { exclude: 
     <>
       <label className={styles.sheetSearch}>
         <IconSearch size={18} />
-        <input placeholder="Search name or @username" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Search name or @username" placeholder="Search name or @username" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       <div className={styles.listGroup}>
         {people.map((u) => {
@@ -138,7 +139,7 @@ function PeoplePicker({ exclude, invited = [], selected, onToggle }: { exclude: 
           const already = invited.includes(u.id);
           const on = selected.includes(u.id);
           return (
-            <button key={u.id} className={styles.contactRow} disabled={closed || already} onClick={() => onToggle(u.id)}>
+            <button aria-pressed={on} key={u.id} className={styles.contactRow} disabled={closed || already} onClick={() => onToggle(u.id)}>
               <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" />
               <span className={styles.contactText}>
                 <b>{u.fullName}</b>
@@ -256,10 +257,11 @@ export function ChannelBar({ group, current, unread, onSwitch, onAdd }: {
     const row = barRef.current?.firstElementChild as HTMLElement | null;
     const chip = row?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!row || !chip) return;
-    const left = chip.offsetLeft - 16;
-    const right = chip.offsetLeft + chip.offsetWidth + 16 - row.clientWidth;
-    if (row.scrollLeft > left) row.scrollLeft = left;
-    else if (row.scrollLeft < right) row.scrollLeft = right;
+    // Measured on screen, so it holds whichever way the row reads.
+    const r = row.getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    if (c.left - 16 < r.left) row.scrollLeft += c.left - 16 - r.left;
+    else if (c.right + 16 > r.right) row.scrollLeft += c.right + 16 - r.right;
   }, [current]);
   return (
     <nav ref={barRef} className={g.channelBar} aria-label="Channels">
@@ -289,7 +291,7 @@ function RoleChips({ group, value, onChange, withMembers }: { group: Chat; value
       {roles.map((r) => {
         const on = value.includes(r.id);
         return (
-          <button key={r.id} className={`${styles.choice} ${on ? styles.choiceOn : ""}`} onClick={() => onChange(on ? value.filter((x) => x !== r.id) : [...value, r.id])}>
+          <button aria-pressed={on} key={r.id} className={`${styles.choice} ${on ? styles.choiceOn : ""}`} onClick={() => onChange(on ? value.filter((x) => x !== r.id) : [...value, r.id])}>
             <i className={g.roleDot} style={{ background: TONES[r.tone] }} /> {r.name}
           </button>
         );
@@ -552,7 +554,7 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
                 return (
                   <Row
                     key={c.id}
-                    icon={<span className={g.muteHash}>#</span>}
+                    icon={<Tile tone="denim"><IconHash size={16} /></Tile>}
                     title={`#${c.name}`}
                     value={own ? describe(own, now) : "Same as group"}
                     onClick={() => sheetFor(c.id, `#${c.name}`, true)}
@@ -566,7 +568,7 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
         {operation && <OperationSettingsRows group={group} now={now} onOpen={open} />}
 
         <Group label={canManage(info, me) ? "Organise" : undefined}>
-          {can(info, me, "manageChannels") && <Row icon={<Tile tone="denim"><b className={g.tileHash}>#</b></Tile>} title="Channels" value={String(info.channels.length)} onClick={() => open("channels")} />}
+          {can(info, me, "manageChannels") && <Row icon={<Tile tone="denim"><IconHash size={16} /></Tile>} title="Channels" value={String(info.channels.length)} onClick={() => open("channels")} />}
           {can(info, me, "manageRoles") && <Row icon={<Tile tone="plum"><IconLock size={15} /></Tile>} title="Roles & permissions" value={customRoles ? `${customRoles + 2}` : "2"} onClick={() => open("roles")} />}
           <Row icon={<Tile tone="sage"><IconUserGroup size={16} /></Tile>} title="People" value={String(group.memberIds.length)} onClick={() => open("members")} />
           {can(info, me, "invite") && <Row icon={<Tile tone="accent"><IconUserAdd size={16} /></Tile>} title="Invitations" value={info.invites.length ? `${info.invites.length} waiting` : undefined} onClick={() => open("invites")} />}
@@ -584,6 +586,20 @@ export function GroupSettings({ groupId, leaving, onBack, onToast, onLeft }: {
         </Group>
 
         <Group note={admin ? "Admins can see every channel and change everything here." : undefined}>
+          <Row
+            icon={<Tile tone="danger"><IconFlag size={16} /></Tile>}
+            title="Report group"
+            danger
+            onClick={() => setSheet(
+              <ReportSheet
+                target={{ kind: "group", chatId: groupId, name: group.name }}
+                onClose={closeSheet}
+                onToast={onToast}
+                onLeave={() => { checkOutOf(group, me); updateGroup(groupId, (x) => removeMember(x, me)); onLeft(); }}
+              />,
+            )}
+            trailing={<span />}
+          />
           <Row icon={<Tile tone="danger"><IconLogout size={16} /></Tile>} title="Leave group" danger onClick={leave} trailing={<span />} />
           {admin && <Row icon={<Tile tone="danger"><IconTrash size={16} /></Tile>} title="Delete group" danger onClick={remove} trailing={<span />} />}
         </Group>
@@ -644,7 +660,7 @@ function ChannelsPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: 
           // Not a Row: the reorder buttons can't sit inside the row's own button.
           <div key={c.id} className={`${a.row} ${g.channelRow}`}>
             <button className={g.rowMain} onClick={() => edit(c.id)}>
-              <Tile tone={c.roles.length ? "plum" : "denim"}>{c.roles.length ? <IconLock size={14} /> : <b className={g.tileHash}>#</b>}</Tile>
+              <Tile tone={c.roles.length ? "plum" : "denim"}>{c.roles.length ? <IconLock size={14} /> : <IconHash size={16} />}</Tile>
               <span className={a.rowText}><b>#{c.name}</b><small>{access(group, c)}</small></span>
               <IconChevron size={14} />
             </button>
@@ -698,6 +714,10 @@ function RoleSheet({ groupId, roleId, onClose, onToast }: { groupId: string; rol
   const isAdminRole = roleId === ADMIN;
   const isMember = roleId === MEMBER;
   const builtIn = isAdminRole || isMember;
+  // Admins answer only to admins: someone who can manage roles but isn't one can't make or unmake them,
+  // nor hand out a permission they don't have themselves.
+  const admin = isAdmin(info, me);
+  const lockAdmins = isAdminRole && !admin;
 
   const save = () => {
     const id = existing?.id ?? newRoleId();
@@ -710,6 +730,7 @@ function RoleSheet({ groupId, roleId, onClose, onToast }: { groupId: string; rol
           const wants = people.includes(u) || (isAdminRole && u === gi.createdBy);
           // You can't take Admin away from yourself here; another admin can.
           if (isAdminRole && u === me && had && !wants) continue;
+          if (lockAdmins) continue;
           if (had !== wants) next = setMemberRoles(next, u, wants ? [...(gi.memberRoles[u] ?? []), id] : (gi.memberRoles[u] ?? []).filter((r) => r !== id));
         }
       }
@@ -740,13 +761,16 @@ function RoleSheet({ groupId, roleId, onClose, onToast }: { groupId: string; rol
           {permissionsFor(info).map((p) => (
             <div key={p.id} className={g.permRow}>
               <span className={styles.contactText}><b>{p.label}</b><small>{p.sub}</small></span>
-              <Toggle on={perms.includes(p.id)} onChange={(v) => setPerms((x) => (v ? [...x, p.id] : x.filter((y) => y !== p.id)))} label={p.label} />
+              {admin || can(info, me, p.id)
+                ? <Toggle on={perms.includes(p.id)} onChange={(v) => setPerms((x) => (v ? [...x, p.id] : x.filter((y) => y !== p.id)))} label={p.label} />
+                : <span className={g.waiting}>{perms.includes(p.id) ? "On" : "Admins only"}</span>}
             </div>
           ))}
         </div>
       )}
 
       <p className={styles.sheetLabel}>People</p>
+      {lockAdmins && <p className={styles.sheetNote}>Only an admin can make someone an admin, or take it back.</p>}
       {isMember ? (
         <p className={styles.sheetNote}>Everyone in {group.name} is a Member.</p>
       ) : (
@@ -756,7 +780,7 @@ function RoleSheet({ groupId, roleId, onClose, onToast }: { groupId: string; rol
             const owner = isAdminRole && u === info.createdBy;
             const on = owner || people.includes(u);
             return (
-              <button key={u} className={styles.contactRow} disabled={owner || (isAdminRole && u === me && on)} onClick={() => setPeople((x) => (x.includes(u) ? x.filter((y) => y !== u) : [...x, u]))}>
+              <button aria-pressed={on} key={u} className={styles.contactRow} disabled={owner || lockAdmins || (isAdminRole && u === me && on)} onClick={() => setPeople((x) => (x.includes(u) ? x.filter((y) => y !== u) : [...x, u]))}>
                 <Avatar glyph={initials(p.fullName)} tone={p.tone} photo={p.photo} size={36} shape="circle" />
                 <span className={styles.contactText}><b>{u === me ? `${p.fullName} (you)` : p.fullName}</b><small>{owner ? "Made the group" : rolesLine(info, u)}</small></span>
                 <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>
@@ -812,7 +836,7 @@ function MembersPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
   const members = useMemo(() => [...group.memberIds].sort((x, y) => (x === me ? -1 : y === me ? 1 : Number(isAdmin(info, y)) - Number(isAdmin(info, x)) || userById(x).fullName.localeCompare(userById(y).fullName))), [group.memberIds, info, me]);
   return (
     <SubPage title="People" onBack={onBack} leaving={leaving}>
-      <Group label={`${members.length} ${members.length === 1 ? "person" : "people"}`} note={manage ? "Tap someone to change their roles or remove them." : undefined}>
+      <Group label={`${members.length} ${members.length === 1 ? "person" : "people"}`} note={manage ? "Tap someone to message them, change their roles or remove them." : "Tap someone to message them."}>
         {members.map((u) => {
           const p = userById(u);
           return (
@@ -821,7 +845,15 @@ function MembersPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
               icon={<Avatar glyph={initials(p.fullName)} tone={p.tone} photo={p.photo} size={36} shape="circle" online={u !== me && isOnline(u)} />}
               title={u === me ? `${p.fullName} (you)` : p.fullName}
               sub={p.username ? `@${p.username}` : undefined}
-              onClick={manage && u !== me ? () => onSheet(<MemberSheet groupId={group.id} userId={u} onClose={closeSheet} onToast={onToast} />) : undefined}
+              onClick={u !== me ? () => onSheet(
+                <PersonSheet
+                  userId={u}
+                  onClose={closeSheet}
+                  onToast={onToast}
+                  openSheet={onSheet}
+                  onRoles={manage ? () => onSheet(<MemberSheet groupId={group.id} userId={u} onClose={closeSheet} onToast={onToast} />) : undefined}
+                />,
+              ) : undefined}
               trailing={<RoleBadges group={group} userId={u} />}
             />
           );
@@ -839,17 +871,21 @@ function MembersPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
   );
 }
 
-function MemberSheet({ groupId, userId, onClose, onToast }: { groupId: string; userId: string; onClose: () => void; onToast: (t: string) => void }) {
-  const { updateGroup } = useChat();
+export function MemberSheet({ groupId, userId, onClose, onToast }: { groupId: string; userId: string; onClose: () => void; onToast: (t: string) => void }) {
+  const { me, updateGroup } = useChat();
   const live = useGroup(groupId);
   const [roles, setRoles] = useState<string[]>(() => live?.info.memberRoles[userId] ?? []);
-  const [confirm, setConfirm] = useState(false);
+  const [removing, setRemoving] = useState(false);
   if (!live) return null;
   const { group, info } = live;
   const p = userById(userId);
   const owner = info.createdBy === userId;
+  const admin = isAdmin(info, me);
+  // An admin's roles are for other admins to change.
+  const may = mayManage(info, me, userId) || (owner && admin);
   return (
-    <Sheet title={p.fullName} onClose={onClose} action={{ label: "Save", onClick: () => { updateGroup(groupId, (x) => setMemberRoles(x, userId, roles)); onClose(); onToast(`${p.name}’s roles saved`); } }}>
+    <>
+    <Sheet title={p.fullName} onClose={onClose} action={may ? { label: "Save", onClick: () => { updateGroup(groupId, (x) => setMemberRoles(x, userId, roles)); onClose(); onToast(`${p.name}’s roles saved`); } } : undefined}>
       <div className={g.memberHead}>
         <Avatar glyph={initials(p.fullName)} tone={p.tone} photo={p.photo} size={64} shape="circle" />
         <small>{p.username ? `@${p.username}` : ""}{owner ? " · Made the group" : ""}</small>
@@ -859,7 +895,7 @@ function MemberSheet({ groupId, userId, onClose, onToast }: { groupId: string; u
         {info.roles.filter((r) => r.id !== MEMBER).map((r) => {
           const on = (owner && r.id === ADMIN) || roles.includes(r.id);
           return (
-            <button key={r.id} className={styles.contactRow} disabled={owner && r.id === ADMIN} onClick={() => setRoles((x) => (x.includes(r.id) ? x.filter((y) => y !== r.id) : [...x, r.id]))}>
+            <button aria-pressed={on} key={r.id} className={styles.contactRow} disabled={!may || (r.id === ADMIN && (owner || !admin))} onClick={() => setRoles((x) => (x.includes(r.id) ? x.filter((y) => y !== r.id) : [...x, r.id]))}>
               <Tile tone={r.tone}><IconLock size={14} /></Tile>
               <span className={styles.contactText}><b>{r.name}</b><small>{r.id === ADMIN ? "Can do everything" : r.permissions.length ? PERMISSIONS.filter((x) => r.permissions.includes(x.id)).map((x) => x.label).join(", ") : "Opens private channels for this role"}</small></span>
               <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>
@@ -867,22 +903,28 @@ function MemberSheet({ groupId, userId, onClose, onToast }: { groupId: string; u
           );
         })}
       </div>
-      <p className={styles.sheetNote}>Everyone is also a Member.</p>
-      {!owner && (
-        <button
-          className={styles.mindDanger}
-          onClick={() => {
-            if (!confirm) { setConfirm(true); return; }
-            checkOutOf(group, userId);
-            updateGroup(groupId, (x) => removeMember(x, userId));
-            onClose();
-            onToast(`${p.name} removed from ${group.name}`);
-          }}
-        >
-          {confirm ? `Tap again to remove ${p.name}` : `Remove from ${group.name}`}
-        </button>
-      )}
+      <p className={styles.sheetNote}>
+        {!may ? `${p.name} is an admin. Only another admin can change that or remove ${p.name}.`
+          : !admin ? "Everyone is also a Member. Only an admin can make someone an admin."
+          : "Everyone is also a Member."}
+      </p>
+      {!owner && may && <button className={styles.mindDanger} onClick={() => setRemoving(true)}>Remove from {group.name}</button>}
     </Sheet>
+    {removing && (
+      <ConfirmAlert
+        title={`Remove ${p.name}?`}
+        body={`${p.name} won’t see ${group.name} any more, and can’t come back with the invite link. You can invite them again.`}
+        confirm="Remove"
+        onConfirm={() => {
+          checkOutOf(group, userId);
+          updateGroup(groupId, (x) => expel(x, userId));
+          onClose();
+          onToast(`${p.name} removed from ${group.name}`);
+        }}
+        onClose={() => setRemoving(false)}
+      />
+    )}
+    </>
   );
 }
 
@@ -892,6 +934,7 @@ function InvitesPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
   const url = joinUrl(info.inviteCode);
   const link = displayUrl(url);
   const copy = () => copyLink(url, onToast, "Invite link copied");
+  const [resetting, setResetting] = useState(false);
   return (
     <SubPage title="Invitations" onBack={onBack} leaving={leaving}>
       <div className={a.invite}>
@@ -911,6 +954,20 @@ function InvitesPage({ group, leaving, onBack, onSheet, closeSheet, onToast }: P
           <IconUserAdd size={18} /> Invite people
         </button>
       </div>
+      {canManage(info, me) && (
+        <Group note="Make a new link when the old one has travelled too far. People already here stay.">
+          <Row icon={<Tile tone="graphite"><IconRetry size={16} /></Tile>} title="Reset invite link" onClick={() => setResetting(true)} trailing={<span />} />
+        </Group>
+      )}
+      {resetting && (
+        <ConfirmAlert
+          title="Reset the invite link?"
+          body="The link and QR code you’ve shared stop working. Anyone who hasn’t joined yet needs the new one."
+          confirm="Reset link"
+          onConfirm={() => { updateGroup(group.id, resetInviteCode); onToast("New invite link ready"); }}
+          onClose={() => setResetting(false)}
+        />
+      )}
       <Group label="Waiting for an answer" note={info.invites.length ? "They see the invitation in their inbox until they join or decline." : "No invitations waiting."}>
         {info.invites.map((i) => {
           const p = userById(i.userId);

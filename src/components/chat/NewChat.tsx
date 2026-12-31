@@ -142,7 +142,7 @@ export default function NewChat({ onOpen, onClose, onInvite, onNewGroup, onNewOp
             )}
             <label className={styles.sheetSearch}>
               <IconSearch size={18} />
-              <input placeholder="Search name, @username or number" value={query} onChange={(e) => setQuery(e.target.value)} data-autofocus />
+              <input aria-label="Search name, @username or number" placeholder="Search name, @username or number" value={query} onChange={(e) => setQuery(e.target.value)} data-autofocus />
             </label>
 
             {!q && (

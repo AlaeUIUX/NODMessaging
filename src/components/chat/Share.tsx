@@ -18,7 +18,7 @@ import { BlockEditor, KIND_EMOJI, MindEditor, toggleItem } from "./Mind";
 import { LoadFailed, SharedSkeleton, useFirstLoad } from "./Loading";
 import { BlockView, KIND_LABEL, toneFor } from "./MindBlocks";
 import { FilterBar, FilterMenu, isFiltering, NO_FILTER, passes, type MindFilter } from "./MindFilter";
-import { ConfirmAlert, Segmented, Sheet, Toggle, useChatUi, useNow } from "./ui";
+import { ConfirmAlert, Segmented, Sheet, Toggle, useChatUi, useNow, pressed } from "./ui";
 import { ItemThumb, itemLine, itemTitle } from "./ItemThumb";
 import styles from "./chat.module.css";
 import x from "./explore.module.css";
@@ -421,9 +421,9 @@ export function MindPickSheet({ chatId, mode, onSend, onClose }: {
       </div>
       {mode === "item" && (
         <div ref={chipsRef} className={sh.pickChips} role="group" aria-label="Collection">
-          <button type="button" className={`${styles.chip} ${!inCol ? styles.chipOn : ""}`} onClick={() => setInCol(null)}>All</button>
+          <button aria-pressed={!inCol} type="button" className={`${styles.chip} ${!inCol ? styles.chipOn : ""}`} onClick={() => setInCol(null)}>All</button>
           {cols.map((c) => (
-            <button key={c.id} type="button" className={`${styles.chip} ${inCol === c.id ? styles.chipOn : ""}`} onClick={() => setInCol(inCol === c.id ? null : c.id)}>
+            <button aria-pressed={inCol === c.id} key={c.id} type="button" className={`${styles.chip} ${inCol === c.id ? styles.chipOn : ""}`} onClick={() => setInCol(inCol === c.id ? null : c.id)}>
               <Emoji char={c.emoji} /> {c.name}
             </button>
           ))}
@@ -667,7 +667,7 @@ export function MindShareCard({ card, interactive }: { message: Message; card: M
   );
   const items = s.block ? [] : collectionItems(s.mind, s.collection).filter((b) => b.kind !== "chat").sort((a, b) => b.createdAt - a.createdAt);
   const tap = interactive
-    ? { role: "button", tabIndex: 0, onClick: () => open(), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") open(); }, "aria-label": `Open ${what.title}` }
+    ? { role: "button", tabIndex: 0, onClick: () => open(), onKeyDown: (e: React.KeyboardEvent) => { if (pressed(e)) open(); }, "aria-label": `Open ${what.title}` }
     : {};
 
   // Compact: one line, like a contact card. Tap opens it; copying is on its page.
@@ -723,7 +723,7 @@ export function MindShareCard({ card, interactive }: { message: Message; card: M
     <div className={`${styles.card} ${sh.card}`}>
       {kicker}
       {s.block ? (
-        <div role="button" tabIndex={interactive ? 0 : -1} className={sh.itemFrame} onClick={() => interactive && open()} onKeyDown={(e) => { if (interactive && e.key === "Enter") open(); }} aria-label={`Open ${what.title}`}>
+        <div role="button" tabIndex={interactive ? 0 : -1} className={sh.itemFrame} onClick={() => interactive && open()} onKeyDown={(e) => { if (interactive && pressed(e)) open(); }} aria-label={`Open ${what.title}`}>
           <BlockView block={s.block} shape={WIDE.includes(s.block.kind) ? "tile" : "row"} />
         </div>
       ) : (
@@ -828,7 +828,7 @@ export function SharedPage({ share, onClose, onToast }: { share: ShareRef; onClo
     // A save from a chat shows its message only to people in that chat (see LiveChatBlock).
     const tile = (b: Block) => (
       <div key={b.id} className={x.item}>
-        <div role="button" tabIndex={0} className={`${x.itemMain} ${sh.itemFrame}`} onClick={() => openItem(b)} onKeyDown={(e) => { if (e.key === "Enter") openItem(b); }}>
+        <div role="button" tabIndex={0} className={`${x.itemMain} ${sh.itemFrame}`} onClick={() => openItem(b)} onKeyDown={(e) => { if (pressed(e)) openItem(b); }}>
           <BlockView block={b} shape="tile" />
         </div>
       </div>

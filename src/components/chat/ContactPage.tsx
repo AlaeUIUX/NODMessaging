@@ -1,23 +1,29 @@
 "use client";
 
+import { AskInChat } from "./AskMind";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
 import { can, groupInfo, groupOf, roleNames, visibleChannels } from "@/lib/chat/groups";
 import { stripFormatting } from "@/lib/chat/markdown";
 import { describe, effectiveRule, isQuiet, QUICK_MUTE, ruleFor, useMutes } from "@/lib/chat/mutes";
+import { flow, fromEdge } from "@/lib/chat/layout";
+import { isMedia } from "@/lib/chat/media";
 import { openItems, type OpenState } from "@/lib/chat/open";
 import { sortStops } from "@/lib/chat/ops";
 import { useChat, userById } from "@/lib/chat/store";
 import type { Attachment, Card, Chat, Message } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import {
-  IconBack, IconBell, IconBellOff, IconBoard, IconCalendar, IconChecklist, IconClose, IconCompose, IconFile, IconGame,
+  IconBack, IconBell, IconBellOff, IconBoard, IconCalendar, IconChecklist, IconChevron, IconClose, IconCompose, IconFile, IconGame,
   IconImage, IconLink, IconLocation, IconLock, IconMoneyReceive, IconOpen, IconPoll, IconReceipt, IconRoute, IconSearch,
-  IconSettings, IconSparkles, IconUserAdd,
+  IconSettings, IconSparkles, IconSuitcase, IconUserAdd,
 } from "./Icons";
 import GroupMind from "./GroupMind";
 import { MuteSheet } from "./Mute";
-import { RoleBadges } from "./Groups";
+import { MemberSheet, RoleBadges } from "./Groups";
+import { BlockAlert, PersonActions, PersonSheet, ReportSheet } from "./Safety";
+import { SettleUpSheet } from "./SettleUp";
+import ss from "./safety.module.css";
 import { FileRow, Photo } from "./Media";
 import StatusBar from "./StatusBar";
 import { reducedMotion, relative, useChatUi, useDialog, useNow } from "./ui";
@@ -139,7 +145,7 @@ function snippet(text: string, q: string): ReactNode {
  * The person (DM) or Space behind a chat: Live items, media, files and links
  * in tabs; for a Space, its members in their own section below.
  */
-export default function ContactPage({ chat: opened, startTab, onClose, onJump, onSwitchChannel, onInvite, onSettings }: {
+export default function ContactPage({ chat: opened, startTab, onClose, onJump, onSwitchChannel, onInvite, onSettings, onCatchUp, onTrip }: {
   chat: Chat;
   startTab: ContactTab;
   onClose: () => void;
@@ -149,6 +155,10 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
   onSwitchChannel?: (channelId: string) => void;
   onInvite?: () => void;
   onSettings?: () => void;
+  /** What happened here lately, what needs you first. */
+  onCatchUp?: () => void;
+  /** This chat is planning a trip: everything about it on one page. */
+  onTrip?: () => void;
 }) {
   const { state, me, isOnline, updateCard, cardOp } = useChat();
   // A group's page is about the group; the shared tabs are about this channel.
@@ -197,12 +207,12 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
     const out: { message: Message; a: Attachment; index: number }[] = [];
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
-      m.attachments.filter((a) => a.kind === "image").forEach((a, index) => out.push({ message: m, a, index }));
+      m.attachments.filter(isMedia).forEach((a, index) => out.push({ message: m, a, index }));
     }
     return out;
   }, [messages]);
   const files = useMemo(
-    () => messages.flatMap((m) => m.attachments.filter((a) => a.kind !== "image").map((a) => ({ message: m, a }))).reverse(),
+    () => messages.flatMap((m) => (m.kind === "voice" ? [] : m.attachments.filter((a) => !isMedia(a))).map((a) => ({ message: m, a }))).reverse(),
     [messages],
   );
   const links = useMemo(
@@ -282,9 +292,9 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
   const onPointerDown = (e: React.PointerEvent) => {
     const el = rootRef.current;
     if (!el || e.button !== 0 || closing.current) return;
-    if (e.clientX - el.getBoundingClientRect().left > EDGE) return;
+    if (fromEdge(e, el) > EDGE) return;
     e.stopPropagation();
-    drag.current = { x: e.clientX, dx: 0, t: performance.now() };
+    drag.current = { x: flow() * e.clientX, dx: 0, t: performance.now() };
     el.setPointerCapture(e.pointerId);
     el.style.animation = "none";
     el.style.transition = "none";
@@ -293,8 +303,8 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
     const d = drag.current;
     const el = rootRef.current;
     if (!d || !el) return;
-    d.dx = Math.max(0, e.clientX - d.x);
-    el.style.transform = `translateX(${d.dx}px)`;
+    d.dx = Math.max(0, flow() * e.clientX - d.x);
+    el.style.transform = `translateX(${flow() * d.dx}px)`;
   };
   const onPointerUp = () => {
     const d = drag.current;
@@ -306,7 +316,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
     const back = d.dx > width * 0.35 || (velocity > 0.5 && d.dx > 24);
     const ms = reducedMotion() ? 0 : 280;
     el.style.transition = `transform ${ms}ms cubic-bezier(.22, 1, .36, 1)`;
-    el.style.transform = back ? "translateX(100%)" : "";
+    el.style.transform = back ? `translateX(${flow() * 100}%)` : "";
     if (back) {
       closing.current = true;
       leaveTimer.current = setTimeout(onClose, ms);
@@ -499,7 +509,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
 
   const q = query.trim();
   const searchPanel = !q ? (
-    <p className={s.hint}>Search messages in {isGroup ? identity.label : `your chat with ${identity.label.split(" ")[0]}`}.</p>
+    <p className={s.hint}>Search or ask, like “{isGroup ? "What’s left to do?" : `When is ${identity.label.split(" ")[0]}’s birthday?`}”</p>
   ) : results.length ? (
     <ul className={`${s.list} ${s.group}`} aria-label={`${results.length} ${results.length === 1 ? "result" : "results"}`}>
       {results.map((m) => {
@@ -518,7 +528,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
       })}
     </ul>
   ) : (
-    <p className={s.hint}>No results for “{q}”.</p>
+    /\S\s+\S/.test(q) ? null : <p className={s.hint}>No messages with “{q}” in them.</p>
   );
 
   const endSearch = () => { setSearching(false); setQuery(""); };
@@ -603,7 +613,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); endSearch(); } }}
-                    placeholder="Search messages"
+                    placeholder="Search or ask"
                     aria-label="Search messages"
                     enterKeyHint="search"
                   />
@@ -616,7 +626,10 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
                 <button className={s.textBtn} onClick={endSearch}>Cancel</button>
               </div>
             </div>
-            <div className={s.panel} aria-live="polite">{searchPanel}</div>
+            <div className={s.panel} aria-live="polite">
+              {q && <AskInChat question={query} chat={chat} always={!results.length} onJump={jump} />}
+              {searchPanel}
+            </div>
           </>
         ) : (
           <>
@@ -625,7 +638,7 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
             {/* In a group the tabs are one block among the group's sections: they scroll with the page. */}
             <div className={`${s.stick} ${isGroup ? s.flat : ""}`}>
               <div className={s.tabs} role="tablist" aria-label="Details" style={{ ["--n" as string]: tabs.length }}>
-                <span className={s.lens} style={{ transform: `translateX(${tabIndex * 100}%)` }} aria-hidden="true" />
+                <span className={s.lens} style={{ transform: `translateX(calc(${tabIndex * 100}% * var(--flow, 1)))` }} aria-hidden="true" />
                 {tabs.map((t) => (
                   <button
                     key={t.id}
@@ -672,7 +685,26 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
                 </ul>
               </section>
             )}
+            {(onTrip || onCatchUp) && (
+              <section className={s.space}>
+                <div className={styles.listGroup}>
+                  {onTrip && <button className={`${styles.contactRow} ${ss.listAction}`} onClick={onTrip}><IconSuitcase size={20} /><span>Trip</span><small>Plan, bills, places</small><IconChevron size={14} /></button>}
+                  {onCatchUp && <button className={`${styles.contactRow} ${ss.listAction}`} onClick={onCatchUp}><IconSparkles size={20} /><span>Catch me up</span><IconChevron size={14} /></button>}
+                </div>
+              </section>
+            )}
             {group && <SpaceMembers chat={group} onInvite={gInfo && can(gInfo, me, "invite") ? onInvite : undefined} />}
+            {other && !userById(other).deleted && (
+              <section className={`${s.space} ${ss.personActions}`}>
+                <PersonActions
+                  userId={other}
+                  onToast={ui.toast}
+                  onSettle={() => ui.openSheet(<SettleUpSheet userId={other} onClose={ui.closeSheet} onToast={ui.toast} />)}
+                  onBlock={() => ui.openSheet(<BlockAlert userId={other} onClose={ui.closeSheet} onToast={ui.toast} />)}
+                  onReport={() => ui.openSheet(<ReportSheet target={{ kind: "person", userId: other }} onClose={ui.closeSheet} onToast={ui.toast} />)}
+                />
+              </section>
+            )}
           </>
         )}
       </div>
@@ -683,6 +715,17 @@ export default function ContactPage({ chat: opened, startTab, onClose, onJump, o
 /** A group's people, with their roles, apart from the shared-content tabs. */
 function SpaceMembers({ chat, onInvite }: { chat: Chat; onInvite?: () => void }) {
   const { me, isOnline } = useChat();
+  const ui = useChatUi();
+  const manage = can(groupInfo(chat), me, "manageRoles");
+  const openPerson = (id: string) => ui.openSheet(
+    <PersonSheet
+      userId={id}
+      onClose={ui.closeSheet}
+      onToast={ui.toast}
+      openSheet={ui.openSheet}
+      onRoles={manage ? () => ui.openSheet(<MemberSheet groupId={chat.id} userId={id} onClose={ui.closeSheet} onToast={ui.toast} />) : undefined}
+    />,
+  );
   const members = [...chat.memberIds].sort((a, b) =>
     a === me ? -1 : b === me ? 1 : Number(isOnline(b)) - Number(isOnline(a)) || userById(a).fullName.localeCompare(userById(b).fullName));
   const online = members.filter((id) => id !== me && isOnline(id)).length;
@@ -704,13 +747,15 @@ function SpaceMembers({ chat, onInvite }: { chat: Chat; onInvite?: () => void })
           const u = userById(id);
           const on = id !== me && isOnline(id);
           return (
-            <li key={id} className={s.member}>
-              <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" online={on} />
-              <span className={s.memberText}>
-                <b>{u.fullName}{id === me && <em> · You</em>}</b>
-                <span className={on ? s.online : undefined}>{on ? "Active now" : u.username ? `@${u.username}` : u.name}</span>
-              </span>
-              <RoleBadges group={chat} userId={id} />
+            <li key={id}>
+              <button className={`${s.member} ${ss.memberBtn}`} onClick={() => openPerson(id)} disabled={id === me}>
+                <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={40} shape="circle" online={on} />
+                <span className={s.memberText}>
+                  <b>{u.fullName}{id === me && <em> · You</em>}</b>
+                  <span className={on ? s.online : undefined}>{on ? "Active now" : u.username ? `@${u.username}` : u.name}</span>
+                </span>
+                <RoleBadges group={chat} userId={id} />
+              </button>
             </li>
           );
         })}

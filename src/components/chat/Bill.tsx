@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { initials } from "@/lib/chat/avatar";
-import { billShares, money, unclaimedItems } from "@/lib/chat/ops";
+import { lastCurrency, rememberCurrency } from "@/lib/chat/money";
+import { billBalance, billOwed, billPaid, billShares, money, unclaimedItems } from "@/lib/chat/ops";
 import {
   centsToInput, CURRENCIES, downscaleImage, parseMoney, SAMPLE_ADDRESS, SAMPLE_RECEIPT, type ReceiptResult,
 } from "@/lib/chat/receipt";
 import { useChat, userById } from "@/lib/chat/store";
 import type { BillCard, BillItem, Card, Message, User } from "@/lib/chat/types";
 import Avatar from "./Avatar";
+import { CancelledTag, CardNotes, markPaid, markReturned, nudge, NudgeFoot } from "./CardBits";
 import { ConfirmPay } from "./CardBuilders";
 import {
   IconAlert, IconBack, IconCamera, IconCheck, IconChevron, IconChevronDown, IconClose, IconEdit, IconImage, IconPlus,
@@ -17,6 +19,7 @@ import {
 import { Sheet, uid, useChatUi } from "./ui";
 import styles from "./chat.module.css";
 import s from "./bill.module.css";
+import a from "./cardactions.module.css";
 
 type Send = (card: Card, summary: string) => void;
 
@@ -43,7 +46,7 @@ type Scan =
   | { phase: "failed"; notSetUp: boolean; message: string };
 
 const blankItem = (): DraftItem => ({ id: uid(), name: "", qty: "1", total: "" });
-const blankDraft = (): Draft => ({ merchant: "", currency: "EUR", items: [blankItem()], tax: "", tip: "", printed: null, unreadable: [] });
+const blankDraft = (): Draft => ({ merchant: "", currency: lastCurrency(), items: [blankItem()], tax: "", tip: "", printed: null, unreadable: [] });
 
 function fromReceipt(r: ReceiptResult): Draft {
   return {
@@ -89,6 +92,104 @@ function buildCard(d: Draft, claims: Record<string, string[]>, me: string): Bill
 /** Keeps typing loose but numeric: digits and one kind of separator. */
 const moneyTyping = (v: string) => v.replace(/[^\d.,]/g, "").slice(0, 10);
 
+/** The lines that count, and what they come to, in cents. */
+function sums(d: Draft) {
+  const items = draftItems(d);
+  const subtotal = items.reduce((n, it) => n + it.total, 0);
+  const tax = cents(d.tax);
+  const tip = cents(d.tip);
+  return { items, subtotal, tax, tip, total: subtotal + tax + tip };
+}
+
+/** What still stops this bill, in a few words; null when it's ready. */
+function missing(d: Draft): string | null {
+  const half = d.items.find(halfFilled);
+  if (!d.merchant.trim()) return "Add where it was";
+  if (half) return `Add ${half.name.trim() ? `a price for “${half.name.trim()}”` : "a name for that price"}`;
+  return draftItems(d).length ? null : "Add at least one item";
+}
+
+/** The items, tax and tip as fields, with what they add up to. For a new bill and for one that's being changed. */
+function BillFields({ draft, setDraft }: { draft: Draft; setDraft: (fn: (d: Draft | null) => Draft | null) => void }) {
+  const focusRow = useRef<string | null>(null);
+  const edit = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const editItem = (id: string, patch: Partial<DraftItem>) =>
+    setDraft((d) => (d ? { ...d, items: d.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) } : d));
+  const addItem = () => {
+    const item = blankItem();
+    focusRow.current = item.id;
+    setDraft((d) => (d ? { ...d, items: [...d.items, item] } : d));
+  };
+  const removeItem = (id: string) =>
+    setDraft((d) => (d ? { ...d, items: d.items.length > 1 ? d.items.filter((it) => it.id !== id) : [blankItem()] } : d));
+  const { subtotal, tax, tip, total } = sums(draft);
+  const fmt = (c: number) => money(c, draft.currency);
+  const zero = centsToInput(0);
+  return (
+    <>
+      <p className={styles.sheetLabel}>Items</p>
+      <div className={s.itemRows} role="list">
+        <div className={s.itemHead} aria-hidden="true"><span>Item</span><span>Qty</span><span>Total</span><span /></div>
+        {draft.items.map((it, i) => (
+          <div key={it.id} className={`${s.itemRow} ${halfFilled(it) ? s.itemHalf : ""}`} role="listitem">
+            <input
+              ref={(el) => { if (el && focusRow.current === it.id) { focusRow.current = null; el.focus(); } }}
+              placeholder={`Item ${i + 1}`}
+              aria-label={`Item ${i + 1} name`}
+              value={it.name}
+              onChange={(e) => editItem(it.id, { name: e.target.value })}
+            />
+            <input
+              className={s.itemQty}
+              inputMode="numeric"
+              aria-label={`Item ${i + 1} quantity`}
+              value={it.qty}
+              onChange={(e) => editItem(it.id, { qty: e.target.value.replace(/\D/g, "").slice(0, 3) })}
+              onBlur={() => editItem(it.id, { qty: String(quantity(it.qty)) })}
+            />
+            <input
+              className={s.itemTotal}
+              inputMode="decimal"
+              placeholder={zero}
+              aria-label={`Item ${i + 1} total`}
+              aria-invalid={halfFilled(it) || undefined}
+              value={it.total}
+              onChange={(e) => editItem(it.id, { total: moneyTyping(e.target.value) })}
+              onBlur={() => { const c = parseMoney(it.total); if (c !== null) editItem(it.id, { total: centsToInput(c) }); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && i === draft.items.length - 1) addItem(); }}
+            />
+            <button className={s.removeBtn} onClick={() => removeItem(it.id)} aria-label={`Remove ${it.name.trim() || `item ${i + 1}`}`}>
+              <IconClose size={14} />
+            </button>
+          </div>
+        ))}
+        <button className={styles.addRow} onClick={addItem}><IconPlus size={16} /> Add item</button>
+      </div>
+
+      <div className={s.extras}>
+        {(["tax", "tip"] as const).map((k) => (
+          <label key={k} className={s.extraRow}>
+            <span>{k === "tax" ? "Tax" : "Tip"}<small>{k === "tax" ? "If it’s added on top" : "Shared like the tax"}</small></span>
+            <input
+              inputMode="decimal"
+              placeholder={zero}
+              value={draft[k]}
+              onChange={(e) => edit({ [k]: moneyTyping(e.target.value) })}
+              onBlur={() => { const c = parseMoney(draft[k]); edit({ [k]: c ? centsToInput(c) : "" }); }}
+            />
+          </label>
+        ))}
+      </div>
+
+      <div className={s.totals}>
+        <div><span>Items</span><span>{fmt(subtotal)}</span></div>
+        {(tax > 0 || tip > 0) && <div><span>Tax and tip</span><span>{fmt(tax + tip)}</span></div>}
+        <div className={s.grand}><span>Total</span><span>{fmt(total)}</span></div>
+      </div>
+    </>
+  );
+}
+
 /* ---------------------------------------------------------------------------
    Split a bill: photo → check what was read → who had what → send
 --------------------------------------------------------------------------- */
@@ -108,7 +209,6 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
   const request = useRef<AbortController | null>(null);
   const sampleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const photoUrl = useRef<string | null>(null);
-  const focusRow = useRef<string | null>(null);
 
   // Nothing keeps running once the sheet is gone: no request, no timer, no photo in memory.
   const stopReading = () => {
@@ -212,26 +312,12 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
   };
 
   const edit = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-  const editItem = (id: string, patch: Partial<DraftItem>) =>
-    setDraft((d) => (d ? { ...d, items: d.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) } : d));
-  const addItem = () => {
-    const item = blankItem();
-    focusRow.current = item.id;
-    setDraft((d) => (d ? { ...d, items: [...d.items, item] } : d));
-  };
-  const removeItem = (id: string) =>
-    setDraft((d) => (d ? { ...d, items: d.items.length > 1 ? d.items.filter((it) => it.id !== id) : [blankItem()] } : d));
 
-  const items = draft ? draftItems(draft) : [];
-  const subtotal = items.reduce((n, it) => n + it.total, 0);
-  const tax = draft ? cents(draft.tax) : 0;
-  const tip = draft ? cents(draft.tip) : 0;
-  const total = subtotal + tax + tip;
+  const { items, subtotal, tax, tip, total } = draft ? sums(draft) : { items: [], subtotal: 0, tax: 0, tip: 0, total: 0 };
   const currency = draft?.currency ?? "EUR";
   const fmt = (c: number) => money(c, currency);
-  const zero = centsToInput(0);
-  const half = draft?.items.find(halfFilled);
-  const reviewOk = !!draft?.merchant.trim() && items.length > 0 && !half;
+  const todo = draft ? missing(draft) : null;
+  const reviewOk = !!draft && !todo;
   const mismatch = draft?.printed != null && draft.printed !== total ? draft.printed : null;
 
   /**
@@ -262,6 +348,7 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
 
   const send = () => {
     if (!card) return;
+    rememberCurrency(card.currency);
     onSend(card, `Bill: ${card.merchant} · ${money(card.total, card.currency)}`);
   };
 
@@ -385,71 +472,13 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
                 <label className={s.currency}>
                   <span className={s.srOnly}>Currency</span>
                   <select value={draft.currency} onChange={(e) => edit({ currency: e.target.value })}>
-                    {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {[...new Set([draft.currency, ...CURRENCIES])].map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                   <IconChevronDown size={14} />
                 </label>
               </div>
 
-              <p className={styles.sheetLabel}>Items</p>
-              <div className={s.itemRows} role="list">
-                <div className={s.itemHead} aria-hidden="true"><span>Item</span><span>Qty</span><span>Total</span><span /></div>
-                {draft.items.map((it, i) => (
-                  <div key={it.id} className={`${s.itemRow} ${halfFilled(it) ? s.itemHalf : ""}`} role="listitem">
-                    <input
-                      ref={(el) => { if (el && focusRow.current === it.id) { focusRow.current = null; el.focus(); } }}
-                      placeholder={`Item ${i + 1}`}
-                      aria-label={`Item ${i + 1} name`}
-                      value={it.name}
-                      onChange={(e) => editItem(it.id, { name: e.target.value })}
-                    />
-                    <input
-                      className={s.itemQty}
-                      inputMode="numeric"
-                      aria-label={`Item ${i + 1} quantity`}
-                      value={it.qty}
-                      onChange={(e) => editItem(it.id, { qty: e.target.value.replace(/\D/g, "").slice(0, 3) })}
-                      onBlur={() => editItem(it.id, { qty: String(quantity(it.qty)) })}
-                    />
-                    <input
-                      className={s.itemTotal}
-                      inputMode="decimal"
-                      placeholder={zero}
-                      aria-label={`Item ${i + 1} total`}
-                      aria-invalid={halfFilled(it) || undefined}
-                      value={it.total}
-                      onChange={(e) => editItem(it.id, { total: moneyTyping(e.target.value) })}
-                      onBlur={() => { const c = parseMoney(it.total); if (c !== null) editItem(it.id, { total: centsToInput(c) }); }}
-                      onKeyDown={(e) => { if (e.key === "Enter" && i === draft.items.length - 1) addItem(); }}
-                    />
-                    <button className={s.removeBtn} onClick={() => removeItem(it.id)} aria-label={`Remove ${it.name.trim() || `item ${i + 1}`}`}>
-                      <IconClose size={14} />
-                    </button>
-                  </div>
-                ))}
-                <button className={styles.addRow} onClick={addItem}><IconPlus size={16} /> Add item</button>
-              </div>
-
-              <div className={s.extras}>
-                {(["tax", "tip"] as const).map((k) => (
-                  <label key={k} className={s.extraRow}>
-                    <span>{k === "tax" ? "Tax" : "Tip"}<small>{k === "tax" ? "If it’s added on top" : "Shared like the tax"}</small></span>
-                    <input
-                      inputMode="decimal"
-                      placeholder={zero}
-                      value={draft[k]}
-                      onChange={(e) => edit({ [k]: moneyTyping(e.target.value) })}
-                      onBlur={() => { const c = parseMoney(draft[k]); edit({ [k]: c ? centsToInput(c) : "" }); }}
-                    />
-                  </label>
-                ))}
-              </div>
-
-              <div className={s.totals}>
-                <div><span>Items</span><span>{fmt(subtotal)}</span></div>
-                {(tax > 0 || tip > 0) && <div><span>Tax and tip</span><span>{fmt(tax + tip)}</span></div>}
-                <div className={s.grand}><span>Total</span><span>{fmt(total)}</span></div>
-              </div>
+              <BillFields draft={draft} setDraft={setDraft} />
 
               {mismatch !== null && (
                 <div className={s.mismatch} role="status">
@@ -468,11 +497,7 @@ export function BillFlow({ onSend, onClose }: { onSend: Send; onClose: () => voi
               <div className={s.dock}>
                 <button className={styles.primaryWide} disabled={!reviewOk} onClick={() => setStep("split")}>
                   Continue
-                  {!reviewOk && (
-                    <small>
-                      {!draft.merchant.trim() ? "Add where it was" : half ? `Add ${half.name.trim() ? `a price for “${half.name.trim()}”` : "a name for that price"}` : "Add at least one item"}
-                    </small>
-                  )}
+                  {todo && <small>{todo}</small>}
                 </button>
               </div>
             </>
@@ -570,79 +595,167 @@ function SamplePaper() {
    The bill in the thread: each share, claim what you had, pay or settle
 --------------------------------------------------------------------------- */
 
-export function BillCardView({ message, card, interactive }: { message: Message; card: BillCard; interactive: boolean }) {
-  const { me, cardOp } = useChat();
+/**
+ * Changes a bill that was sent: where it was, the items, tax and tip. Whoever
+ * had an item keeps it. Someone who paid already sees the difference on the card.
+ */
+export function BillEditSheet({ message, onClose }: { message: Message; onClose: () => void }) {
+  const { cardOp } = useChat();
+  const ui = useChatUi();
+  const card = message.card?.type === "bill" ? message.card : null;
+  const [draft, setDraft] = useState<Draft | null>(() => (card ? {
+    merchant: card.merchant,
+    currency: card.currency,
+    items: card.items.map((it) => ({ id: it.id, name: it.name, qty: String(it.quantity), total: centsToInput(it.total) })),
+    tax: card.tax ? centsToInput(card.tax) : "",
+    tip: card.tip ? centsToInput(card.tip) : "",
+    printed: null,
+    unreadable: [],
+  } : null));
+  if (!card || !draft) return null;
+  const { items, tax, tip } = sums(draft);
+  const todo = missing(draft);
+  const paid = card.paid.some((id) => id !== card.paidBy && billPaid(card, id) > 0);
+  const same = draft.merchant.trim() === card.merchant && tax === card.tax && tip === card.tip && JSON.stringify(items) === JSON.stringify(card.items);
+  return (
+    <Sheet
+      title="Edit bill"
+      onClose={onClose}
+      action={{
+        label: "Save",
+        disabled: !!todo || same,
+        onClick: () => {
+          cardOp(message, { kind: "bill.edit", merchant: draft.merchant.trim(), items, tax, tip, at: Date.now() });
+          ui.toast("Bill changed");
+        },
+      }}
+    >
+      <div className={s.flow}>
+        <input className={styles.plainInput} placeholder="Where was it?" aria-label="Merchant" value={draft.merchant} onChange={(e) => setDraft({ ...draft, merchant: e.target.value })} />
+        <BillFields draft={draft} setDraft={setDraft} />
+        <p className={styles.sheetNote}>
+          {todo ? `${todo}.` : paid ? "Everyone keeps the items they picked. If a share changes after someone paid, the card shows the difference." : "Everyone keeps the items they picked."}
+        </p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Pay what's left of your share. Reads the bill live, so a change while Face ID scans is never paid by mistake. */
+function PayShareSheet({ message }: { message: Message }) {
+  const { state, me, cardOp } = useChat();
+  const ui = useChatUi();
+  const cancelled = useRef(false);
+  const live = state.data.messages[message.chatId]?.find((m) => m.id === message.id)?.card ?? message.card;
+  const [opened] = useState(() => (message.card?.type === "bill" ? billOwed(message.card, me) : 0));
+  if (live?.type !== "bill") return null;
+  const payer = userById(live.paidBy);
+  const owed = billOwed(live, me);
+  const before = billPaid(live, me);
+  const amount = money(owed, live.currency);
+  return (
+    <Sheet title={before > 0 ? "Pay the rest" : "Pay your share"} onClose={ui.closeSheet} onClosing={() => { cancelled.current = true; }}>
+      <div className={styles.accessSheet}>
+        <b className={styles.payAmount}>{amount}</b>
+        <p>To {payer.fullName} · {live.merchant}</p>
+        {owed > 0 && owed === opened ? (
+          <ConfirmPay amount={amount} onDone={() => {
+            if (cancelled.current) return;
+            cardOp(message, { kind: "bill.pay", userId: me, amount: owed, at: Date.now() });
+            ui.closeSheet();
+            ui.toast(`Paid ${amount} to ${payer.name}`);
+          }} />
+        ) : (
+          <p role="status">{live.cancelledAt ? `${payer.name} cancelled this bill. Nothing was paid.` : owed ? "Your share just changed. Nothing was paid. Close this to see the new amount." : "There’s nothing left to pay."}</p>
+        )}
+        <p className={styles.demoNote}>Demo payments. No real money moves.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+export function BillCardView({ message, card, interactive: live, more }: {
+  message: Message; card: BillCard; interactive: boolean;
+  /** The card's More button, for whoever sent it. */
+  more?: ReactNode;
+}) {
+  const { me, updateCard, cardOp } = useChat();
   const ui = useChatUi();
   const [open, setOpen] = useState(false);
   const shares = billShares(card);
   const payer = userById(card.paidBy);
   const unclaimed = unclaimedItems(card);
-  const owes = (id: string) => id !== card.paidBy && (shares[id] ?? 0) > 0 && !card.paid.includes(id);
+  const off = !!card.cancelledAt;
+  const interactive = live && !off;
+  const owes = (id: string) => billOwed(card, id) > 0;
+  const back = (id: string) => Math.max(0, -billBalance(card, id));
   // Whoever paid, then you, then everyone else in the order they joined in.
   const rank = (id: string) => (id === card.paidBy ? 0 : id === me ? 1 : 2);
-  const people = Object.keys(shares).sort((a, b) => rank(a) - rank(b));
+  // Someone whose items were all taken off may still be due money back.
+  const people = [...new Set([...Object.keys(shares), ...card.paid.filter((id) => back(id) > 0)])].sort((x, y) => rank(x) - rank(y));
   const owing = people.filter(owes);
-  const settled = owing.length === 0 && unclaimed.length === 0;
+  const settled = !off && owing.length === 0 && unclaimed.length === 0 && !people.some((id) => back(id) > 0);
   const fmt = (c: number) => money(c, card.currency);
   const nameOf = (id: string) => (id === me ? "You" : userById(id).name);
   const isPayer = card.paidBy === me;
   // Once your share is paid, what you had is settled too.
-  const canClaim = interactive && (isPayer || !card.paid.includes(me));
+  const canClaim = interactive && (isPayer || billPaid(card, me) <= 0);
+  const does = { updateCard, cardOp, toast: ui.toast };
+  const claimable = unclaimed.length > 0 && canClaim && !open;
+  // The sender's foot says who's left and offers a reminder, in one line.
+  const chasing = interactive && owing.length > 0 && message.authorId === me;
   const listId = `bill-items-${message.id}`;
 
-  const pay = () => {
-    const amount = fmt(shares[me] ?? 0);
-    let cancelled = false;
-    ui.openSheet(
-      <Sheet title="Pay your share" onClose={ui.closeSheet} onClosing={() => { cancelled = true; }}>
-        <div className={styles.accessSheet}>
-          <b className={styles.payAmount}>{amount}</b>
-          <p>To {payer.fullName} · {card.merchant}</p>
-          <ConfirmPay amount={amount} onDone={() => {
-            if (cancelled) return;
-            cardOp(message, { kind: "bill.pay", userId: me });
-            ui.closeSheet();
-            ui.toast(`Paid ${amount} to ${payer.name}`);
-          }} />
-          <p className={styles.demoNote}>Demo payments. No real money moves.</p>
-        </div>
-      </Sheet>,
-    );
-  };
-
-  const settle = (id: string) => {
-    cardOp(message, { kind: "bill.pay", userId: id });
-    ui.toast(`${userById(id).name} is settled up`);
+  const pay = () => ui.openSheet(<PayShareSheet message={message} />);
+  /** Their share, and once it changed after they paid, how it stands: "Paid €12 of €15 · €3 left". */
+  const stands = (id: string) => {
+    const paid = billPaid(card, id);
+    const share = shares[id] ?? 0;
+    if (owes(id)) return paid > 0 ? `Paid ${fmt(paid)} of ${fmt(share)} · ${fmt(share - paid)} left` : `Owes ${fmt(share)}`;
+    return `Paid ${fmt(paid)}, share is ${fmt(share)}`;
   };
 
   return (
-    <div className={`${styles.card} ${s.bill} ${settled ? s.billSettled : ""}`}>
+    <div className={`${styles.card} ${s.bill} ${off ? a.cancelled : settled ? s.billSettled : ""}`}>
       <p className={styles.cardKicker}>
         <span><IconReceipt size={14} /> Bill</span>
         <span>{card.merchant}</span>
         {settled && <span className={s.settledTag}><IconCheck size={11} /> Settled</span>}
+        {off && <CancelledTag />}
+        {more}
       </p>
-      <b className={`${styles.payAmount} ${s.billTotal}`}>{fmt(card.total)}</b>
+      <b className={`${styles.payAmount} ${s.billTotal} ${a.struck}`}>{fmt(card.total)}</b>
       <p className={styles.cardSub}>{isPayer ? "You paid" : `${payer.name} paid`}</p>
+      {!off && <CardNotes changedAt={card.changedAt} />}
 
       {people.length > 0 && (
         <ul className={s.people}>
           {people.map((id) => {
             const u = userById(id);
             const due = owes(id);
+            const extra = back(id);
+            const part = due && billPaid(card, id) > 0;
             return (
               <li key={id}>
                 <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={24} shape="circle" />
-                {due && id === me && interactive ? (<>
+                {off ? (<>
                   <span className={s.personName}>{nameOf(id)}</span>
-                  <button className={s.payBtn} onClick={pay}>Pay {fmt(shares[id])}</button>
+                  <span className={s.personShare}>{fmt(shares[id] ?? 0)}</span>
+                </>) : due && id === me && interactive ? (<>
+                  <span className={s.personName}>{nameOf(id)}{part && <small>{stands(id)}</small>}</span>
+                  <button className={s.payBtn} onClick={pay}>Pay {fmt(billOwed(card, id))}</button>
                 </>) : due && isPayer && interactive ? (<>
                   {/* The share moves under the name so the button fits beside it. */}
-                  <span className={s.personName}>{nameOf(id)}<small>Owes {fmt(shares[id])}</small></span>
-                  <button className={s.settleBtn} onClick={() => settle(id)} aria-label={`Mark ${u.name} as settled`}>Mark settled</button>
+                  <span className={s.personName}>{nameOf(id)}<small>{stands(id)}</small></span>
+                  <button className={s.settleBtn} onClick={() => markPaid(message, id, does)} aria-label={`Mark ${u.name} as paid`}>Mark paid</button>
+                </>) : extra > 0 ? (<>
+                  <span className={s.personName}>{nameOf(id)}<small>{stands(id)}</small></span>
+                  {isPayer && interactive
+                    ? <button className={s.settleBtn} onClick={() => markReturned(message, id, does)} aria-label={`${u.name} has ${fmt(extra)} back`}>Give {fmt(extra)} back</button>
+                    : <span className={s.personShare}>{fmt(extra)} back</span>}
                 </>) : (<>
-                  <span className={s.personName}>{nameOf(id)}</span>
-                  <span className={s.personShare}>{fmt(shares[id])}</span>
+                  <span className={s.personName}>{nameOf(id)}{part && <small>{stands(id)}</small>}</span>
+                  <span className={s.personShare}>{fmt(shares[id] ?? 0)}</span>
                   <em className={due ? s.tagOwes : s.tagPaid}>{due ? "Owes" : "Paid"}</em>
                 </>)}
               </li>
@@ -653,7 +766,7 @@ export function BillCardView({ message, card, interactive }: { message: Message;
 
       <button className={s.itemsToggle} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={listId}>
         <span>Items ({card.items.length})</span>
-        {unclaimed.length > 0 && <em className={s.unclaimedTag}>{unclaimed.length} unclaimed</em>}
+        {!off && unclaimed.length > 0 && <em className={s.unclaimedTag}>{unclaimed.length} unclaimed</em>}
         <span className={`${s.chev} ${open ? s.chevOpen : ""}`}><IconChevronDown size={14} /></span>
       </button>
       {open && (
@@ -700,18 +813,19 @@ export function BillCardView({ message, card, interactive }: { message: Message;
         </ul>
       )}
 
-      <div className={styles.cardFoot}>
+      {!off && (!chasing || claimable) && <div className={styles.cardFoot}>
         {settled ? (
           <span>Everyone’s settled up with {isPayer ? "you" : payer.name}</span>
-        ) : unclaimed.length > 0 && canClaim && !open ? (
+        ) : claimable ? (
           <>
             <span>{owing.length ? `${owing.length} still to pay` : "Waiting for claims"}</span>
             <button className={styles.cardLink} onClick={() => setOpen(true)}>Claim what you had</button>
           </>
         ) : (
-          <span>{owing.length ? `${owing.length} still to pay` : `${unclaimed.length} unclaimed`}</span>
+          <span>{owing.length ? `${owing.length} still to pay` : unclaimed.length ? `${unclaimed.length} unclaimed` : "Some money to give back"}</span>
         )}
-      </div>
+      </div>}
+      {interactive && owing.length > 0 && <NudgeFoot message={message} mine={message.authorId === me} owes={owes(me)} left={chasing && !claimable ? `${owing.length} still to pay` : ""} onNudge={() => nudge(message, does)} />}
     </div>
   );
 }

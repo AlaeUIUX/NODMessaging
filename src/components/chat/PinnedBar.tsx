@@ -29,7 +29,7 @@ export function pinPreview(m: Message) {
   const text = stripFormatting(m.body).replace(/\s+/g, " ").trim();
   if (text) return text;
   const a = m.attachments[0];
-  return a ? (a.kind === "image" ? "Photo" : a.name) : "Message";
+  return a ? (a.kind === "image" ? "Photo" : a.kind === "video" ? "Video" : a.name) : "Message";
 }
 
 /** The bar under the header. Keyed on the newest pin, so a new one shows first. */

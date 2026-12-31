@@ -14,7 +14,7 @@
   align-items: center;
   gap: 8px;
   height: 34px;
-  padding: 0 8px 0 14px;
+  padding-block: 0; padding-inline: 14px 8px;
   border: none;
   border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
@@ -38,7 +38,7 @@
 .menu {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  inset-inline-end: 0;
   z-index: 40;
   width: 212px;
   padding: 6px;
@@ -64,7 +64,7 @@
   background: none;
   color: var(--ink);
   font: var(--t-subhead);
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
 }
 .menuItem:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -89,9 +89,9 @@
 
 /* ---- hero: this month's spend, sits on the page, no card ---- */
 
-.hero { margin: 4px 0 0; padding: 0; border: none; background: none; text-align: left; cursor: pointer; display: block; width: 100%; }
+.hero { margin: 4px 0 0; padding: 0; border: none; background: none; text-align: var(--start, left); cursor: pointer; display: block; width: 100%; }
 .heroLabel { font: var(--t-footnote); color: var(--ink-3); }
-.heroNum { margin: 8px 0 12px; font-size: 60px; line-height: .95; font-weight: var(--w-control); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.heroNum { margin: 8px 0 12px; font-size: calc(60px * var(--ts, 1)); line-height: .95; font-weight: var(--w-control); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
 .heroDelta { margin: 0; font: var(--t-footnote); color: var(--ink-3); }
 .heroDelta b { font-weight: var(--w-emph); }
 .deltaGood { color: var(--ok); }
@@ -106,18 +106,18 @@
 .bal > .panel { margin-top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .balLabel { display: inline-flex; align-items: center; gap: 6px; font: var(--t-footnote); color: var(--ink-2); }
 .balLabel i { width: 6px; height: 6px; flex-shrink: 0; border-radius: var(--r-pill); }
-.balNum { font-size: 28px; line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.balNum { font-size: calc(28px * var(--ts, 1)); line-height: 1; font-weight: var(--w-control); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cents { color: var(--ink-3); font-weight: var(--w-control); }
 .payBtn { height: 30px; padding: 0 14px; border: none; border-radius: var(--r-pill); background: var(--ink); color: var(--bg); font: var(--t-footnote); font-weight: var(--w-emph); cursor: pointer; }
 .faces { display: flex; align-items: center; }
-.faces > span { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface); }
-.faces > span:first-child { margin-left: 0; }
-.faces em { margin-left: 8px; font-style: normal; font: var(--t-caption1); color: var(--ink-3); }
+.faces > span { margin-inline-start: -8px; box-shadow: 0 0 0 2px var(--surface); }
+.faces > span:first-child { margin-inline-start: 0; }
+.faces em { margin-inline-start: 8px; font-style: normal; font: var(--t-caption1); color: var(--ink-3); }
 
 /* ---- a panel: flat card, header + content, used by every section below the hero ---- */
 .panel { margin-top: 22px; padding: 18px; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--e1); scroll-margin-top: 12px; }
 /* Needs you / Checklists sit directly on the page, same as the mockup's own "bare" panels. */
-.panel.bare { padding-left: 4px; padding-right: 4px; background: none; box-shadow: none; }
+.panel.bare { padding-inline-start: 4px; padding-inline-end: 4px; background: none; box-shadow: none; }
 .ph { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
 .ph h2 { margin: 0; font: var(--t-subhead); font-weight: var(--w-emph); letter-spacing: -.01em; }
 .ph button { border: none; background: none; padding: 0; font: var(--t-footnote); color: var(--ink-3); cursor: pointer; }
@@ -141,7 +141,7 @@
   font: var(--t-footnote);
   font-weight: var(--w-emph);
 }
-.blocks span { font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; padding-left: 2px; overflow: hidden; text-overflow: ellipsis; }
+.blocks span { font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; padding-inline-start: 2px; overflow: hidden; text-overflow: ellipsis; }
 .rows { display: flex; flex-direction: column; margin-top: 4px; }
 .needRow {
   position: relative;
@@ -155,37 +155,37 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
 }
 .rows > .needRow:first-child { border-top: none; }
 .actPill { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 13px; border-radius: var(--r-pill); background: var(--fill); font: var(--t-footnote); font-weight: var(--w-emph); white-space: nowrap; text-align: center; }
 
 /* ---- Tasks: segmented gauge + stage legend ---- */
-.tasksRow { display: flex; align-items: center; gap: 18px; width: 100%; border: none; background: none; padding: 0; text-align: left; cursor: pointer; }
+.tasksRow { display: flex; align-items: center; gap: 18px; width: 100%; border: none; background: none; padding: 0; text-align: var(--start, left); cursor: pointer; }
 .gaugeWrap { position: relative; width: 150px; flex-shrink: 0; }
 .gaugeSvg { display: block; width: 100%; overflow: visible; }
-.gc { position: absolute; left: 0; right: 0; bottom: -2px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.gc { position: absolute; inset-inline-start: 0; inset-inline-end: 0; bottom: -2px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .gc b { font: var(--t-title2); font-weight: var(--w-control); letter-spacing: -.02em; }
 .gc span { font: var(--t-caption1); color: var(--ink-3); }
 .tl { list-style: none; flex: 1; min-width: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .tl li { display: flex; align-items: center; gap: 10px; }
 .tl i { width: 4px; height: 16px; border-radius: 4px; flex-shrink: 0; }
 .tl b { font: var(--t-title3); font-weight: var(--w-control); letter-spacing: -.02em; width: 18px; }
-.tl span { margin-left: auto; font: var(--t-footnote); color: var(--ink-3); }
+.tl span { margin-inline-start: auto; font: var(--t-footnote); color: var(--ink-3); }
 
 /* ---- Checklists: per-list 10-dot proportional track ---- */
 .crows { display: flex; flex-direction: column; margin-top: 4px; }
-.crow { display: flex; align-items: center; gap: 14px; width: 100%; border: none; background: none; padding: 13px 0; border-top: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
+.crow { display: flex; align-items: center; gap: 14px; width: 100%; border: none; background: none; padding: 13px 0; border-top: 1px solid var(--line); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .crows .crow:first-child, .shs + .crows .crow:first-child { border-top: none; }
 .cn { flex: 1; min-width: 0; font: var(--t-subhead); font-weight: var(--w-control); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .track { display: flex; gap: 4px; flex-shrink: 0; }
 .track i { width: 7px; height: 7px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1.4px var(--line-2); }
 .track i.dotOn { background: var(--ink); box-shadow: none; }
 .track i.dotOn.dotDone { background: var(--accent); }
-.cc { width: 48px; flex-shrink: 0; text-align: right; font: var(--t-footnote); font-variant-numeric: tabular-nums; }
+.cc { width: 48px; flex-shrink: 0; text-align: var(--end, right); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
 .cc em { font-style: normal; color: var(--ink-3); }
-.seeall { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 4px; padding: 14px 0 0; border: none; background: none; border-top: 1px solid var(--line); font: var(--t-footnote); font-weight: var(--w-emph); color: var(--ink); text-align: left; cursor: pointer; }
+.seeall { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 4px; padding: 14px 0 0; border: none; background: none; border-top: 1px solid var(--line); font: var(--t-footnote); font-weight: var(--w-emph); color: var(--ink); text-align: var(--start, left); cursor: pointer; }
 .seeall span { font-weight: var(--w-control); font: var(--t-caption1); color: var(--ink-3); }
 .shs { margin: 18px 0 2px; font: var(--t-caption1); color: var(--ink-3); }
 
@@ -199,7 +199,7 @@
 .dToday b { color: var(--bg); }
 .dToday .dot i { background: var(--bg); }
 .evlist { display: flex; flex-direction: column; }
-.ev { display: flex; align-items: baseline; gap: 14px; width: 100%; border: none; background: none; padding: 13px 0; border-top: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
+.ev { display: flex; align-items: baseline; gap: 14px; width: 100%; border: none; background: none; padding: 13px 0; border-top: 1px solid var(--line); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .evlist .ev:first-child { border-top: none; }
 .evt { width: 66px; flex-shrink: 0; font: var(--t-subhead); letter-spacing: -.01em; }
 .evt small { display: block; font: var(--t-caption1); color: var(--ink-3); margin-top: 2px; }
@@ -210,7 +210,7 @@
 
 /* ---- Messages ---- */
 .msgTop { display: flex; align-items: baseline; gap: 10px; }
-.avgLabel { margin-left: auto; font: var(--t-caption1); color: var(--ink-3); }
+.avgLabel { margin-inline-start: auto; font: var(--t-caption1); color: var(--ink-3); }
 .msgBars { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 150px; margin-top: 18px; }
 .msgCol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
 .msgCol em { font-style: normal; font: var(--t-caption1); color: var(--ink-3); }
@@ -218,7 +218,7 @@
 .msgBarCol i { display: block; width: min(26px, 70%); border-radius: var(--r-pill) var(--r-pill) 2px 2px; background: var(--fill-2); transition: height var(--t-slow) var(--ease-out); }
 .msgBarCol i.today { background: var(--accent); }
 .msgCol small { font: var(--t-caption2); color: var(--ink-3); }
-.avgLine { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--line-2); pointer-events: none; }
+.avgLine { position: absolute; inset-inline-start: 0; inset-inline-end: 0; height: 0; border-top: 1px dashed var(--line-2); pointer-events: none; }
 .busy { display: flex; justify-content: space-between; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font: var(--t-footnote); color: var(--ink-3); }
 .busy b { font-weight: var(--w-control); color: var(--ink-2); }
 
@@ -261,7 +261,7 @@
   background: transparent;
   font: inherit;
   color: var(--ink);
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
   transition: background var(--t-fast);
 }
@@ -269,7 +269,7 @@
 .row > svg { flex-shrink: 0; color: var(--ink-3); }
 .row:hover, .more:hover { background: var(--fill); }
 .row:active, .more:active { background: var(--fill-2); }
-.list > * + *::before, .dayGroup > .row + .row::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--line); }
+.list > * + *::before, .dayGroup > .row + .row::before { content: ""; position: absolute; top: 0; inset-inline-start: 14px; inset-inline-end: 0; height: 1px; background: var(--line); }
 .dayGroup { position: relative; display: flex; flex-direction: column; }
 .rowIcon {
   width: 32px;
@@ -335,4 +335,4 @@
 /* Which currency a money sheet shows, when there's money in more than one. */
 .curSwitch { margin: 0 0 14px; }
 /* Busiest chat, at the foot of the large Messages widget, opens the chat. */
-button.busy { width: 100%; border-left: none; border-right: none; border-bottom: none; background: none; text-align: left; cursor: pointer; }
+button.busy { width: 100%; border-inline-start: none; border-inline-end: none; border-bottom: none; background: none; text-align: var(--start, left); cursor: pointer; }

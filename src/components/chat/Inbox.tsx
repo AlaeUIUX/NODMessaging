@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { locale, useSay } from "@/lib/chat/words";
 import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
 import { useChatFlags, withId, type ChatList } from "@/lib/chat/chatFlags";
 import { OPEN_EXPLORE } from "@/lib/chat/exploreFlags";
-import { groupInfo, landingChannel, visibleChannels } from "@/lib/chat/groups";
+import { groupInfo, landingChannel, mentions as calls, visibleChannels } from "@/lib/chat/groups";
+import { stripFormatting } from "@/lib/chat/markdown";
+import { useBlocked } from "@/lib/chat/safety";
 import { isLanding } from "@/lib/chat/landing";
 import { isUnassigned, useMind } from "@/lib/chat/mind";
 import { effectiveRule, isQuiet, useMutes } from "@/lib/chat/mutes";
@@ -60,10 +63,10 @@ function MaskIcon({ src, w, h }: { src: string; w: number; h: number }) {
 function timeLabel(ts: number) {
   const d = new Date(ts);
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
   if (new Date(now.getTime() - 86_400_000).toDateString() === d.toDateString()) return "Yesterday";
-  if (now.getTime() - ts < 6 * 86_400_000) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (now.getTime() - ts < 6 * 86_400_000) return d.toLocaleDateString(locale(), { weekday: "long" });
+  return d.toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
 /** A single glass capsule of the four primary tabs, with a liquid lens. */
@@ -80,6 +83,7 @@ function NavDock({ tab, onTab, dots, ping }: {
   ping?: Tab | null;
 }) {
   const [stretch, setStretch] = useState(false);
+  const say = useSay();
   const index = Math.max(0, TABS.findIndex((t) => t.id === tab));
 
   const choose = (t: Tab) => {
@@ -110,7 +114,7 @@ function NavDock({ tab, onTab, dots, ping }: {
                 <MaskIcon src={t.icon} w={t.w} h={t.h} />
                 {dots?.[t.id] && <span className={`${nav.dot} ${nav[dots[t.id]!]}`} aria-hidden="true" />}
               </span>
-              {t.label}
+              {say(t.label)}
               {dots?.[t.id] && <span className={nav.hidden}>{dots[t.id] === "unread" ? ", unread messages" : dots[t.id] === "request" ? ", people asking for access" : ", items to sort"}</span>}
             </button>
           ))}
@@ -128,6 +132,7 @@ export default function Inbox({ onOpen, pushed }: {
   pushed: boolean;
 }) {
   const { state, me, setMe, isOnline, lastReadAt, typingUsers, markRead } = useChat();
+  const say = useSay();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [tab, setTab] = useState<Tab>("chats");
@@ -211,7 +216,7 @@ export default function Inbox({ onOpen, pushed }: {
         if (tail && (!last || tail.createdAt > last.createdAt)) last = tail;
         const lastRead = lastReadAt(t.id);
         const unreadMsgs = messages.filter((m) => m.authorId !== me && m.createdAt > lastRead);
-        const mentions = unreadMsgs.filter((m) => m.body.includes(`@${userById(me).name}`)).length;
+        const mentions = unreadMsgs.filter((m) => calls(m.body, userById(me).name)).length;
         const rule = effectiveRule(rules, t, now);
         unread += unreadMsgs.length;
         alert += !rule || rule.messages === "all" ? unreadMsgs.length : rule.messages === "mentions" ? mentions : 0;
@@ -231,9 +236,11 @@ export default function Inbox({ onOpen, pushed }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.data, me, lastReadAt, rules, now, marks, pushed, draftEpoch]);
   // Groups that invited you: a red badge on + until you answer them (in New chat › Invitations).
+  // Nobody you blocked can invite you anywhere.
+  const blocked = useBlocked(me);
   const invites = useMemo(
-    () => state.data.chats.filter((c) => c.kind === "group" && !c.groupId && !c.removedAt && !c.memberIds.includes(me) && c.group?.invites.some((i) => i.userId === me)),
-    [state.data.chats, me],
+    () => state.data.chats.filter((c) => c.kind === "group" && !c.groupId && !c.removedAt && !c.memberIds.includes(me) && c.group?.invites.some((i) => i.userId === me && blocked[i.by] === undefined)),
+    [state.data.chats, me, blocked],
   );
   const openRow = (chat: Chat) => {
     // Opening a chat you marked unread takes the mark off, as reading it would.
@@ -293,6 +300,24 @@ export default function Inbox({ onOpen, pushed }: {
     return chatIdentity(r.chat, me, userById).label.toLowerCase().includes(q) || `${p.who ?? ""} ${p.text}`.toLowerCase().includes(q);
   };
   const visible = live.filter((r) => inFilter(r, filter) && matches(r)).sort(byRecent);
+  // Search reaches into the messages too: newest first, in every chat and channel you can read (archived ones as well).
+  const needle = query.trim().toLowerCase();
+  const found = useMemo(() => {
+    if (needle.length < 2) return [];
+    const out: { m: Message; row: RowData; channel?: string }[] = [];
+    for (const r of rows) {
+      for (const t of r.threads) {
+        const channel = r.threads.length > 1 ? groupInfo(r.chat).channels.find((c) => c.id === t)?.name : undefined;
+        for (const m of [...(state.data.messages[t] ?? []), ...(state.data.archive[t] ?? [])]) {
+          if (m.deletedAt) continue;
+          const text = `${stripFormatting(m.body)} ${m.attachments.map((a) => a.name).join(" ")}`.toLowerCase();
+          if (text.includes(needle)) out.push({ m, row: r, channel });
+        }
+      }
+    }
+    return out.sort((a, b) => b.m.createdAt - a.m.createdAt);
+  }, [needle, rows, state.data.messages, state.data.archive]);
+  const [allFound, setAllFound] = useState(false);
   const archivedVisible = [...archivedRows].sort((a, b) => b.sortAt - a.sortAt);
   const archivedNeedYou = archivedRows.filter(needsYou).length;
 
@@ -482,7 +507,7 @@ export default function Inbox({ onOpen, pushed }: {
               <span className={`${styles.rowTime} ${hot ? styles.rowTimeUnread : ""}`}>
                 {where === "list" && pinned.has(chat.id) && <IconPin size={11} />}
                 {quiet && <IconBellOff size={11} />}
-                {r.sortAt ? timeLabel(r.sortAt) : ""}
+                {r.sortAt ? say(timeLabel(r.sortAt)) : ""}
               </span>
               {badge !== null && (
                 <span
@@ -526,7 +551,7 @@ export default function Inbox({ onOpen, pushed }: {
               <span className={styles.orgBadge}><Logo size={12} /></span>
             </button>
             <div className={styles.profileText}>
-              <b>Your inbox</b>
+              <b>{say("Your inbox")}</b>
               <span>
                 <span className={styles.maskIcon} style={{ width: 12, height: 12, ["--src" as string]: "url(/nod/phone.svg)" }} aria-hidden="true" />
                 {formatPhone(meUser.phone) || (meUser.username ? `@${meUser.username}` : "")}
@@ -544,7 +569,7 @@ export default function Inbox({ onOpen, pushed }: {
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={placeholder}
+            placeholder={say(placeholder)}
             aria-label={placeholder}
           />
         </label>
@@ -553,7 +578,7 @@ export default function Inbox({ onOpen, pushed }: {
       <div className={styles.inboxBody}>
           <div className={styles.inboxScroll} onScroll={() => { if (swiped) setSwiped(null); }}>
             {tab === "chats" && (
-              <div className={styles.chips} role="tablist" ref={chipsRef}>
+              <div className={styles.chips} role="tablist" aria-label="Filter chats" ref={chipsRef}>
                 {chips.map((c) => (
                   <button
                     key={c.id}
@@ -562,7 +587,7 @@ export default function Inbox({ onOpen, pushed }: {
                     className={`${styles.chip} ${filter === c.id ? styles.chipOn : ""}`}
                     onClick={() => setFilter(c.id)}
                   >
-                    {c.label}
+                    {say(c.label)}
                     {c.badge && <span className={styles.chipBadge}>{c.badge}</span>}
                   </button>
                 ))}
@@ -577,7 +602,7 @@ export default function Inbox({ onOpen, pushed }: {
               {ready && filter === "all" && !query && archivedRows.length > 0 && (
                 <button className={inbox.archivedRow} onClick={() => { setSwiped(null); setArchivedView({ leaving: false }); }}>
                   <span className={inbox.archivedIcon}><IconArchive /></span>
-                  <b>Archived</b>
+                  <b>{say("Archived")}</b>
                   {archivedNeedYou > 0 ? <span data-unread="">{archivedNeedYou}</span> : <span>{archivedRows.length}</span>}
                 </button>
               )}
@@ -608,7 +633,33 @@ export default function Inbox({ onOpen, pushed }: {
                 </button>
               ))}
 
-              {ready && visible.length === 0 && !(listName && !query) && (rows.length === 0 && !query ? (
+              {ready && found.length > 0 && (
+                <>
+                  <p className={inbox.foundLabel}>{say("Messages")} <em>{found.length}</em></p>
+                  {(allFound ? found.slice(0, 200) : found.slice(0, 6)).map(({ m, row: r, channel }) => {
+                    const id = chatIdentity(r.chat, me, userById);
+                    const text = stripFormatting(m.body) || m.attachments[0]?.name || "";
+                    const hit = text.toLowerCase().indexOf(needle);
+                    const from = hit > 28 ? text.indexOf(" ", hit - 24) + 1 : 0;
+                    return (
+                      <button
+                        key={`${m.chatId}-${m.id}`}
+                        className={inbox.foundRow}
+                        onClick={() => { const c = state.data.chats.find((x) => x.id === m.chatId); if (c) onOpen(c, m.id); }}
+                      >
+                        <Avatar glyph={id.glyph} tone={id.tone} photo={id.photo} size={36} shape={r.chat.kind === "dm" ? "circle" : undefined} />
+                        <span>
+                          <span><b>{id.label}{channel && ` · #${channel}`}</b><time>{say(timeLabel(m.createdAt))}</time></span>
+                          <small>{m.authorId === me ? "You: " : r.chat.kind === "group" ? `${userById(m.authorId).name}: ` : ""}{hit < 0 ? text : <>{from ? "…" : ""}{text.slice(from, hit)}<mark>{text.slice(hit, hit + needle.length)}</mark>{text.slice(hit + needle.length)}</>}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {!allFound && found.length > 6 && <button className={inbox.listEdit} onClick={() => setAllFound(true)}>Show all {found.length}</button>}
+                </>
+              )}
+
+              {ready && visible.length === 0 && !found.length && !(listName && !query) && (rows.length === 0 && !query ? (
                 // A brand-new account: nothing to show yet, so point at people.
                 <div className={styles.inboxWelcome}>
                   <Logo size={40} />
@@ -635,7 +686,7 @@ export default function Inbox({ onOpen, pushed }: {
           <StatusBar />
           <header className={inbox.archivedHead}>
             <button className={`${styles.iconBtn} ${styles.glass}`} onClick={closeArchived} aria-label="Back to chats"><IconBack /></button>
-            <h2>Archived</h2>
+            <h2>{say("Archived")}</h2>
             <span />
           </header>
           <p className={inbox.archivedNote}>Archived chats stay here when new messages come in. Swipe left to unarchive.</p>

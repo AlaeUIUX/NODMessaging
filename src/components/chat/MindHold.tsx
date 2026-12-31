@@ -318,7 +318,7 @@ export function HoldMenu({ anchor, title, actions, onClose }: { anchor: HTMLElem
             style={{ top: place.top, left: place.left, width: place.width, height: place.height, ["--from-y" as string]: `${place.fromY}px` }}
             onClick={dismiss}
           />
-          <div className={`${styles.menu} ${styles.glassStrong}`} style={{ top: place.menuTop, left: place.menuLeft, transformOrigin: "top left" }} role="menu">
+          <div className={`${styles.menu} ${styles.glassStrong}`} style={{ top: place.menuTop, left: place.menuLeft, transformOrigin: "top left" }} role="menu" aria-label="What you can do with this">
             {title && <p className={styles.mindHoldTitle}>{title}</p>}
             {actions.map((a, i) => {
               if (a === "sep") return <div key={`sep-${i}`} className={styles.menuSep} />;

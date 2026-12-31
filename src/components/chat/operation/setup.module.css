@@ -54,7 +54,7 @@
   box-shadow: 0 0 0 1px var(--line), var(--e1);
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
   transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast);
 }
@@ -138,9 +138,9 @@
 .linkBtn:hover { background: var(--fill-2); }
 .linkBtn:active { transform: scale(.95); }
 .linkBtn svg { flex-shrink: 0; }
-.linkDelete.linkDelete { margin-left: auto; padding: 0 9px; background: transparent; color: var(--ink-3); }
+.linkDelete.linkDelete { margin-inline-start: auto; padding: 0 9px; background: transparent; color: var(--ink-3); }
 .linkDelete.linkDelete:hover { background: var(--bad-soft); color: var(--bad); }
-.linkConfirm.linkConfirm { margin-left: auto; background: var(--bad-soft); color: var(--bad); }
+.linkConfirm.linkConfirm { margin-inline-start: auto; background: var(--bad-soft); color: var(--bad); }
 .tryLink {
   align-self: flex-start;
   display: inline-flex;

@@ -1,6 +1,9 @@
 "use client";
 
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { locale, useSay } from "@/lib/chat/words";
+import { useOffline } from "./Loading";
+import { flow } from "@/lib/chat/layout";
 import { renderBody, stripFormatting } from "@/lib/chat/markdown";
 import { haptic } from "@/lib/chat/haptics";
 import { animateSpring, VelocityTracker } from "@/lib/chat/motion";
@@ -10,12 +13,18 @@ import type { Message } from "@/lib/chat/types";
 import { initials } from "@/lib/chat/avatar";
 import Avatar from "./Avatar";
 import CardView from "./CardView";
+import { isMedia } from "@/lib/chat/media";
+import { CardBoundary } from "./Boundary";
+import { firstLink, LinkPreview } from "./LinkPreview";
 import { FileRow, MediaBlock } from "./Media";
+import { Sticker } from "./Stickers";
 import { reducedMotion, useChatUi } from "./ui";
+import { VoiceNote } from "./Voice";
 import { Emoji, emojiCount, emojify } from "@/lib/chat/emoji";
-import { IconChevron, IconPause, IconPin, IconPlay, IconReply } from "./Icons";
+import { IconBell, IconChevron, IconForward, IconPin, IconReply } from "./Icons";
 import { LandingGlow, RECEIVE } from "./Landing";
 import styles from "./chat.module.css";
+import x from "./messaging.module.css";
 
 export type BubblePos = "single" | "first" | "middle" | "last";
 
@@ -23,7 +32,6 @@ const LONG_PRESS_MS = 380;
 const SWIPE_TRIGGER = 56;
 const SWIPE_MAX = 84;
 const DOUBLE_TAP_MS = 320;
-const VOICE_BARS = 28;
 
 // One haptic for the whole app (it also reaches iPhone Safari): see lib/chat/haptics.ts.
 export { haptic } from "@/lib/chat/haptics";
@@ -34,82 +42,40 @@ function isEmojiOnly(body: string) {
   return n > 0 && n <= 3;
 }
 
-function resample(wave: number[], n: number) {
-  if (!wave.length) return Array(n).fill(.3);
-  const max = Math.max(...wave);
-  return Array.from({ length: n }, (_, i) => {
-    const v = wave[Math.floor((i / n) * wave.length)] / max;
-    return .18 + v * .82;
-  });
-}
-
-function VoiceNote({ message, interactive }: { message: Message; interactive: boolean }) {
-  const [progress, setProgress] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const raf = useRef(0);
-  const duration = message.durationMs ?? 0;
-  const bars = resample(message.waveform ?? [], VOICE_BARS);
-
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
-
-  const toggle = () => {
-    if (playing) {
-      cancelAnimationFrame(raf.current);
-      setPlaying(false);
-      return;
-    }
-    // Playback is simulated, compressed so a demo note finishes in a few seconds.
-    const span = Math.min(duration, 5000);
-    const from = progress >= 1 ? 0 : progress;
-    const start = performance.now() - from * span;
-    setPlaying(true);
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / span);
-      setProgress(p);
-      if (p < 1) raf.current = requestAnimationFrame(tick);
-      else { setPlaying(false); setTimeout(() => setProgress(0), 400); }
-    };
-    raf.current = requestAnimationFrame(tick);
-  };
-
-  const secs = Math.round(((playing || progress > 0 ? progress : 1) * duration) / 1000);
-  return (
-    <div className={styles.voice}>
-      <button
-        className={styles.voicePlay}
-        onClick={interactive ? toggle : undefined}
-        onPointerDown={(e) => e.stopPropagation()}
-        aria-label={playing ? "Pause voice note" : "Play voice note"}
-      >
-        {playing ? <IconPause size={15} strokeWidth={2.2} /> : <IconPlay size={15} strokeWidth={2.2} />}
-      </button>
-      <div className={styles.bars} aria-hidden="true">
-        {bars.map((h, i) => (
-          <i key={i} className={i / VOICE_BARS < progress ? styles.played : undefined} style={{ height: `${h * 100}%` }} />
-        ))}
-      </div>
-      <span className={styles.voiceTime}>0:{String(secs).padStart(2, "0")}</span>
-    </div>
-  );
-}
-
 /** The bubble itself, shared by the thread and the long-press focus overlay. */
 /** Long-form posts (they open with a heading) render as a document, not a bubble. */
 export const isDoc = (m: Message) => m.kind === "text" && !m.deletedAt && /^# /.test(m.body);
 
-const hasPhotos = (m: Message) => !m.deletedAt && m.attachments.some((a) => a.kind === "image");
+const hasPhotos = (m: Message) => !m.deletedAt && m.attachments.some(isMedia);
+const isSticker = (m: Message) => m.kind === "sticker" && !m.deletedAt && !!m.sticker;
+
+/** What a message says, for people listening instead of looking. */
+function spoken(m: Message) {
+  if (m.deletedAt) return "deleted";
+  if (m.kind === "voice") return "voice message";
+  if (m.kind === "sticker") return `sticker, ${m.body}`;
+  const words = stripFormatting(m.body);
+  const videos = m.attachments.filter((a) => a.kind === "video").length;
+  const photos = m.attachments.filter((a) => a.kind === "image").length;
+  const files = m.attachments.filter((a) => !isMedia(a)).map((a) => a.name);
+  const n = (k: number, one: string) => (k ? (k === 1 ? one : `${k} ${one}s`) : "");
+  return [words, n(photos, "photo"), n(videos, "video"), ...files].filter(Boolean).join(", ");
+}
 
 export function BubbleBody({ message, interactive = true }: { message: Message; interactive?: boolean }) {
   const ui = useChatUi();
   if (message.deletedAt) return <>Message deleted</>;
-  if (message.kind === "card" && message.card) return <CardView message={message} interactive={interactive} />;
-  const files = message.attachments.filter((a) => a.kind !== "image");
+  if (message.kind === "card" && message.card) return <CardBoundary><CardView message={message} interactive={interactive} /></CardBoundary>;
+  if (isSticker(message)) return <Sticker id={message.sticker!} />;
+  const files = message.kind === "voice" ? [] : message.attachments.filter((a) => !isMedia(a));
+  const link = message.kind === "text" && !message.attachments.length && !isDoc(message) ? firstLink(message.body) : null;
   const text = message.kind === "voice" ? (
     <VoiceNote message={message} interactive={interactive} />
   ) : message.body ? (
     <>
-      {renderBody(message.body, { article: isDoc(message) })}
+      <div className={styles.said} dir="auto">{renderBody(message.body, { article: isDoc(message) })}</div>
       {message.editedAt && <span className={styles.edited}>Edited</span>}
+      {link && <LinkPreview url={link} alone={/^\S+$/.test(message.body.trim())} />}
     </>
   ) : null;
 
@@ -147,6 +113,7 @@ export function bubbleClass(message: Message) {
     hasPhotos(message) ? styles.mediaBubble : "",
     !message.deletedAt && !message.body && message.kind === "text" && !hasPhotos(message) && message.attachments.length ? styles.fileBubble : "",
     message.kind === "text" && !message.deletedAt && !message.attachments.length && isEmojiOnly(message.body) ? styles.emojiOnly : "",
+    isSticker(message) ? styles.emojiOnly : "",
   ].filter(Boolean).join(" ");
 }
 
@@ -164,6 +131,9 @@ interface Props {
   highlighted: boolean;
   /** Just saved to Mind: the bubble catches the light for a moment. */
   saved?: boolean;
+  /** You asked to be reminded about this one, and when. */
+  remindAt?: number;
+  onReminder?: (message: Message) => void;
   focused: boolean;
   meId: string;
   onReply: (message: Message) => void;
@@ -183,7 +153,7 @@ type Mode = "idle" | "pending" | "swipe" | "menu";
  * re-parses its markdown).
  */
 export default memo(function MessageRow({
-  message, quoted, isMine, pos, showAvatar, avatarSlot, showByline, showStatus, isGroup, isNew, highlighted, saved, focused,
+  message, quoted, isMine, pos, showAvatar, avatarSlot, showByline, showStatus, isGroup, isNew, highlighted, saved, focused, remindAt, onReminder,
   meId, onReply, onMenu, onToggleReaction, onShowReactions, onShowReceipts, onRetry, onJumpTo,
 }: Props) {
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -206,7 +176,7 @@ export default memo(function MessageRow({
   const setSwipe = (x: number, quiet = false) => {
     swipeX.current = x;
     const el = bubbleRef.current;
-    if (el) el.style.transform = Math.abs(x) < .01 ? "" : `translate3d(${x}px,0,0)`;
+    if (el) el.style.transform = Math.abs(x) < .01 ? "" : `translate3d(${flow() * x}px,0,0)`;
     const p = Math.min(1, Math.abs(x) / SWIPE_TRIGGER);
     rowRef.current?.style.setProperty("--p", String(p));
     const armed = Math.abs(x) >= SWIPE_TRIGGER;
@@ -254,7 +224,7 @@ export default memo(function MessageRow({
     if (t !== e.currentTarget && t.closest("button, a, input, label, form")) return;
     g.current = {
       mode: "pending",
-      x: e.clientX,
+      x: flow() * e.clientX,
       y: e.clientY,
       armed: false,
       timer: setTimeout(() => {
@@ -272,7 +242,7 @@ export default memo(function MessageRow({
   const onPointerMove = (e: React.PointerEvent) => {
     const s = g.current;
     if (s.mode === "idle" || s.mode === "menu") return;
-    const dx = e.clientX - s.x;
+    const dx = flow() * e.clientX - s.x;
     const dy = e.clientY - s.y;
     if (s.mode === "pending") {
       if (Math.abs(dy) > 8) { reset(); return; }
@@ -286,10 +256,10 @@ export default memo(function MessageRow({
         // Caught while springing home: it stops under the finger.
         homing.current?.();
         homing.current = null;
-        track.current.reset(e.timeStamp, e.clientX);
+        track.current.reset(e.timeStamp, flow() * e.clientX);
       } else return;
     }
-    track.current.add(e.timeStamp, e.clientX);
+    track.current.add(e.timeStamp, flow() * e.clientX);
     // Replies pull toward the centre of the screen: right for theirs, left for mine.
     const raw = isMine ? Math.min(0, dx) : Math.max(0, dx);
     const mag = Math.abs(raw);
@@ -370,11 +340,13 @@ export default memo(function MessageRow({
     exits.current.push(setTimeout(() => setLeavingReactions((cur) => cur.filter((r) => !gone.includes(r))), 220));
   }, [message.reactions]);
 
-  const time = new Date(message.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const time = new Date(message.createdAt).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
   const readers = message.readBy ? Object.keys(message.readBy) : [];
   const tail = (pos === "last" || pos === "single") && !message.deletedAt && message.kind !== "card"
-    && !isDoc(message) && !hasPhotos(message) && !isEmojiOnly(message.body);
+    && !isDoc(message) && !hasPhotos(message) && !isEmojiOnly(message.body) && message.kind !== "sticker";
 
+  const say = useSay();
+  const offline = useOffline();
   const statusLabel =
     message.status === "pending" ? "Sending…"
     : message.status === "sent" ? "Sent"
@@ -411,6 +383,8 @@ export default memo(function MessageRow({
           </span>
         ) : showByline && <span className={styles.byline}>{author.name}</span>}
 
+        {message.forwarded && !deleted && <span className={x.forwarded}><IconForward size={13} />Forwarded</span>}
+
         {quoted && !deleted && (
           <div
             className={styles.replyCtx}
@@ -427,7 +401,7 @@ export default memo(function MessageRow({
               {isMine ? "You" : author.name} replied to {quoted.authorId === meId ? "you" : userById(quoted.authorId).name}
             </span>
             <span className={styles.quote}>
-              {quoted.deletedAt ? "Message deleted" : quoted.kind === "voice" ? "Voice message" : emojify(stripFormatting(quoted.body)) || "Attachment"}
+              {quoted.deletedAt ? "Message deleted" : quoted.kind === "voice" ? "Voice message" : quoted.kind === "sticker" ? `Sticker: ${quoted.body}` : emojify(stripFormatting(quoted.body)) || "Attachment"}
             </span>
           </div>
         )}
@@ -444,7 +418,7 @@ export default memo(function MessageRow({
             data-bubble
             tabIndex={deleted ? -1 : 0}
             role="group"
-            aria-label={`${author.name}: ${deleted ? "deleted" : stripFormatting(message.body) || "voice message"}`}
+            aria-label={`${author.name}: ${spoken(message)}${isMine ? "" : `, ${time}`}`}
             className={[
               bubbleClass(message),
               pressing ? styles.pressing : "",
@@ -513,19 +487,28 @@ export default memo(function MessageRow({
           )}
         </div>
 
+        {!!remindAt && !deleted && (
+          <button className={x.nudged} onClick={() => onReminder?.(message)}>
+            <IconBell size={13} />{say("Reminder")} {new Date(remindAt).toLocaleString(locale(), { weekday: "short", hour: "numeric", minute: "2-digit" })}
+          </button>
+        )}
+
         {showStatus && (
-          message.status === "failed" ? (
+          message.status === "failed" && offline ? (
+            // It goes by itself once the phone is back online.
+            <div className={styles.statusLine} key="waiting">{say("Waiting to send")}</div>
+          ) : message.status === "failed" ? (
             <div className={`${styles.statusLine} ${styles.failed}`}>
               Couldn’t send · <button onClick={() => onRetry(message)}>Retry</button>
             </div>
           ) : (
             isGroup && message.status === "read" ? (
               <button className={`${styles.statusLine} ${styles.statusButton}`} key="read" onClick={() => onShowReceipts(message)}>
-                {readers.length ? `Read by ${readers.length}` : "Read"}
+                {readers.length ? `${say("Read by")} ${readers.length}` : say("Read")}
                 <IconChevron size={12} />
               </button>
             ) : (
-              <div className={styles.statusLine} key={message.status}>{statusLabel}</div>
+              <div className={styles.statusLine} key={message.status}>{say(statusLabel)}</div>
             )
           )
         )}

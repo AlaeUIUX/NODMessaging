@@ -31,10 +31,10 @@
 .leaving { transform: translateY(-100%) !important; opacity: .4; }
 
 .padlock { margin-top: 56px; display: grid; place-items: center; opacity: .9; }
-.date { margin: 8px 0 0; font-size: 19px; font-weight: 600; letter-spacing: -.01em; opacity: .92; }
+.date { margin: 8px 0 0; font-size: calc(19px * var(--ts, 1)); font-weight: 600; letter-spacing: -.01em; opacity: .92; }
 .time {
   margin: -4px 0 0;
-  font-size: 96px;
+  font-size: calc(96px * var(--ts, 1));
   line-height: 1;
   font-weight: 600;
   letter-spacing: -.04em;
@@ -52,7 +52,7 @@
   padding-bottom: 18px;
 }
 .notesHead { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 2px; }
-.notesHead b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.notesHead b { font-size: calc(20px * var(--ts, 1)); font-weight: 700; letter-spacing: -.01em; }
 .notesHead button {
   height: 28px;
   padding: 0 12px;
@@ -61,7 +61,7 @@
   background: rgba(255, 255, 255, .22);
   color: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   font-weight: 600;
   cursor: pointer;
 }
@@ -79,7 +79,7 @@
   -webkit-backdrop-filter: blur(28px) saturate(170%);
   backdrop-filter: blur(28px) saturate(170%);
   color: #1C1917;
-  text-align: left;
+  text-align: var(--start, left);
   font: inherit;
   cursor: pointer;
   animation: noteIn 420ms var(--ease-spring) both;
@@ -95,15 +95,15 @@
 .stacked::before, .stacked::after {
   content: "";
   position: absolute;
-  left: 12px;
-  right: 12px;
+  inset-inline-start: 12px;
+  inset-inline-end: 12px;
   top: 100%;
   height: 7px;
   border-radius: 0 0 16px 16px;
   background: rgba(246, 240, 234, .42);
   pointer-events: none;
 }
-.stacked::after { left: 24px; right: 24px; top: calc(100% + 7px); height: 6px; border-radius: 0 0 14px 14px; background: rgba(246, 240, 234, .26); }
+.stacked::after { inset-inline-start: 24px; inset-inline-end: 24px; top: calc(100% + 7px); height: 6px; border-radius: 0 0 14px 14px; background: rgba(246, 240, 234, .26); }
 .stacked[data-more="1"]::after { display: none; }
 
 .appIcon {
@@ -118,10 +118,10 @@
 }
 .noteText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .noteHead { display: flex; align-items: baseline; gap: 8px; }
-.noteHead b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.noteHead small { flex-shrink: 0; font-size: 13px; color: rgba(28, 25, 23, .55); }
-.noteBody { font-size: 15px; line-height: 1.3; letter-spacing: -.01em; }
-.noteMore { margin-top: 2px; font-size: 13px; color: rgba(28, 25, 23, .55); }
+.noteHead b { flex: 1; min-width: 0; font-size: calc(15px * var(--ts, 1)); font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.noteHead small { flex-shrink: 0; font-size: calc(13px * var(--ts, 1)); color: rgba(28, 25, 23, .55); }
+.noteBody { font-size: calc(15px * var(--ts, 1)); line-height: 1.3; letter-spacing: -.01em; }
+.noteMore { margin-top: 2px; font-size: calc(13px * var(--ts, 1)); color: rgba(28, 25, 23, .55); }
 
 .foot { width: 100%; display: flex; justify-content: space-between; padding: 0 30px 6px; }
 .round {
@@ -145,7 +145,7 @@
   background: none;
   color: rgba(255, 255, 255, .8);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   font-weight: 500;
   cursor: pointer;
 }

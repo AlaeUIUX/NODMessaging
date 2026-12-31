@@ -1,4 +1,4 @@
-import type { BillCard, Card, CardOp, PlanCard, PlanDay, PlanStop, ProjectCard, Task } from "./types";
+import type { BillCard, Card, CardOp, Message, PlanCard, PlanDay, PlanStop, ProjectCard, Task } from "./types";
 
 /**
  * Applies one change to a shared card. Every tab runs this on every op, in
@@ -79,18 +79,48 @@ function reducePlan(card: PlanCard, op: CardOp): PlanCard {
    Bills
 --------------------------------------------------------------------------- */
 
+/**
+ * Before the shares move, writes down what people had paid on bills from
+ * before payments were kept, so the difference can be worked out after.
+ */
+function withPayments(card: BillCard): BillCard {
+  const shares = billShares(card);
+  const missing = card.paid.filter((id) => id !== card.paidBy && (shares[id] ?? 0) > 0 && !card.payments?.some((p) => p.userId === id));
+  if (!missing.length) return card;
+  return { ...card, payments: [...(card.payments ?? []), ...missing.map((userId) => ({ userId, amount: shares[userId], at: 0 }))] };
+}
+
 function reduceBill(card: BillCard, op: CardOp): BillCard {
+  // Cancelled: nothing changes any more, whatever arrives late.
+  if (card.cancelledAt) return card;
   switch (op.kind) {
     case "bill.claim": {
       const had = card.claims[op.itemId] ?? [];
       if (had.includes(op.userId) === op.on) return card;
       const next = op.on ? [...had, op.userId] : had.filter((id) => id !== op.userId);
-      return { ...card, claims: { ...card.claims, [op.itemId]: next } };
+      return { ...withPayments(card), claims: { ...card.claims, [op.itemId]: next } };
     }
     case "bill.claimAll":
-      return { ...card, claims: Object.fromEntries(card.items.map((it) => [it.id, [...op.userIds]])) };
-    case "bill.pay":
-      return card.paid.includes(op.userId) ? card : { ...card, paid: [...card.paid, op.userId] };
+      return { ...withPayments(card), claims: Object.fromEntries(card.items.map((it) => [it.id, [...op.userIds]])) };
+    case "bill.pay": {
+      if (op.at !== undefined && card.payments?.some((p) => p.userId === op.userId && p.at === op.at)) return card;
+      const amount = op.amount ?? billOwed(card, op.userId);
+      const paid = card.paid.includes(op.userId) ? card.paid : [...card.paid, op.userId];
+      if (!amount) return paid === card.paid ? card : { ...card, paid };
+      const base = withPayments(card);
+      return { ...base, paid, payments: [...(base.payments ?? []), { userId: op.userId, amount, at: op.at ?? Date.now() }] };
+    }
+    case "bill.edit": {
+      // The newest edit wins; an older one arriving late is ignored.
+      if ((card.changedAt ?? 0) >= op.at) return card;
+      const claims = Object.fromEntries(op.items.filter((it) => card.claims[it.id]?.length).map((it) => [it.id, card.claims[it.id]]));
+      const total = op.items.reduce((n, it) => n + it.total, 0) + op.tax + op.tip;
+      return { ...withPayments(card), merchant: op.merchant, items: op.items, tax: op.tax, tip: op.tip, total, claims, changedAt: op.at };
+    }
+    case "bill.cancel":
+      return { ...card, cancelledAt: op.at };
+    case "bill.nudge":
+      return (card.nudgedAt ?? 0) >= op.at ? card : { ...card, nudgedAt: op.at };
     default:
       return card;
   }
@@ -125,6 +155,29 @@ export function billShares(card: BillCard): Record<string, number> {
     if (left > 0) left -= 1;
   }
   return out;
+}
+
+/** What someone has paid towards a bill, in cents. Older bills only say that they paid: that's their whole share. */
+export function billPaid(card: BillCard, userId: string): number {
+  const mine = card.payments?.filter((p) => p.userId === userId) ?? [];
+  if (mine.length) return mine.reduce((n, p) => n + p.amount, 0);
+  return card.paid.includes(userId) ? billShares(card)[userId] ?? 0 : 0;
+}
+
+/** Their share less what they've paid, in cents: above zero is still owed, below zero is due back to them. */
+export function billBalance(card: BillCard, userId: string): number {
+  if (card.cancelledAt || userId === card.paidBy) return 0;
+  return (billShares(card)[userId] ?? 0) - billPaid(card, userId);
+}
+
+/** Cents this person still owes whoever paid the bill (`card.paidBy`); 0 once it's cancelled. */
+export const billOwed = (card: BillCard, userId: string): number => Math.max(0, billBalance(card, userId));
+
+/** Cents this person still owes on a payment request (or invoice), to whoever sent it. In `card.currency`, euros when unset. */
+export function requestOwed(message: Message, userId: string): number {
+  const c = message.card;
+  if (c?.type !== "payment" || c.mode !== "request" || c.cancelledAt || message.deletedAt) return 0;
+  return c.from.includes(userId) && !c.paidBy.includes(userId) ? Math.round(c.amount * 100) : 0;
 }
 
 export const unclaimedItems = (card: BillCard) => card.items.filter((it) => !(card.claims[it.id]?.length));

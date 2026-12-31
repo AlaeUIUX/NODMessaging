@@ -100,6 +100,12 @@ export interface Block {
   unsent?: "waiting" | "failed";
   /** A copy of something shared with you: the share it came from (its token), so the share reads "In your Mind". */
   copiedFrom?: string;
+  /** Public on its own (see lib/chat/explore.ts): since when, the line people see with it, and the topics it shows under. */
+  public?: { at: number; description: string; topics?: string[] };
+  /** Saved from Explore: the public item it's a copy of. Not yours to make public again. */
+  savedFrom?: string;
+  /** Who sent it, for something kept out of a chat as a thing of its own (a save of the message itself has `ref`). */
+  sentBy?: { userId: string; chatId: string; at: number };
 }
 
 export interface Collection {
@@ -199,7 +205,7 @@ export const tagOf = (words: string) => words.trim().toLowerCase().replace(/^#/,
    Seeds — plain folders, filled the way a person would fill them
 --------------------------------------------------------------------------- */
 
-type Item = Omit<Block, "id" | "createdAt" | "tags"> & { tags?: string[] };
+type Item = Omit<Block, "id" | "createdAt" | "tags"> & { tags?: string[]; createdAt?: number };
 type SeedCollection = Omit<Collection, "id" | "items"> & { id: string; items: Item[] };
 
 /** `unassigned`: things saved without a place yet, waiting in Unassigned. */
@@ -210,7 +216,7 @@ function build(collections: SeedCollection[], current: string | null, unassigned
   const add = (it: Item) => {
     const id = `b${(++n).toString(36)}`;
     t -= 41 * 60_000;
-    blocks[id] = { ...it, tags: it.tags ?? [], id, createdAt: t };
+    blocks[id] = { ...it, tags: it.tags ?? [], id, createdAt: it.createdAt ?? t };
     return id;
   };
   const waiting = unassigned.length ? [{ ...unassignedCollection(), items: unassigned.map(add) }] : [];
@@ -242,6 +248,8 @@ const checklist = (title: string, steps: string[], tags?: string[]): Item => {
 };
 /** A reminder, `hours` from now. */
 const remind = (title: string, hours: number, tags?: string[]): Item => ({ kind: "reminder", title, at: Date.now() + hours * 3_600_000, done: false, tags });
+
+const SPERL_SENT = () => ({ userId: "reema", chatId: "reema", at: Date.now() - 7 * DAY });
 
 function alaeMind(): Mind {
   return build([
@@ -310,7 +318,8 @@ function alaeMind(): Mind {
         checklist("Packing, every time", ["[x] Adapter", "Rail card", "A book for the train", "Headphones"]),
         ...tagged("vienna-weekend", [
           { kind: "date", title: "Train to Vienna", at: Date.now() + 18 * DAY },
-          { kind: "link", title: "Café Sperl", source: "cafesperl.at", url: "https://cafesperl.at" },
+          // Reema sent it a week ago: "What was that café Reema sent?" finds it.
+          { kind: "link", title: "Café Sperl", source: "cafesperl.at", url: "https://cafesperl.at", createdAt: Date.now() - 7 * DAY, sentBy: SPERL_SENT() },
           { kind: "note", title: "To try", body: "Sachertorte, the Naschmarkt on Saturday morning, a Heuriger in Grinzing." },
         ]),
       ],
@@ -503,6 +512,10 @@ function load(fresh = false): Record<string, Mind> {
     if (v === 3 || v === 4) cache![id] = flatten(m as unknown as LegacyMind);
     else if (v === 5) cache![id] = unvault(m as unknown as V5Mind);
   }
+  // Minds kept from before items knew who sent them: the seeded café learns it came from Reema. Nothing else changes.
+  const mine = cache!.me as Mind | undefined;
+  const sperl = mine?.version === 6 ? Object.values(mine.blocks ?? {}).find((b) => b.kind === "link" && b.url === "https://cafesperl.at" && b.title === "Café Sperl" && !b.sentBy && !b.savedFrom) : undefined;
+  if (mine && sperl) cache!.me = { ...mine, blocks: { ...mine.blocks, [sperl.id]: { ...sperl, sentBy: { ...SPERL_SENT(), at: sperl.createdAt } } } };
   return cache!;
 }
 
@@ -608,6 +621,8 @@ export function changeOf(before: Mind, next: Mind): MindChange {
     const own = (x: Collection) => ({ ...x, items: undefined, view: undefined, sharing: undefined, published: undefined });
     if (!same(own(old), own(c))) found ??= "edit";
   }
+  // One thing made public (or taken down, or its line changed).
+  if (Object.keys(next.blocks).some((id) => !phoneOnly(id) && before.blocks[id] !== next.blocks[id] && !same(before.blocks[id].public, next.blocks[id].public))) return "publish";
   if (found === "publish") return found;
   // Where things are, leaving out what's only on this phone.
   const places = (m: Mind) => m.collections.map((c) => `${c.id}:${c.items.filter((x) => !phoneOnly(x)).join(",")}`).filter((s) => !s.endsWith(":")).join("|");
@@ -839,7 +854,7 @@ export function commitShareDraft(owner: string, collectionId: string, editor: st
     const elsewhere = new Set(m.collections.filter((c) => c.id !== collectionId).flatMap((c) => collectionItems(m, c).map((b) => b.id)));
     const keep = (ids: string[]) => ids.filter((id) => !elsewhere.has(id));
     saved.forEach((b) => {
-      if (!elsewhere.has(b.id)) blocks[b.id] = { ...b, sharing: m.blocks[b.id]?.sharing };
+      if (!elsewhere.has(b.id)) blocks[b.id] = { ...b, sharing: m.blocks[b.id]?.sharing, public: m.blocks[b.id]?.public };
     });
     const col: Collection = {
       ...edited,

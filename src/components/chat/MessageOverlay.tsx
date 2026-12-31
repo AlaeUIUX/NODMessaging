@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSay } from "@/lib/chat/words";
+import { flow } from "@/lib/chat/layout";
 import { isPinned } from "@/lib/chat/pins";
 import type { Message } from "@/lib/chat/types";
-import { IconBookmark, IconCopy, IconEdit, IconPin, IconPlus, IconReply, IconTask, IconTrash } from "./Icons";
+import {
+  IconBack, IconBookmark, IconCopy, IconEdit, IconFlag, IconForward, IconLater, IconMore, IconPin, IconPlus, IconReply, IconSelect,
+  IconTask, IconTrash,
+} from "./Icons";
 import { BubbleBody, bubbleClass, haptic, type BubblePos } from "./MessageRow";
 import { Emoji } from "@/lib/chat/emoji";
 import { reducedMotion, useDialog } from "./ui";
@@ -27,7 +32,7 @@ const CLOSE_MS = 220;
 const DISMISS_COOLDOWN_MS = 500;
 const FLY_MS = 340;
 
-type Action = { id: string; label: string; icon: React.ReactNode; danger?: boolean; run: () => void };
+type Action = { id: string; label: string; icon: React.ReactNode; danger?: boolean; /** Changes the menu instead of closing it. */ stay?: boolean; run: () => void };
 
 interface Props {
   message: Message;
@@ -46,6 +51,14 @@ interface Props {
   onSave: () => void;
   onTask: () => void;
   onDelete: () => void;
+  onForward: () => void;
+  /** Choosing several messages, starting with this one. */
+  onSelect: () => void;
+  /** "Remind me about this": only you know. */
+  onRemind: () => void;
+  onReport?: () => void;
+  /** What a card can do (edit it, cancel it, snooze it): from CardActions. */
+  cardActions?: Action[];
   onClose: () => void;
 }
 
@@ -53,8 +66,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 export default function MessageOverlay({
   message, isMine, pos, rect, bounds, armed, meId,
-  onReact, onReply, onCopy, onEdit, onPin, onSave, onTask, onDelete, onClose,
+  onReact, onReply, onCopy, onEdit, onPin, onSave, onTask, onDelete, onForward, onSelect, onRemind, onReport, cardActions = [], onClose,
 }: Props) {
+  // Two short pages instead of one long menu: what people reach for most, then the rest.
+  const [more, setMore] = useState(false);
+  const say = useSay();
   const [closing, setClosing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hoverEmoji, setHoverEmoji] = useState<number | null>(null);
@@ -77,14 +93,24 @@ export default function MessageOverlay({
 
   const mine = new Set(message.reactions.filter((r) => r.userIds.includes(meId)).map((r) => r.emoji));
 
-  const actions: (Action | "sep")[] = [
+  const actions: (Action | "sep")[] = more ? [
+    { id: "back", label: "Back", icon: <IconBack />, stay: true, run: () => setMore(false) },
+    "sep",
+    { id: "remind", label: "Remind me about this", icon: <IconLater />, run: onRemind },
+    ...(message.card?.type !== "project" ? [{ id: "task", label: "Make a task", icon: <IconTask />, run: onTask }] : []),
+    ...(onPin ? [{ id: "pin", label: isPinned(message) ? "Unpin" : "Pin", icon: <IconPin />, run: onPin }] : []),
+    { id: "select", label: "Select", icon: <IconSelect />, run: onSelect },
+    ...(onReport ? ["sep" as const, { id: "report", label: "Report", icon: <IconFlag />, danger: true, run: onReport }] : []),
+  ] : [
     { id: "reply", label: "Reply", icon: <IconReply />, run: onReply },
+    { id: "forward", label: "Forward", icon: <IconForward />, run: onForward },
     ...(message.kind === "text" && message.body ? [{ id: "copy", label: "Copy", icon: <IconCopy />, run: onCopy }] : []),
     ...(isMine && message.kind === "text" ? [{ id: "edit", label: "Edit", icon: <IconEdit />, run: onEdit }] : []),
-    ...(onPin ? [{ id: "pin", label: isPinned(message) ? "Unpin" : "Pin", icon: <IconPin />, run: onPin }] : []),
     { id: "save", label: "Save to Mind", icon: <IconBookmark />, run: onSave },
-    ...(message.card?.type !== "project" ? [{ id: "task", label: "Make a task", icon: <IconTask />, run: onTask }] : []),
-    ...(isMine ? ["sep" as const, { id: "delete", label: "Delete", icon: <IconTrash />, danger: true, run: onDelete }] : []),
+    ...(cardActions.length ? ["sep" as const, ...cardActions] : []),
+    "sep",
+    { id: "more", label: "More", icon: <IconMore />, stay: true, run: () => setMore(true) },
+    { id: "delete", label: "Delete", icon: <IconTrash />, danger: true, run: onDelete },
   ];
   const itemCount = actions.filter((a) => a !== "sep").length;
   const sepCount = actions.length - itemCount;
@@ -98,9 +124,11 @@ export default function MessageOverlay({
   const top = clamp(rect.top, minTop, Math.max(minTop, maxBottom - h));
   const fromY = rect.top - top;
 
-  const pillLeft = clamp(isMine ? rect.left + rect.width - PILL_W : rect.left, 8, bounds.width - PILL_W - 8);
+  // Your own sit at the end of the line: the right, or the left in Arabic.
+  const atRight = isMine === (flow() === 1);
+  const pillLeft = clamp(atRight ? rect.left + rect.width - PILL_W : rect.left, 8, bounds.width - PILL_W - 8);
   const panelW = expanded ? GRID_W : MENU_W;
-  const menuLeft = clamp(isMine ? rect.left + rect.width - panelW : rect.left, 8, bounds.width - panelW - 8);
+  const menuLeft = clamp(atRight ? rect.left + rect.width - panelW : rect.left, 8, bounds.width - panelW - 8);
 
   const close = (after?: () => void, unmountAfter = CLOSE_MS) => {
     if (done.current) return;
@@ -129,7 +157,7 @@ export default function MessageOverlay({
   // The flyer lands where the badge will appear once the bubble settles home.
   useEffect(() => {
     if (!flyer || !flyerRef.current) return;
-    const tx = (isMine ? rect.left + rect.width - 25 : rect.left + 25) - flyer.x;
+    const tx = (atRight ? rect.left + rect.width - 25 : rect.left + 25) - flyer.x;
     const ty = rect.top + rect.height + 5 - flyer.y;
     flyerRef.current.animate(
       [
@@ -219,10 +247,10 @@ export default function MessageOverlay({
       <div
         data-quick-bar
         className={`${styles.reactBar} ${styles.glassStrong}`}
-        style={{ top: top - GAP - PILL_H, left: pillLeft, transformOrigin: isMine ? "bottom right" : "bottom left" }}
+        style={{ top: top - GAP - PILL_H, left: pillLeft, transformOrigin: atRight ? "bottom right" : "bottom left" }}
       >
         {QUICK.map((emoji, i) => (
-          <button
+          <button aria-pressed={mine.has(emoji)}
             key={emoji}
             className={styles.emojiBtn}
             style={{ ["--i" as string]: i }}
@@ -253,7 +281,7 @@ export default function MessageOverlay({
           style={{ top: top + h * 1.03 + GAP, left: menuLeft, width: GRID_W }}
         >
           {MORE.map((emoji, i) => (
-            <button
+            <button aria-pressed={mine.has(emoji)}
               key={emoji}
               className={styles.emojiBtn}
               style={{ ["--i" as string]: i % 7 }}
@@ -270,7 +298,7 @@ export default function MessageOverlay({
         <div
           className={`${styles.menu} ${isMine ? styles.menuMine : styles.menuTheirs} ${styles.glassStrong}`}
           style={{ top: top + h * 1.03 + GAP, left: menuLeft }}
-          role="menu"
+          role="menu" aria-label="What you can do with this message"
         >
           {actions.map((a, i) =>
             a === "sep" ? (
@@ -283,9 +311,9 @@ export default function MessageOverlay({
                 data-action={a.id}
                 data-hover={hoverAction === a.id}
                 className={`${styles.menuItem} ${a.danger ? styles.danger : ""}`}
-                onClick={() => close(a.run)}
+                onClick={() => (a.stay ? a.run() : close(a.run))}
               >
-                {a.label}
+                {say(a.label)}
                 {a.icon}
               </button>
             ),

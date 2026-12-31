@@ -18,16 +18,16 @@
   animation: contactIn var(--t-slow) var(--ease-out) both;
 }
 .page.leaving { animation: contactOut var(--t-mid) var(--ease-out) both; pointer-events: none; }
-@keyframes contactIn { from { transform: translateX(100%); } to { transform: none; } }
-@keyframes contactOut { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes contactIn { from { transform: translateX(calc(100% * var(--flow, 1))); } to { transform: none; } }
+@keyframes contactOut { from { transform: none; } to { transform: translateX(calc(100% * var(--flow, 1))); } }
 
 /* ---- top bar: back button, and the name once the big one scrolls away ---- */
 
 .top {
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   z-index: 3;
   height: var(--bar-h);
   padding: var(--inset-top) 14px 0;
@@ -143,7 +143,7 @@
   position: absolute;
   top: 3px;
   bottom: 3px;
-  left: 3px;
+  inset-inline-start: 3px;
   width: calc((100% - 6px) / var(--n));
   border-radius: var(--r-xs);
   background: var(--lens-bg);
@@ -190,7 +190,7 @@
   flex: 1;
   min-width: 0;
   height: 40px;
-  padding: 0 8px 0 12px;
+  padding-block: 0; padding-inline: 12px 8px;
   border-radius: var(--r-sm);
   display: flex;
   align-items: center;
@@ -206,7 +206,7 @@
   background: none;
   outline: none;
   font: var(--t-callout);
-  font-size: 16px;
+  font-size: calc(16px * var(--ts, 1));
   color: var(--ink);
 }
 .searchField input::placeholder { color: var(--ink-3); }
@@ -256,7 +256,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 12px 4px 4px;
+  padding-block: 4px; padding-inline: 4px 12px;
 }
 .liveMain {
   flex: 1;
@@ -264,13 +264,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 4px 10px 10px;
+  padding-block: 10px; padding-inline: 10px 4px;
   border: none;
   border-radius: var(--r-md);
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -416,8 +416,8 @@
   content: "";
   position: absolute;
   top: 0;
-  left: 66px;
-  right: 0;
+  inset-inline-start: 66px;
+  inset-inline-end: 0;
   height: 1px;
   background: var(--line);
 }
@@ -433,12 +433,12 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 14px 12px 18px;
+  padding-block: 12px; padding-inline: 18px 14px;
   border: none;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
   transition: background var(--t-fast);
 }

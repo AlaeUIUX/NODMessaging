@@ -2,22 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { initials } from "@/lib/chat/avatar";
+import { eventPhase } from "@/lib/chat/open";
+import { money, requestOwed } from "@/lib/chat/ops";
 import { useChat, userById } from "@/lib/chat/store";
 import type { Card, Message, Rsvp } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import { SketchCard, TicTacToeCard, WheelCard } from "./Artifacts";
 import { BillCardView } from "./Bill";
+import { CardMore, RINGS_FOR, snooze, snoozeChoices } from "./CardActions";
+import { CancelledTag, CardNotes, clock, dayClock, markPaid, nudge, NudgeFoot } from "./CardBits";
 import { PlanCardView } from "./Plans";
 import { ProjectCardView } from "./Project";
 import { ConfirmPay } from "./CardBuilders";
 import { InvoiceCardView } from "./Invoice";
-import { IconBell, IconCheck, IconChecklist, IconLock, IconMoneyReceive, IconPlus, IconPoll } from "./Icons";
+import { IconBell, IconCheck, IconChecklist, IconClock, IconLock, IconMoneyReceive, IconPlus, IconPoll } from "./Icons";
 import MiniMap from "./MiniMap";
 import { MindShareCard } from "./Share";
 import { SwipeLine } from "./SwipeLine";
 import { OpRefCard } from "./operation/OpCards";
 import { getPermission, relative, Sheet, Toggle, uid, useChatUi, useNow } from "./ui";
 import styles from "./chat.module.css";
+import a from "./cardactions.module.css";
 
 type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
 
@@ -26,8 +31,8 @@ interface Props {
   interactive: boolean;
 }
 
-const euro = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
-const clock = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+/** A payment's amount (whole units), in its own currency. */
+const paymentText = (card: Of<"payment">) => money(Math.round(card.amount * 100), card.currency);
 
 function Faces({ ids, size = 18 }: { ids: string[]; size?: number }) {
   if (!ids.length) return null;
@@ -55,7 +60,7 @@ export default function CardView({ message, interactive }: Props) {
     case "tictactoe": return <TicTacToeCard message={message} card={card} interactive={interactive} />;
     case "wheel": return <WheelCard message={message} card={card} interactive={interactive} />;
     case "plan": return <PlanCardView message={message} card={card} interactive={interactive} />;
-    case "bill": return <BillCardView message={message} card={card} interactive={interactive} />;
+    case "bill": return <BillCardView message={message} card={card} interactive={interactive} more={interactive && <CardMore message={message} />} />;
     case "project": return <ProjectCardView message={message} card={card} interactive={interactive} />;
     case "mind": return <MindShareCard message={message} card={card} interactive={interactive} />;
     case "opRef": return <OpRefCard message={message} card={card} interactive={interactive} />;
@@ -99,7 +104,7 @@ function PollCard({ message, card, interactive }: { message: Message; card: Of<"
         {card.anonymous && <span>Anonymous</span>}
       </p>
       <h4 className={styles.cardTitle}>{card.question}</h4>
-      <div className={styles.pollOptions} role={card.multiple ? "group" : "radiogroup"}>
+      <div className={styles.pollOptions} aria-label={card.question} role={card.multiple ? "group" : "radiogroup"}>
         {card.options.map((o) => {
           const pct = total ? Math.round((o.votes.length / total) * 100) : 0;
           const picked = o.votes.includes(me);
@@ -294,8 +299,10 @@ function ChecklistCard({ message, card, interactive }: { message: Message; card:
         {interactive && isOwner && card.requests.length > 0 && (
           <em className={styles.requestCount}>{card.requests.length} asking for access</em>
         )}
+        {interactive && <CardMore message={message} />}
       </p>
       <h4 className={styles.cardTitle}>{card.title}</h4>
+      <CardNotes repeat={card.repeat} at={card.nextAt} />
       <div className={styles.progress}><span style={{ width: `${card.items.length ? (done / card.items.length) * 100 : 0}%` }} /></div>
       {card.items.length === 0 && (
         <p className={styles.checkEmpty}>{interactive && canEdit ? "Nothing left on the list. Add what’s next below." : "Nothing on the list yet."}</p>
@@ -367,7 +374,7 @@ function ChecklistCard({ message, card, interactive }: { message: Message; card:
 --------------------------------------------------------------------------- */
 
 function ReminderCard({ message, card, interactive }: { message: Message; card: Of<"reminder">; interactive: boolean }) {
-  const { me } = useChat();
+  const { me, updateCard } = useChat();
   const now = useNow(1000);
   const ui = useChatUi();
   const [perm, setPerm] = useState(() => getPermission("notifications"));
@@ -376,6 +383,8 @@ function ReminderCard({ message, card, interactive }: { message: Message; card: 
   const mine = message.authorId === me;
   const forMe = card.audience === "everyone" || mine;
   const who = card.audience === "everyone" ? "Everyone here" : mine ? "Only you" : `Only ${author.name}`;
+  // Just rung: snooze is right there. Later on it's in the menu.
+  const ringing = interactive && forMe && fired && now - (card.firedAt ?? card.at) < RINGS_FOR;
   // One quiet offer, only to the people it rings for, only while it's still to come, and
   // only when it can be answered here (a browser that said no is changed in Settings, not on a card).
   const offer = interactive && forMe && !fired && perm === "prompt";
@@ -384,16 +393,36 @@ function ReminderCard({ message, card, interactive }: { message: Message; card: 
     setPerm(ok ? "granted" : "denied");
     if (ok) ui.toast(`You’ll get a notification at ${clock(card.at)}`);
   };
+  if (card.cancelledAt) {
+    return (
+      <div className={`${styles.card} ${a.cancelled}`}>
+        <p className={styles.cardKicker}><span><IconBell size={14} /> Reminder</span><CancelledTag /></p>
+        <h4 className={styles.cardTitle}>{card.text}</h4>
+      </div>
+    );
+  }
   return (
-    <div className={`${styles.card} ${fired ? styles.cardDim : ""}`}>
+    <div className={`${styles.card} ${fired && !ringing ? styles.cardDim : ""}`}>
       <p className={styles.cardKicker}>
         <span><i className={`${styles.kickerIcon} ${!fired ? styles.bellLive : ""}`}><IconBell size={14} /></i> Reminder</span>
         <span>{who}</span>
+        {interactive && <CardMore message={message} />}
       </p>
       <h4 className={styles.cardTitle}>{card.text}</h4>
       <p className={styles.reminderWhen}>
-        {fired ? `Rang at ${clock(card.firedAt ?? card.at)}` : `${clock(card.at)} · in ${relative(card.at - now)}`}
+        {fired ? `Rang at ${clock(card.firedAt ?? card.at)}` : `${dayClock(card.at)} · in ${relative(card.at - now)}`}
       </p>
+      <CardNotes repeat={card.repeat} at={card.seriesAt ?? card.at}>
+        {!fired && card.snoozedBy && <span>Snoozed by {card.snoozedBy === me ? "you" : userById(card.snoozedBy).name}</span>}
+      </CardNotes>
+      {ringing && (
+        <div className={a.snooze}>
+          <small>{card.audience === "everyone" ? "Snooze for everyone" : "Snooze"}</small>
+          {snoozeChoices(now).map((s) => (
+            <button key={s.id} className={styles.pillBtn} onClick={() => snooze(message, snoozeChoices().find((x) => x.id === s.id)!.at, me, { updateCard, toast: ui.toast })}>{s.label}</button>
+          ))}
+        </div>
+      )}
       {offer && (
         <div className={styles.cardFoot}>
           <button className={`${styles.cardLink} ${styles.cardLinkStart}`} onClick={allow}>Notify me too</button>
@@ -464,6 +493,10 @@ function downloadIcs(card: Of<"event">) {
 
 function EventCard({ message, card, interactive }: { message: Message; card: Of<"event">; interactive: boolean }) {
   const { me, updateCard } = useChat();
+  const now = useNow(15_000);
+  const off = !!card.cancelledAt;
+  const phase = eventPhase(card, now);
+  const over = phase === "over";
   const d = new Date(card.startsAt);
   const counts = (r: Rsvp) => Object.entries(card.rsvps).filter(([, v]) => v === r).map(([k]) => k);
   const choices: { id: Rsvp; label: string }[] = [
@@ -471,8 +504,9 @@ function EventCard({ message, card, interactive }: { message: Message; card: Of<
     { id: "maybe", label: "Maybe" },
     { id: "no", label: "Can’t" },
   ];
+  const going = counts("going").length;
   return (
-    <div className={styles.card}>
+    <div className={`${styles.card} ${off ? a.cancelled : over ? styles.cardDim : ""}`}>
       <div className={styles.eventHead}>
         <span className={styles.dateTile}>
           <small>{d.toLocaleDateString(undefined, { month: "short" })}</small>
@@ -482,8 +516,13 @@ function EventCard({ message, card, interactive }: { message: Message; card: Of<
           <h4 className={styles.cardTitle}>{card.title}</h4>
           <p className={styles.cardSub}>{d.toLocaleDateString(undefined, { weekday: "long" })} · {clock(card.startsAt)} · {card.place}</p>
         </div>
+        {interactive && <CardMore message={message} />}
       </div>
-      <div className={styles.rsvp}>
+      <CardNotes repeat={off ? undefined : card.repeat} at={card.startsAt} changedAt={off ? undefined : card.changedAt}>
+        {off ? <CancelledTag /> : phase === "now" ? <span><IconClock size={13} />On now</span> : null}
+      </CardNotes>
+      {/* Called off, or over: the answers close and only what came of it is left. */}
+      {!off && !over && <div className={styles.rsvp}>
         {choices.map((c) => {
           const who = counts(c.id);
           const on = card.rsvps[me] === c.id;
@@ -491,9 +530,10 @@ function EventCard({ message, card, interactive }: { message: Message; card: Of<
             <button
               key={c.id}
               className={on ? styles.rsvpOn : undefined}
+              aria-pressed={on}
               disabled={!interactive}
               onClick={() => updateCard(message, (x) => {
-                if (x.type !== "event") return x;
+                if (x.type !== "event" || x.cancelledAt || eventPhase(x) === "over") return x;
                 const rsvps = { ...x.rsvps };
                 if (rsvps[me] === c.id) delete rsvps[me]; else rsvps[me] = c.id;
                 return { ...x, rsvps };
@@ -503,14 +543,16 @@ function EventCard({ message, card, interactive }: { message: Message; card: Of<
             </button>
           );
         })}
-      </div>
-      <div className={styles.cardFoot}>
-        <Faces ids={counts("going")} />
-        <span>{counts("going").length ? `${counts("going").length} going` : "No answers yet"}</span>
-        {interactive && (
-          <button className={styles.cardLink} onClick={() => downloadIcs(card)}>Add to calendar</button>
-        )}
-      </div>
+      </div>}
+      {!off && (
+        <div className={styles.cardFoot}>
+          <Faces ids={counts("going")} />
+          <span>{over ? `Over${going ? ` · ${going} said yes` : ""}` : going ? `${going} going` : "No answers yet"}</span>
+          {interactive && !over && (
+            <button className={styles.cardLink} onClick={() => downloadIcs(card)}>Add to calendar</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -519,8 +561,51 @@ function EventCard({ message, card, interactive }: { message: Message; card: Of<
    Payment — requests track who paid; paying needs a confirmation
 --------------------------------------------------------------------------- */
 
+/** "2 bills and 1 request": what a payment from Settle up covered. */
+function settledText({ bills, requests }: { bills: number; requests: number }) {
+  const some = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : "");
+  return [some(bills, "bill"), some(requests, "request")].filter(Boolean).join(" and ");
+}
+
+/**
+ * Pay a request. Reads the card live, so an amount that changes, or a request
+ * that's called off, while Face ID is still scanning is never paid by mistake.
+ */
+function PayRequestSheet({ message }: { message: Message }) {
+  const { state, me, updateCard } = useChat();
+  const ui = useChatUi();
+  const cancelled = useRef(false);
+  const [opened] = useState(message.card);
+  const live = state.data.messages[message.chatId]?.find((m) => m.id === message.id) ?? message;
+  const card = live.card;
+  if (card?.type !== "payment" || opened?.type !== "payment") return null;
+  const author = userById(message.authorId);
+  const owed = requestOwed(live, me);
+  const changed = card.amount !== opened.amount || card.currency !== opened.currency;
+  const amount = paymentText(card);
+  return (
+    <Sheet title="Pay request" onClose={ui.closeSheet} onClosing={() => { cancelled.current = true; }}>
+      <div className={styles.accessSheet}>
+        <b className={styles.payAmount}>{amount}</b>
+        <p>To {author.fullName}{card.note ? ` · ${card.note}` : ""}</p>
+        {owed > 0 && !changed ? (
+          <ConfirmPay amount={amount} onDone={() => {
+            if (cancelled.current) return;
+            updateCard(message, (c) => (c.type === "payment" && !c.cancelledAt && !c.paidBy.includes(me) ? { ...c, paidBy: [...c.paidBy, me] } : c));
+            ui.closeSheet();
+            ui.toast(`Paid ${amount} to ${author.name}`);
+          }} />
+        ) : (
+          <p role="status">{card.cancelledAt ? `${author.name} cancelled this request. Nothing was paid.` : owed ? `${author.name} changed this request. Nothing was paid. Close this to see the new amount.` : "There’s nothing left to pay."}</p>
+        )}
+        <p className={styles.demoNote}>Demo payments. No real money moves.</p>
+      </div>
+    </Sheet>
+  );
+}
+
 function PaymentCard({ message, card, interactive }: { message: Message; card: Of<"payment">; interactive: boolean }) {
-  const { me, updateCard } = useChat();
+  const { me, updateCard, cardOp } = useChat();
   const ui = useChatUi();
   const author = userById(message.authorId);
   const isAuthor = message.authorId === me;
@@ -532,36 +617,37 @@ function PaymentCard({ message, card, interactive }: { message: Message; card: O
         <span className={styles.paySent}><IconCheck size={16} /></span>
         <div>
           <p className={styles.cardSub}>{isAuthor ? `You sent ${to.name}` : `${author.name} sent ${card.from[0] === me ? "you" : to.name}`}</p>
-          <b className={styles.payAmount}>{euro(card.amount)}</b>
+          <b className={styles.payAmount}>{paymentText(card)}</b>
           {card.note && <p className={styles.cardSub}>{card.note}</p>}
+          {card.settles && card.settles.bills + card.settles.requests > 0 && <p className={styles.cardSub}>Settles {settledText(card.settles)}</p>}
         </div>
       </div>
     );
   }
 
-  if (card.invoice) return <InvoiceCardView message={message} card={card} invoice={card.invoice} interactive={interactive} />;
+  if (card.invoice) return <InvoiceCardView message={message} card={card} invoice={card.invoice} interactive={interactive} more={interactive && <CardMore message={message} />} />;
 
-  const owes = card.from.includes(me) && !card.paidBy.includes(me);
-  const pay = () => ui.openSheet(
-    <Sheet title="Pay request" onClose={ui.closeSheet}>
-      <div className={styles.accessSheet}>
-        <b className={styles.payAmount}>{euro(card.amount)}</b>
-        <p>To {author.fullName}{card.note ? ` · ${card.note}` : ""}</p>
-        <ConfirmPay amount={euro(card.amount)} onDone={() => {
-          updateCard(message, (c) => (c.type === "payment" && !c.paidBy.includes(me) ? { ...c, paidBy: [...c.paidBy, me] } : c));
-          ui.closeSheet();
-          ui.toast(`Paid ${euro(card.amount)} to ${author.name}`);
-        }} />
-        <p className={styles.demoNote}>Demo payments. No real money moves.</p>
+  if (card.cancelledAt) {
+    return (
+      <div className={`${styles.card} ${a.cancelled}`}>
+        <p className={styles.cardKicker}><span><IconMoneyReceive size={14} /> Request</span><CancelledTag /></p>
+        <b className={`${styles.payAmount} ${a.struck}`}>{paymentText(card)}</b>
+        {card.note && <p className={styles.cardSub}>{card.note}</p>}
+        {card.paidBy.length > 0 && <p className={styles.cardSub}>{card.paidBy.length} of {card.from.length} had paid</p>}
       </div>
-    </Sheet>,
-  );
+    );
+  }
+
+  const owes = requestOwed(message, me) > 0;
+  const left = card.from.length - card.paidBy.length;
+  const does = { updateCard, cardOp, toast: ui.toast };
 
   return (
     <div className={styles.card}>
-      <p className={styles.cardKicker}><span><IconMoneyReceive size={14} /> Request</span><span>{card.paidBy.length} of {card.from.length} paid</span></p>
-      <b className={styles.payAmount}>{euro(card.amount)}</b>
+      <p className={styles.cardKicker}><span><IconMoneyReceive size={14} /> Request</span><span>{card.paidBy.length} of {card.from.length} paid</span>{interactive && <CardMore message={message} />}</p>
+      <b className={styles.payAmount}>{paymentText(card)}</b>
       {card.note && <p className={styles.cardSub}>{card.note}</p>}
+      <CardNotes repeat={card.repeat} at={card.nextAt} changedAt={card.changedAt} />
       <ul className={styles.payList}>
         {card.from.map((id) => {
           const u = userById(id);
@@ -570,13 +656,16 @@ function PaymentCard({ message, card, interactive }: { message: Message; card: O
             <li key={id}>
               <Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={22} shape="circle" />
               <span>{id === me ? "You" : u.name}</span>
-              <em className={paid ? styles.paidTag : undefined}>{paid ? "Paid" : "Pending"}</em>
+              {isAuthor && interactive && !paid
+                ? <button className={a.rowBtn} onClick={() => markPaid(message, id, does)} aria-label={`Mark ${u.name} as paid`}>Mark paid</button>
+                : <em className={paid ? styles.paidTag : undefined}>{paid ? "Paid" : "Pending"}</em>}
             </li>
           );
         })}
       </ul>
-      {interactive && owes && <button className={styles.primaryWide} onClick={pay}>Pay {euro(card.amount)}</button>}
-      {isAuthor && card.paidBy.length === card.from.length && <p className={styles.cardSub}><IconCheck size={14} /> Everyone has paid</p>}
+      {interactive && owes && <button className={styles.primaryWide} onClick={() => ui.openSheet(<PayRequestSheet message={message} />)}>Pay {paymentText(card)}</button>}
+      {interactive && left > 0 && <NudgeFoot message={message} mine={isAuthor} owes={owes} left={isAuthor ? `${left} still to pay` : ""} onNudge={() => nudge(message, does)} />}
+      {isAuthor && left === 0 && <p className={styles.cardSub}><IconCheck size={14} /> Everyone has paid</p>}
     </div>
   );
 }

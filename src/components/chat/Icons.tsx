@@ -7,16 +7,17 @@ import * as T from "@tabler/icons-react";
  */
 type P = { size?: number; strokeWidth?: number };
 
-const make = (Tabler: typeof T.IconBell, defaultStroke = 1.5) => {
+/** `turns`: an arrow that points along the reading direction, so it turns around in Arabic. */
+const make = (Tabler: typeof T.IconBell, defaultStroke = 1.5, turns = false) => {
   function Icon({ size = 20, strokeWidth = defaultStroke }: P) {
-    return <Tabler size={size} stroke={strokeWidth} color="currentColor" aria-hidden="true" />;
+    return <Tabler size={size} stroke={strokeWidth} color="currentColor" aria-hidden="true" data-turns={turns || undefined} />;
   }
   return Icon;
 };
 
-export const IconBack = make(T.IconChevronLeft, 1.75);
-export const IconChevron = make(T.IconChevronRight, 1.75);
-export const IconReply = make(T.IconArrowBackUp);
+export const IconBack = make(T.IconChevronLeft, 1.75, true);
+export const IconChevron = make(T.IconChevronRight, 1.75, true);
+export const IconReply = make(T.IconArrowBackUp, 1.5, true);
 export const IconCopy = make(T.IconCopy);
 export const IconPin = make(T.IconPin);
 export const IconEdit = make(T.IconPencil);
@@ -31,6 +32,11 @@ export const IconLock = make(T.IconLock);
 export const IconBolt = make(T.IconBolt);
 export const IconCloud = make(T.IconCloud);
 export const IconBellOff = make(T.IconBellOff);
+export const IconBellPlus = make(T.IconBellPlus);
+export const IconBellSnooze = make(T.IconBellZ);
+export const IconCancel = make(T.IconCircleX);
+export const IconRepeat = make(T.IconRepeat);
+export const IconRepeatOff = make(T.IconRepeatOff);
 export const IconPhone = make(T.IconPhone);
 export const IconSmile = make(T.IconMoodSmile);
 export const IconCheck = make(T.IconCheck, 2);
@@ -43,7 +49,7 @@ export const IconCode = make(T.IconCode);
 export const IconAt = make(T.IconAt);
 export const IconSun = make(T.IconSun);
 export const IconMoon = make(T.IconMoon);
-export const IconArrowRight = make(T.IconArrowRight);
+export const IconArrowRight = make(T.IconArrowRight, 1.5, true);
 export const IconPoll = make(T.IconChartBar);
 export const IconChecklist = make(T.IconListCheck);
 export const IconBell = make(T.IconBell);
@@ -94,6 +100,7 @@ export const IconMail = make(T.IconMail);
 export const IconWhatsapp = make(T.IconBrandWhatsapp);
 export const IconQr = make(T.IconQrcode);
 export const IconSettings = make(T.IconSettings);
+export const IconHash = make(T.IconHash);
 export const IconLogout = make(T.IconLogout);
 export const IconUserAdd = make(T.IconUserPlus);
 export const IconGlobe = make(T.IconWorld);
@@ -134,6 +141,17 @@ export const IconMarkUnread = make(T.IconMessageCircleExclamation);
 export const IconMarkRead = make(T.IconMessageCircleCheck);
 export const IconCheckCircle = make(T.IconCircleCheck);
 export const IconPackage = make(T.IconPackage);
+export const IconDictate = make(T.IconTextRecognition);
+export const IconBlock = make(T.IconBan);
+export const IconForward = make(T.IconArrowForwardUp, 1.5, true);
+export const IconSelect = make(T.IconCircleCheck);
+export const IconSticker = make(T.IconSticker2);
+export const IconGif = make(T.IconGif);
+export const IconPlayFilled = make(T.IconPlayerPlayFilled);
+export const IconLockUp = make(T.IconLock, 1.75);
+export const IconLater = make(T.IconClockPlus);
+export const IconSpeaker = make(T.IconVolume);
+export const IconSuitcase = make(T.IconLuggage);
 
 /** Tabler has no walkie-talkie; this one is drawn on the same 24px grid and line. */
 export function IconWalkie({ size = 20, strokeWidth = 1.5 }: P) {

@@ -1,0 +1,130 @@
+/* Trip mode: a chat's plan as a page. The page, its bar and its tabs are the contact page's (contact.module.css), the stops the plan card's (plans.module.css). */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 20px 18px;
+  text-align: center;
+}
+.name {
+  margin: 0;
+  max-width: 100%;
+  font: var(--t-title1);
+  font-weight: var(--w-emph);
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.dates { margin: 4px 0 0; font: var(--t-subhead); color: var(--ink-2); }
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  margin: 14px 0 0;
+  padding-inline: 14px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font: var(--t-subhead);
+  font-weight: var(--w-emph);
+  font-variant-numeric: tabular-nums;
+}
+.countOn { background: var(--accent-soft); color: var(--accent-ink); }
+.count i { width: 7px; height: 7px; border-radius: var(--r-pill); background: currentColor; }
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  margin-top: 14px;
+  font: var(--t-footnote);
+  color: var(--ink-3);
+}
+.faces { display: inline-flex; align-items: center; }
+.faces > span { display: flex; border-radius: var(--r-pill); box-shadow: 0 0 0 2px var(--bg); }
+.faces > span + span { margin-inline-start: -7px; }
+.faces em { margin-inline-start: 7px; font-style: normal; }
+
+/* A day's stops, or a list's lines, on one card. */
+.card {
+  list-style: none;
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e1), 0 0 0 .5px var(--line);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: var(--start, left);
+  cursor: pointer;
+}
+.item:disabled { cursor: default; }
+.item > :first-child { flex-shrink: 0; }
+.item:focus-visible, .placeMain:focus-visible, .openPlan:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.listHead h3 { min-width: 0; margin-block: 0; }
+
+.sums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 10px;
+  padding: 14px 4px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e1), 0 0 0 .5px var(--line);
+}
+.sums > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-inline: 12px; }
+.sums > div + div { border-inline-start: 1px solid var(--line); }
+.sums span { font: var(--t-caption1); color: var(--ink-3); }
+.sums b { font: var(--t-headline); font-variant-numeric: tabular-nums; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note { margin: 0 4px 14px; font: var(--t-footnote); color: var(--ink-3); }
+.card .note { margin: 12px 0; }
+
+.place { display: flex; align-items: center; gap: 10px; min-height: 62px; padding-inline: 14px 12px; }
+.place > a { flex-shrink: 0; display: inline-flex; align-items: center; text-decoration: none; }
+.placeMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: var(--start, left);
+  cursor: pointer;
+}
+
+.openPlan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 32px);
+  min-height: 50px;
+  margin: 18px 16px 0;
+  padding-inline: 16px;
+  border: none;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+  font: var(--t-subhead);
+  font-weight: var(--w-control);
+  text-align: var(--start, left);
+  cursor: pointer;
+}
+.openPlan span { flex: 1; }
+.openPlan:active { transform: scale(.98); }

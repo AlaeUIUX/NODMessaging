@@ -1,0 +1,113 @@
+/* Safety: reporting, blocking, deleting an account, the legal pages, and what shows when something breaks. */
+
+/* ---- a person ---- */
+.personHead { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; text-align: center; }
+.personHead b { margin-top: 8px; font: var(--t-title3); font-weight: var(--w-emph); letter-spacing: -.01em; }
+.personHead small { font: var(--t-footnote); color: var(--ink-3); }
+.personHead p { margin: 4px 0 0; max-width: 300px; font: var(--t-subhead); color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.personMain { display: flex; gap: 8px; margin: 8px 0 4px; }
+.personMain button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px 10px;
+  border: none;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+  font: var(--t-footnote);
+  font-weight: var(--w-control);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast);
+}
+.personMain button:active { transform: scale(.97); }
+.personMain svg { color: var(--accent); }
+.listAction { min-height: 52px; }
+.listAction > svg:first-child { flex-shrink: 0; color: var(--ink-3); }
+.listAction > span { flex: 1; min-width: 0; text-align: var(--start, left); font: var(--t-body); }
+.listAction small { font: var(--t-subhead); color: var(--ink-3); }
+.listAction[data-danger] > span, .listAction[data-danger] > svg:first-child { color: var(--danger); }
+
+.personActions { display: flex; flex-direction: column; gap: 12px; }
+.memberBtn { width: 100%; border: none; background: none; color: inherit; font: inherit; text-align: var(--start, left); cursor: pointer; }
+.memberBtn:disabled { cursor: default; }
+
+/* ---- report ---- */
+.reported { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.reported small { font: var(--t-footnote); color: var(--ink-3); }
+.reported span { font: var(--t-subhead); color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.urgent { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--danger) 9%, transparent); font: var(--t-subhead); color: var(--ink); text-wrap: pretty; }
+.urgent svg { flex-shrink: 0; margin-top: 1px; color: var(--danger); }
+.note { height: auto !important; min-height: 96px; padding: 12px 14px !important; resize: none; }
+
+/* ---- blocked ---- */
+.blockedBar {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: calc(var(--inset-bottom, 0px) + 18px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 8px; padding-inline: 18px 8px;
+  border-radius: var(--r-pill);
+  font: var(--t-subhead);
+  color: var(--ink-2);
+}
+.blockedBar button { height: 34px; padding: 0 14px; border: none; border-radius: var(--r-pill); background: var(--ink); color: var(--bg); font: var(--t-footnote); font-weight: var(--w-emph); cursor: pointer; }
+.folded {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: 36px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--ink-3);
+  font: var(--t-footnote);
+  text-align: var(--start, left);
+  cursor: pointer;
+}
+.folded b { color: var(--ink-2); font-weight: var(--w-emph); }
+
+/* ---- deleting an account ---- */
+.goes { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px 16px; list-style: none; }
+.goes li { display: flex; gap: 10px; font: var(--t-subhead); color: var(--ink); text-wrap: pretty; }
+.goes svg { flex-shrink: 0; margin-top: 1px; color: var(--ink-3); }
+.goes li[data-goes] svg { color: var(--danger); }
+.pageBtn { margin-top: 4px; }
+.inlineNote { margin: 0 4px; font: var(--t-footnote); color: var(--ink-3); text-wrap: pretty; }
+
+/* ---- the legal pages ---- */
+.draft { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--card-bg); box-shadow: 0 0 0 1px var(--line), var(--e1); font: var(--t-footnote); color: var(--ink); text-wrap: pretty; }
+.draft svg { flex-shrink: 0; color: var(--ink-3); }
+.legal { display: flex; flex-direction: column; gap: 20px; padding: 0 4px 12px; }
+.legal header p { margin: 0; font: var(--t-body); color: var(--ink); text-wrap: pretty; }
+.legal header small { display: block; margin-top: 6px; font: var(--t-footnote); color: var(--ink-3); }
+.legal h3 { margin: 0 0 4px; font: var(--t-headline); }
+.legal p { margin: 0; font: var(--t-subhead); color: var(--ink-2); text-wrap: pretty; }
+.legal p + p { margin-top: 8px; }
+.licence { display: flex; flex-direction: column; align-items: flex-start !important; gap: 2px; text-align: var(--start, left); padding: 12px 16px; }
+.licence b { font: var(--t-body); font-weight: var(--w-control); }
+.licence small { font: var(--t-footnote); color: var(--ink-3); overflow-wrap: anywhere; }
+.licenceText { margin: 0; padding: 14px 16px; font: 400 calc(12px * var(--ts, 1))/calc(18px * var(--ts, 1)) ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink-2); white-space: pre-wrap; }
+
+/* ---- something broke ---- */
+.brokenCard { display: inline-flex; align-items: center; gap: 8px; height: 40px; max-width: 100%; padding-block: 0; padding-inline: 13px 5px; border-radius: var(--r-pill); background: var(--fill); color: var(--ink-2); font: var(--t-subhead); line-height: 1; white-space: nowrap; }
+.brokenCard > svg { flex-shrink: 0; color: var(--ink-3); }
+.brokenCard > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.brokenCard button { flex-shrink: 0; height: 30px; margin-inline-start: 4px; padding: 0 12px; border: none; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font: var(--t-footnote); font-weight: var(--w-emph); cursor: pointer; }
+.broken.broken { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 32px 40px; text-align: center; animation: none; background: var(--bg); color: var(--ink); }
+.brokenBack.brokenBack { position: absolute; top: calc(var(--inset-top) + 6px); inset-inline-start: 12px; }
+.brokenIcon { width: 60px; height: 60px; display: grid; place-items: center; border-radius: 20px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); }
+.broken h2 { margin: 10px 0 0; font: var(--t-title3); font-weight: var(--w-emph); }
+.broken p { margin: 0 0 14px; max-width: 290px; font: var(--t-subhead); color: var(--ink-2); text-wrap: pretty; }
+.brokenRetry.brokenRetry { flex-direction: row; gap: 8px; max-width: 240px; }

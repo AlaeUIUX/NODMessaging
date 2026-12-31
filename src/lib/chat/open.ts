@@ -1,6 +1,7 @@
 import { dueLabel } from "./invoice";
-import { billShares, doneColumn, money, unclaimedItems } from "./ops";
-import type { Message } from "./types";
+import { billBalance, billOwed, billShares, doneColumn, money, requestOwed, unclaimedItems } from "./ops";
+import { EVENT_LASTS } from "./repeat";
+import type { Card, Message } from "./types";
 
 /**
  * One answer, for every card, to "is this still open, what's left, and does
@@ -31,6 +32,14 @@ export function until(ms: number) {
   return `in ${d} ${d === 1 ? "day" : "days"}`;
 }
 
+/** Whether its owner called it off. A cancelled card stays in the chat but asks nothing of anyone. */
+export const isCancelled = (card: Card) => "cancelledAt" in card && !!card.cancelledAt;
+
+/** Where an event is: still to come, on now, or over (three hours after it starts). */
+export function eventPhase(card: Extract<Card, { type: "event" }>, now = Date.now()): "next" | "now" | "over" {
+  return now < card.startsAt ? "next" : now < card.startsAt + EVENT_LASTS ? "now" : "over";
+}
+
 /** Null for messages that have nothing to finish (text, photos, doodles, sent payments…). */
 export function openState(message: Message, me: string, now = Date.now()): OpenState | null {
   const c = message.card;
@@ -54,14 +63,24 @@ export function openState(message: Message, me: string, now = Date.now()): OpenS
       };
     }
     case "event": {
-      const open = c.startsAt > now;
-      return { open, needsMe: open && !c.rsvps[me], summary: open ? `Starts ${until(c.startsAt - now)}` : "Over", title: c.title };
+      if (c.cancelledAt) return { open: false, needsMe: false, summary: "Cancelled", title: c.title };
+      const phase = eventPhase(c, now);
+      return {
+        open: phase !== "over",
+        needsMe: phase === "next" && !c.rsvps[me],
+        summary: phase === "next" ? `Starts ${until(c.startsAt - now)}` : phase === "now" ? "On now" : "Over",
+        title: c.title,
+      };
     }
     case "payment": {
       if (c.mode !== "request") return null;
       const unpaid = c.from.filter((id) => !c.paidBy.includes(id));
-      const mine = c.from.includes(me) && !c.paidBy.includes(me);
-      const owed = money(Math.round(c.amount * 100));
+      const mine = requestOwed(message, me) > 0;
+      const owed = money(Math.round(c.amount * 100), c.currency);
+      if (c.cancelledAt) {
+        const title = c.invoice ? `Invoice ${c.invoice.number}${c.note ? ` · ${c.note}` : ""}` : c.note || `Request · ${owed}`;
+        return { open: false, needsMe: false, summary: "Cancelled", title };
+      }
       if (c.invoice) {
         const due = dueLabel(c.invoice.dueAt, now);
         return {
@@ -79,6 +98,7 @@ export function openState(message: Message, me: string, now = Date.now()): OpenS
       };
     }
     case "reminder": {
+      if (c.cancelledAt) return { open: false, needsMe: false, summary: "Cancelled", title: c.text };
       const open = c.firedAt === null && c.at > now;
       return { open, needsMe: open && (c.audience === "everyone" || isAuthor), summary: open ? until(c.at - now) : "Done", title: c.text };
     }
@@ -108,16 +128,20 @@ export function openState(message: Message, me: string, now = Date.now()): OpenS
       };
     }
     case "bill": {
+      if (c.cancelledAt) return { open: false, needsMe: false, summary: "Cancelled", title: c.merchant };
       const shares = billShares(c);
-      const owing = Object.keys(shares).filter((id) => id !== c.paidBy && shares[id] > 0 && !c.paid.includes(id));
+      const owing = Object.keys(shares).filter((id) => billOwed(c, id) > 0);
+      // Paid more than their share, after the bill changed: whoever paid it gives the rest back.
+      const back = [...new Set([...Object.keys(shares), ...c.paid])].filter((id) => billBalance(c, id) < 0);
       const unclaimed = unclaimedItems(c).length;
       const mine = owing.includes(me);
       return {
-        open: owing.length > 0 || unclaimed > 0,
-        needsMe: mine || (unclaimed > 0 && me !== c.paidBy && !shares[me]),
-        summary: mine ? `You owe ${money(shares[me], c.currency)}`
+        open: owing.length > 0 || unclaimed > 0 || back.length > 0,
+        needsMe: mine || (back.length > 0 && me === c.paidBy) || (unclaimed > 0 && me !== c.paidBy && !shares[me]),
+        summary: mine ? `You owe ${money(billOwed(c, me), c.currency)}`
           : unclaimed ? `${unclaimed} ${unclaimed === 1 ? "item" : "items"} unclaimed`
-          : owing.length ? `${owing.length} still to pay` : "Settled",
+          : owing.length ? `${owing.length} still to pay`
+          : back.length ? `${money(-back.reduce((n, id) => n + billBalance(c, id), 0), c.currency)} to give back` : "Settled",
         title: c.merchant,
       };
     }

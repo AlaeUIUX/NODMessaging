@@ -75,7 +75,7 @@ const VOICE = `const note: Message = {
   ...message,
   kind: "voice",
   durationMs: 14_000,
-  waveform: levels,   // any numbers; drawn as 28 bars
+  waveform: levels,   // any numbers; drawn as 32 bars
 }`;
 
 const EMOJI = `send(chatId, "🙌")       // up to three emoji: large, no bubble

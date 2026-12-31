@@ -1,12 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSay } from "@/lib/chat/words";
 import { chatIdentity } from "@/lib/chat/avatar";
+import { flow, fromEdge } from "@/lib/chat/layout";
+import { goToChat } from "@/lib/chat/goto";
 import { can, canPost, groupInfo, groupOf, roleNames, visibleChannels, writeLastChannel } from "@/lib/chat/groups";
 import { effectiveRule, isQuiet, useMutes } from "@/lib/chat/mutes";
 import { stripFormatting } from "@/lib/chat/markdown";
 import { allPeople } from "@/lib/chat/people";
-import { typingLine, useChat, userById } from "@/lib/chat/store";
+import { typingLine, UNDO_MS, useChat, userById } from "@/lib/chat/store";
+import { logText } from "@/lib/chat/grouplog";
+import { useNudges, waiting } from "@/lib/chat/nudges";
+import { useBlocked } from "@/lib/chat/safety";
+import { suggestFor, type Suggestion } from "@/lib/chat/suggest";
+import { cardActionsFor } from "./CardActions";
+import { CatchUpSheet } from "./CatchUp";
+import { ForwardSheet } from "./Forward";
+import { LaterSheet } from "./Later";
+import { BlockedBar, ReportSheet } from "./Safety";
+import { markSuggested, SuggestChip, useSuggested } from "./Suggest";
+import { TripPage, tripOf } from "./Trip";
+import x from "./messaging.module.css";
 import { clearUnreadMark } from "@/lib/chat/chatFlags";
 import { animateSpring, project, SPRINGS, VelocityTracker } from "@/lib/chat/motion";
 import { TONES } from "@/lib/chat/avatar";
@@ -22,7 +37,7 @@ import {
 } from "./CardBuilders";
 import Composer from "./Composer";
 import { MindPickSheet } from "./Share";
-import { IconBack, IconBellOff, IconBoard, IconCheck, IconChevron, IconLocation, IconMegaphone, IconMenu, IconPhone, IconQr } from "./Icons";
+import { IconBack, IconBellOff, IconBoard, IconCheck, IconChevron, IconClose, IconForward, IconLocation, IconMegaphone, IconMenu, IconPhone, IconQr, IconSparkles, IconTrash } from "./Icons";
 import { Code } from "./operation/kit";
 import { BroadcastSheet, RequestSheet } from "./operation/OpCards";
 import { OperationPage } from "./operation/OperationPage";
@@ -54,7 +69,7 @@ import { MoveSheet } from "./Mind";
 import { MediaGrid, MediaViewer, ReceiptSheet } from "./MediaViewer";
 import ReactionSheet from "./ReactionSheet";
 import StatusBar from "./StatusBar";
-import { ChatUiProvider, getPermission, JUMP_EVENT, PermissionAlert, setPermission, smooth, useBackLayer, useNow, type PermissionKind } from "./ui";
+import { ChatUiProvider, ChoiceAlert, getPermission, JUMP_EVENT, PermissionAlert, setPermission, smooth, useBackLayer, useNow, type PermissionKind } from "./ui";
 import styles from "./chat.module.css";
 
 interface MenuState {
@@ -67,8 +82,19 @@ interface MenuState {
 
 const EDGE = 24;
 
+/** The newest of the last few messages that asks for a card, if any. */
+function suggestionIn(messages: Message[], me: string, members: { id: string; name: string }[], skip: (m: Message) => boolean) {
+  for (const m of messages.slice(-6).reverse()) {
+    const s = skip(m) ? null : suggestFor(m, me, members);
+    if (s) return { id: m.id, s };
+  }
+  return null;
+}
+
 /** History keys of the screens stacked on a chat, each with its own entry (see useBackLayer). */
-const LAYER_KEYS = ["nodContact", "nodBoard", "nodOp", "nodZone", "nodRadio", "nodOpsBoard"];
+const LAYER_KEYS = ["nodContact", "nodTrip", "nodBoard", "nodOp", "nodZone", "nodRadio", "nodOpsBoard"];
+/** This many unread and up, the chat offers to catch you up. */
+const CATCH_FROM = 8;
 
 /**
  * Closes the stacked screens named by `keys` (the top-most ones), going back
@@ -106,7 +132,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
   instant?: boolean;
 }) {
   const {
-    state, me, isOnline, lastReadAt, send, sendCard, cardOp, retry, toggleReaction, editMessage, deleteMessage,
+    state, me, isOnline, lastReadAt, send, sendCard, cardOp, updateCard, retry, toggleReaction, editMessage, deleteMessage, hideMessages,
     togglePin, loadEarlier, hasEarlier, setTyping, typingUsers, markRead,
   } = useChat();
 
@@ -122,6 +148,12 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
   /** The message just saved to Mind, while its bubble plays the moment. */
   const [saved, setSaved] = useState<string | null>(null);
   const [overlaySheet, setOverlaySheet] = useState<ReactNode>(null);
+  /** Choosing several messages: the ones ticked. */
+  const [picking, setPicking] = useState<string[] | null>(null);
+  const [trip, setTrip] = useState(false);
+  const blocked = useBlocked(me);
+  const nudges = useNudges(me);
+  const suggested = useSuggested(me);
   const [alert, setAlert] = useState<{ kind: PermissionKind; resolve: (ok: boolean) => void } | null>(null);
   const [incoming, setIncoming] = useState<{ files: File[]; id: number } | null>(null);
   const [contact, setContact] = useState<ContactTab | null>(null);
@@ -183,6 +215,12 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
   const openBoardMessage = boardId ? boards.find((b) => b.id === boardId) : undefined;
   useBackLayer("nodContact", contact !== null, () => setContact(null));
   useBackLayer("nodBoard", !!openBoardMessage, () => setBoardId(null));
+  const tripPlan = useMemo(() => tripOf(messages), [messages]);
+  useBackLayer("nodTrip", trip && !!tripPlan, () => setTrip(false));
+  const reminders = useMemo(() => new Map(waiting(nudges).map((n) => [n.messageId, n.at])), [nudges]);
+  // In a direct chat, someone you blocked can't be written to; in a group, what they say folds away.
+  const dmBlocked = !!other && blocked[other] !== undefined;
+  const folded = useCallback((m: Message) => blocked[m.authorId] !== undefined, [blocked]);
   useBackLayer("nodOp", opPage, () => setOpPage(false));
   useBackLayer("nodOpsBoard", showOpsBoard, () => setOpsBoard(null));
   useBackLayer("nodZone", zonePage !== null, () => setZonePage(null));
@@ -242,6 +280,15 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
     if (!lastRead) return null;
     return messages.find((m) => m.authorId !== me && m.createdAt > lastRead)?.id ?? null;
   });
+  // How much was waiting when the chat opened, in every channel of a group: enough of it, and it offers to catch you up.
+  const [missed, setMissed] = useState<{ since: number; count: number } | null>(() => {
+    const ids = channels.length ? channels.map((c) => c.id) : [chat.id];
+    const reads = ids.map((id) => lastReadAt(id)).filter(Boolean);
+    if (!reads.length) return null;
+    const count = ids.reduce((n, id) => n + (state.data.messages[id] ?? []).filter((m) => m.authorId !== me && m.createdAt > (lastReadAt(id) || Infinity)).length, 0);
+    return count ? { since: Math.min(...reads), count } : null;
+  });
+  const [catchHidden, setCatchHidden] = useState(false);
 
   // Whatever lands while the chat is on screen is read: on open, on each new
   // message, and when the tab comes back into view.
@@ -265,26 +312,32 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
   useEffect(() => {
     // The composer is absolutely positioned (the wrapper has no height) and
     // stays mounted for the life of the chat, edit mode included.
-    const composer = composerRef.current?.firstElementChild as HTMLElement | null;
+    const holder = composerRef.current;
     const screen = screenRef.current;
-    if (!composer || !screen) return;
+    if (!holder || !screen) return;
     const ro = new ResizeObserver(() => {
+      const composer = holder.firstElementChild as HTMLElement | null;
+      if (!composer) return;
       const thread = screen.querySelector<HTMLElement>("[data-thread]");
       const stick = thread ? thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40 : false;
-      screen.style.setProperty("--composer-h", `${composer.offsetHeight + 8}px`);
+      screen.style.setProperty("--composer-h", `${screen.clientHeight - composer.offsetTop + 8}px`);
       if (thread && stick) thread.scrollTop = thread.scrollHeight;
     });
-    ro.observe(composer);
-    return () => ro.disconnect();
+    // The field gives way to a bar when you block someone, or can only read here: measure whichever is there.
+    const watch = () => { ro.disconnect(); if (holder.firstElementChild) ro.observe(holder.firstElementChild); };
+    watch();
+    const swap = new MutationObserver(watch);
+    swap.observe(holder, { childList: true });
+    return () => { ro.disconnect(); swap.disconnect(); };
   }, []);
 
   /** `mind`: about something kept in Mind; the toast leads with Mind's mark (where a saved message flies to) instead of a tick. */
-  const flash = useCallback((text: string, actions?: { label: string; run: () => void }[], opts?: { mind?: boolean }) => {
+  const flash = useCallback((text: string, actions?: { label: string; run: () => void }[], opts?: { mind?: boolean; stay?: number }) => {
     const id = Date.now();
     setToast({ text, id, actions, mind: opts?.mind });
     // Fade out before unmounting, so toasts leave as gently as they arrive.
     // A toast with actions waits longer, so there's time to tap them.
-    const stay = actions ? 4200 : 1800;
+    const stay = opts?.stay ?? (actions ? 4200 : 1800);
     setTimeout(() => setToast((t) => (t?.id === id ? { ...t, leaving: true } : t)), stay);
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), stay + 220);
   }, []);
@@ -329,6 +382,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
     const seed = "";
     switch (kind) {
       case "photos":
+        // Videos come from the same place.
         if (await ask("photos")) photoInput.current?.click();
         return;
       case "camera":
@@ -450,10 +504,10 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
     const el = screenRef.current;
     const width = el?.offsetWidth ?? 1;
     const p = Math.min(1, Math.max(0, dx / width));
-    if (el) el.style.transform = `translateX(${dx}px)`;
+    if (el) el.style.transform = `translateX(${flow() * dx}px)`;
     const inbox = inboxEl();
     if (inbox) {
-      inbox.style.transform = `translateX(${-28 * (1 - p)}%)`;
+      inbox.style.transform = `translateX(${-28 * flow() * (1 - p)}%)`;
       inbox.style.filter = `brightness(${0.94 + 0.06 * p})`;
     }
   };
@@ -482,23 +536,22 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
     // A layer over the chat (contact page, board, an Operation's screens) handles its own edge swipe.
     if (!el || menu || viewer || overlaySheet || alert || contact || openBoardMessage) return;
     if (opPage || zonePage !== null || radio || showOpsBoard) return;
-    const x = e.clientX - el.getBoundingClientRect().left;
-    if (x > EDGE) return;
+    if (fromEdge(e, el) > EDGE) return;
     // Claim edge drags before a bubble underneath starts its own gesture.
     e.stopPropagation();
     // Caught while springing home: carry on from where it is.
     const caught = edgeSpring.current?.();
     edgeSpring.current = null;
     const track = new VelocityTracker();
-    track.reset(e.timeStamp, e.clientX);
-    edge.current = { x: e.clientX - (caught?.x ?? 0), dx: caught?.x ?? 0, t: performance.now(), track };
+    track.reset(e.timeStamp, flow() * e.clientX);
+    edge.current = { x: flow() * e.clientX - (caught?.x ?? 0), dx: caught?.x ?? 0, t: performance.now(), track };
     el.setPointerCapture(e.pointerId);
     el.style.animation = "none";
   };
   const onEdgeMove = (e: React.PointerEvent) => {
     if (!edge.current) return;
-    edge.current.dx = Math.max(0, e.clientX - edge.current.x);
-    edge.current.track.add(e.timeStamp, e.clientX);
+    edge.current.dx = Math.max(0, flow() * e.clientX - edge.current.x);
+    edge.current.track.add(e.timeStamp, flow() * e.clientX);
     paint(edge.current.dx);
   };
   const onEdgeUp = () => {
@@ -666,7 +719,48 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
     at: m.pin.at,
     text: `${m.pin.by === me ? "You" : userById(m.pin.by).name} pinned a message`,
     onTap: () => jumpTo(m.id),
-  }] : []).sort((x, y) => x.at - y.at); // pins come newest first; the thread reads oldest first
+  }] : []);
+  // Who came, went, or changed the group: quiet lines in the group's main chat.
+  const logNotes = group && chat.id === group.id ? (gInfo?.log ?? []).map((l) => ({ id: `log-${l.id}`, at: l.at, text: logText(l, me), onTap: undefined as (() => void) | undefined })) : [];
+  const notes = [...pinNotes, ...logNotes].sort((a, b) => a.at - b.at);
+
+  /* ---- deleting: for you, or for everyone, and always a way back ---- */
+  const askDelete = (list: Message[], done?: () => void) => {
+    const mine = list.every((m) => m.authorId === me);
+    const one = list.length === 1;
+    const say = (undo: () => void) => { flash(one ? "Message deleted." : `${list.length} messages deleted.`, [{ label: "Undo", run: undo }], { stay: UNDO_MS - 300 }); done?.(); };
+    const everyone = { label: "Delete for everyone", danger: true, run: () => { const undo = list.map((m) => deleteMessage(m)); say(() => undo.forEach((u) => u())); } };
+    const forMe = { label: "Delete for me", danger: !mine, run: () => say(hideMessages(list)) };
+    setOverlaySheet(
+      <ChoiceAlert
+        title={one ? "Delete this message?" : `Delete ${list.length} messages?`}
+        body={mine
+          ? list.some((m) => m.card) ? "For everyone, it’s gone from the chat, with any answers on it. For you, others still see it."
+            : "For everyone, it’s gone from the chat. For you, others still see it."
+          : "It’s gone from your chat. Others still see it."}
+        choices={mine ? [everyone, forMe] : [forMe]}
+        onClose={closeSheet}
+      />,
+    );
+  };
+  const askForward = (list: Message[], done?: () => void) => setOverlaySheet(<ForwardSheet messages={list} onClose={closeSheet} onSent={(t) => { flash(t); done?.(); }} />);
+  const openReminder = (m: Message) => setOverlaySheet(<LaterSheet message={m} onClose={closeSheet} onToast={flash} />);
+  const goTo = (m: Message) => {
+    if (m.chatId === chat.id) { jumpTo(m.id); return; }
+    goToChat(m.chatId, m.id);
+  };
+  const openCatchUp = () => setOverlaySheet(<CatchUpSheet chat={chat} since={missed?.since ?? null} onJump={(m) => { setCatchHidden(true); goTo(m); }} onClose={closeSheet} />);
+
+  /* ---- suggested cards: only for the newest message that asks for one, today ---- */
+  const suggestion = suggestionIn(messages, me, members, (m) => minute - m.createdAt > 86_400_000 || suggested.includes(m.id) || blocked[m.authorId] !== undefined);
+  const takeSuggestion = (id: string, sg: Suggestion) => {
+    const sent = (card: Card, summary: string) => { markSuggested(me, id); shareCard(card, summary); };
+    if (sg.kind === "event") setOverlaySheet(<EventBuilder initial={{ title: sg.title, startsAt: sg.startsAt, ...(sg.place ? { place: sg.place } : {}) }} onSend={sent} onClose={closeSheet} />);
+    else if (sg.kind === "reminder") setOverlaySheet(<ReminderBuilder seed={sg.text} onSend={sent} onClose={closeSheet} />);
+    else setOverlaySheet(<PaymentBuilder mode={sg.kind} members={members} initial={{ amount: sg.amount, from: [sg.userId], ...(sg.currency ? { currency: sg.currency } : {}) }} onSend={sent} onClose={closeSheet} />);
+  };
+  const say = useSay();
+  const picked = picking ? messages.filter((m) => picking.includes(m.id)) : [];
   const firstName = identity.label.split(" ")[0];
   const presence = typing.length
     ? chat.kind === "group" ? typingLine(typing) : "typing"
@@ -734,7 +828,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
             {live.length > 0 && <i className={styles.openDot} aria-hidden="true" />}
             <IconChevron />
           </span>
-          <span className={`${styles.tcPresence} ${typing.length ? styles.isTyping : ""}`}>{quiet && !typing.length && <IconBellOff size={11} />} {presence}{typing.length > 0 && <span className={styles.ellipsis} aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>}</span>
+          <span className={`${styles.tcPresence} ${typing.length ? styles.isTyping : ""}`}>{quiet && !typing.length && <IconBellOff size={11} />} {say(presence)}{typing.length > 0 && <span className={styles.ellipsis} aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>}</span>
         </button>
         <div className={`${styles.headerSide} ${styles.headerEnd}`}>
           {o ? <>
@@ -838,9 +932,11 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
         typingUsers={typing}
         hasEarlier={hasEarlier(chat.id)}
         onLoadEarlier={() => loadEarlier(chat.id)}
-        notes={pinNotes}
+        notes={notes}
+        folded={chat.kind === "group" ? folded : undefined}
       >
-        {(row) => (
+        {(row) => {
+          const bubble = (
           <MessageRow
             {...row}
             highlighted={highlighted === row.message.id}
@@ -855,14 +951,56 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
             isGroup={chat.kind === "group"}
             onRetry={retry}
             onJumpTo={jumpTo}
+            remindAt={reminders.get(row.message.id)}
+            onReminder={openReminder}
           />
-        )}
+          );
+          const id = row.message.id;
+          if (picking) {
+            if (row.message.deletedAt) return bubble;
+            const on = picking.includes(id);
+            return (
+              <div className={x.pickRow}>
+                <button className={x.pickHit} role="checkbox" aria-checked={on} aria-label={`Select ${stripFormatting(row.message.body).slice(0, 80) || "message"}`} onClick={() => setPicking((p) => (on ? p!.filter((i) => i !== id) : [...p!, id]))} />
+                <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>
+                <div>{bubble}</div>
+              </div>
+            );
+          }
+          if (suggestion?.id === id) {
+            return (
+              <>
+                {bubble}
+                <SuggestChip s={suggestion.s} mine={row.isMine} onTake={() => takeSuggestion(id, suggestion.s)} onDismiss={() => markSuggested(me, id)} />
+              </>
+            );
+          }
+          return bubble;
+        }}
       </MessageList>
+
+      {missed && missed.count >= CATCH_FROM && !catchHidden && !picking && (
+        // Under whatever the header is showing: channels, then pins.
+        <div className={`${x.catchPill} ${styles.glassStrong}`} style={{ ["--catch-off" as string]: `${(showChannels && !isOp ? 46 : 0) + (pins.length && !(o && showChannels) ? 54 : 0)}px` }}>
+          <button onClick={openCatchUp}><IconSparkles size={17} />{missed.count} {say("New").toLowerCase()} · {say("Catch me up")}</button>
+          <button onClick={() => { setCatchHidden(true); setMissed(null); }} aria-label="Not now"><IconClose size={15} /></button>
+        </div>
+      )}
 
       <div className={styles.edgeBottom} />
 
-      <div ref={composerRef}>
-        {!canWrite && gInfo && channel ? (
+      {picking && (
+        <div className={`${x.pickBar} ${styles.glassStrong}`} role="toolbar" aria-label="Selected messages">
+          <span aria-live="polite">{picked.length} selected</span>
+          <button disabled={!picked.length} onClick={() => askForward(picked, () => setPicking(null))} aria-label="Forward"><IconForward size={21} /></button>
+          <button disabled={!picked.length} data-danger="" onClick={() => askDelete(picked, () => setPicking(null))} aria-label="Delete"><IconTrash size={21} /></button>
+          <button onClick={() => setPicking(null)}>Cancel</button>
+        </div>
+      )}
+      <div ref={composerRef} style={picking ? { visibility: "hidden" } : undefined} inert={!!picking}>
+        {dmBlocked ? <BlockedBar userId={other!} onToast={flash} /> : other && userById(other).deleted ? (
+          <div className={styles.readOnlyBar}>This account was deleted. You can still read the chat.</div>
+        ) : !canWrite && gInfo && channel ? (
           <div className={styles.readOnlyBar}>
             <span className={ps.readOnlyText}><IconMegaphone size={15} />{onBroadcasts ? "Only people who can broadcast post here" : `Only ${roleNames(gInfo, channel.postRoles)} can post in #${channel.name}`}</span>
           </div>
@@ -871,12 +1009,13 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
           chatId={chat.id}
           meId={me}
           members={members}
-          placeholder={onBroadcasts ? "Broadcast to everyone" : chat.kind === "group" ? `Message ${showChannels && channel ? `#${channel.name}` : identity.label}` : `Message ${firstName}`}
+          placeholder={onBroadcasts ? "Broadcast to everyone" : chat.kind === "group" ? `${say("Message")} ${showChannels && channel ? `\u2066#${channel.name}\u2069` : identity.label}` : `${say("Message")} ${firstName}`}
           replyTo={replyTo}
           editing={editing}
           onCancelReply={() => setReplyTo(null)}
           onCancelEdit={() => setEditing(null)}
-          onSend={(body, attachments) => {
+          everyone={chat.kind === "group" ? chat.memberIds.length - 1 : undefined}
+          onSend={(body, attachments, extra) => {
             // "/task Hero copy @Reema fri" goes to the board instead of the thread.
             const task = attachments.length ? null : parseTaskCommand(body, allPeople().filter((u) => chat.memberIds.includes(u.id)));
             if (task) { addTask(task); setReplyTo(null); return; }
@@ -886,7 +1025,7 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
               setReplyTo(null);
               return;
             }
-            send(chat.id, body, { replyToId: replyTo?.id ?? null, attachments });
+            send(chat.id, body, { replyToId: replyTo?.id ?? null, attachments, ...extra });
             setReplyTo(null);
           }}
           onSaveEdit={(body) => {
@@ -904,16 +1043,16 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
         )}
       </div>
 
-      <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
+      <input ref={photoInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
 
       {toast && (
         <div key={toast.id} className={`${styles.toast} ${styles.glassStrong} ${toast.actions ? styles.toastActions : ""} ${overlaySheet ? styles.toastOverSheet : ""} ${toast.leaving ? styles.toastLeaving : ""}`} role="status">
           {toast.mind ? <MindMark /> : <IconCheck />}
-          <span className={styles.toastText}>{emojify(toast.text)}</span>
+          <span className={styles.toastText}>{emojify(say(toast.text))}</span>
           {toast.actions?.map((a) => (
-            <button key={a.label} className={styles.toastBtn} onClick={() => { dismissToast(); a.run(); }}>{a.label}</button>
+            <button key={a.label} className={styles.toastBtn} onClick={() => { dismissToast(); a.run(); }}>{say(a.label)}</button>
           ))}
         </div>
       )}
@@ -931,7 +1070,18 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
           onReact={(emoji) => toggleReaction(menuMessage, emoji)}
           onReply={() => { setReplyTo(menuMessage); setEditing(null); }}
           onEdit={() => { setEditing(menuMessage); setReplyTo(null); }}
-          onDelete={() => { deleteMessage(menuMessage); flash("Message deleted."); }}
+          onDelete={() => askDelete([menuMessage])}
+          onForward={() => askForward([menuMessage])}
+          onSelect={() => setPicking([menuMessage.id])}
+          onRemind={() => openReminder(menuMessage)}
+          onReport={menuMessage.authorId === me ? undefined : () => setOverlaySheet(
+            <ReportSheet
+              target={{ kind: "message", chatId: chat.id, messageId: menuMessage.id, userId: menuMessage.authorId, text: stripFormatting(menuMessage.body) || menuMessage.attachments[0]?.name || "A message" }}
+              onClose={closeSheet}
+              onToast={flash}
+            />,
+          )}
+          cardActions={cardActionsFor(menuMessage, me, { openSheet: setOverlaySheet, closeSheet, toast: flash, updateCard, cardOp, members })}
           onPin={canPin ? () => pinWithFlight(menuMessage) : undefined}
           onSave={() => {
             const m = menuMessage;
@@ -991,7 +1141,12 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
           onSwitchChannel={group ? switchFromLayer : undefined}
           onInvite={group ? () => setOverlaySheet(<InvitePeopleSheet groupId={group.id} onClose={closeSheet} onToast={flash} />) : undefined}
           onSettings={group ? () => setGroupSettings({ leaving: false }) : undefined}
+          onCatchUp={openCatchUp}
+          onTrip={tripPlan ? () => afterLayers(() => setTrip(true), ["nodContact"]) : undefined}
         />
+      )}
+      {trip && tripPlan && (
+        <TripPage chatId={chat.id} planMessageId={tripPlan.id} onClose={() => setTrip(false)} onJump={(id) => { setTrip(false); setTimeout(() => jumpTo(id), 260); }} />
       )}
       {groupSettings && group && (
         <GroupSettings

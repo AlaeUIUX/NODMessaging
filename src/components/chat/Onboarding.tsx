@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flow } from "@/lib/chat/layout";
 import { initials, TONES } from "@/lib/chat/avatar";
 import { Emoji } from "@/lib/chat/emoji";
 import {
@@ -12,11 +13,12 @@ import { USERS } from "@/lib/chat/seed";
 import { EWC_GROUP, OPS_CREW, OPS_RECRUITS } from "@/lib/chat/seed-ops";
 import type { AvatarTone, User } from "@/lib/chat/types";
 import Avatar from "./Avatar";
-import { IconBack, IconCheck, IconChevron, IconChevronDown, IconMessage, IconSmartphone, IconUserGroup } from "./Icons";
+import { IconBack, IconCheck, IconChevron, IconChevronDown, IconLock, IconMessage, IconSmartphone, IconUserGroup } from "./Icons";
 import Logo from "./Logo";
 import { AvatarPicker, ProfileFields, profileReady, type ProfileDraft } from "./Profile";
 import StatusBar from "./StatusBar";
 import { getPermission, PermissionAlert, setPermission, Sheet } from "./ui";
+import { LegalSheet } from "./Safety";
 import styles from "./chat.module.css";
 import s from "./account.module.css";
 import pp from "./operation/personas.module.css";
@@ -88,6 +90,7 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
   const [local, setLocal] = useState("");
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
   const digits = local.replace(/\D/g, "");
   const phone = toE164(country.dial, local);
 
@@ -132,7 +135,9 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
 
   const verify = (value: string) => {
     if (value.length < 6) return;
-    if (value !== code) { setBad(true); return; }
+    // A wrong code shakes the boxes, then clears them (the shake is .36s) so the next try starts
+    // empty, the way iOS passcodes do; the message under the boxes stays until you type (E2E 2.1.3).
+    if (value !== code) { setBad(true); setTimeout(() => setTyped((t) => (t === value ? "" : t)), 420); return; }
     setOk(true);
     setSms(false);
     const who = findByPhone(phone);
@@ -143,14 +148,12 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
     }, 700);
   };
 
+  // A name is the one thing a new account needs: without it, people would see your phone
+  // number in its place, and that isn't something to sign someone up for quietly (E2E 2.1.1).
+  const named = draft.fullName.trim().length > 0;
   const finishProfile = () => {
-    if (!profileReady(draft)) return;
+    if (!named || !profileReady(draft)) return;
     created.current = createPerson({ ...draft, phone });
-    go("contacts");
-  };
-  // Skipped: the account is just the number (its id, and the name people see).
-  const skipProfile = () => {
-    created.current = createPerson({ tone: draft.tone, phone });
     go("contacts");
   };
 
@@ -236,8 +239,11 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
             </div>
             <footer className={s.foot}>
               <button className={styles.primaryWide} disabled={digits.length < 6} onClick={() => setConfirming(true)}>Continue</button>
-              <p className={s.fine}>By continuing you agree to nod’s Terms and Privacy Policy.</p>
+              <p className={s.fine}>
+                By continuing you agree to nod’s <button className={s.fineLink} onClick={() => setLegal("terms")}>Terms</button> and <button className={s.fineLink} onClick={() => setLegal("privacy")}>Privacy Policy</button>.
+              </p>
             </footer>
+            {legal && <LegalSheet id={legal} onClose={() => setLegal(null)} />}
             {confirming && (
               <div className={s.confirmScrim} onClick={() => setConfirming(false)}>
                 <div className={`${s.confirm} ${styles.glassStrong}`} role="alertdialog" aria-label="Confirm your number" onClick={(e) => e.stopPropagation()}>
@@ -255,7 +261,7 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
                 {(close) => (
                   <div className={styles.listGroup}>
                     {COUNTRIES.map((c) => (
-                      <button key={c.code} className={styles.actionRow} onClick={() => close(() => setCountry(c))}>
+                      <button aria-pressed={c.code === country.code} key={c.code} className={styles.actionRow} onClick={() => close(() => setCountry(c))}>
                         <span className={s.flag}><Emoji char={c.flag} /></span>
                         <span className={styles.contactText}><b>{c.name}</b><small>{c.dial}</small></span>
                         {c.code === country.code && <IconCheck size={16} />}
@@ -327,12 +333,10 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
 
         {step === "profile" && (
           <>
-            <nav className={`${s.nav} ${s.navEnd}`}>
-              <button className={s.navText} onClick={skipProfile}>Skip</button>
-            </nav>
+            <nav className={s.nav} />
             <div className={s.body}>
               <h1 className={s.title}>Set up your profile</h1>
-              <p className={s.lede}>A photo, a name and a username help people know it’s you. It’s all optional.</p>
+              <p className={s.lede}>Add the name people will see. A photo, a username and a bio are up to you.</p>
               <AvatarPicker tones={false} draft={draft} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} />
               <ProfileFields
                 withBio
@@ -346,12 +350,12 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
                 })}
               />
               <p className={s.idNote}>
-                <IconSmartphone size={14} />
-                <span>Your nod ID is your number, <b>{formatPhone(phone)}</b>. Skip this and that’s what people see.</span>
+                <IconLock size={14} />
+                <span>You sign in with <b>{formatPhone(phone)}</b>. People see your name, not your number.</span>
               </p>
             </div>
             <footer className={s.foot}>
-              <button className={styles.primaryWide} disabled={!profileReady(draft)} onClick={finishProfile}>Continue</button>
+              <button className={styles.primaryWide} disabled={!named || !profileReady(draft)} onClick={finishProfile}>Continue</button>
             </footer>
           </>
         )}
@@ -409,7 +413,7 @@ export default function Onboarding({ mode, invitedBy, onDone, onCancel }: {
 function Welcome({ onStart, onBack }: { onStart: () => void; onBack?: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  const goTo = (i: number) => track.current?.scrollTo({ left: i * (track.current.clientWidth), behavior: "smooth" });
+  const goTo = (i: number) => track.current?.scrollTo({ left: flow() * i * (track.current.clientWidth), behavior: "smooth" });
   return (
     <>
       <header className={s.brand}>
@@ -421,7 +425,7 @@ function Welcome({ onStart, onBack }: { onStart: () => void; onBack?: () => void
       <div
         ref={track}
         className={s.slides}
-        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+        onScroll={(e) => setAt(Math.round(Math.abs(e.currentTarget.scrollLeft) / e.currentTarget.clientWidth))}
         aria-roledescription="carousel"
       >
         {SLIDES.map((sl, i) => (

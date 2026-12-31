@@ -61,7 +61,7 @@ export function currencyMatches(code: string, query: string) {
 const AMBIGUOUS = new Set(["$", "kr", "kr.", "¥", "￥", "R", "Rs"]);
 const symbols = new Map<string, string>();
 /** A currency's own short symbol ("€", "$", "kr"), or its code when it has none ("MAD"). */
-function symbolOf(code: string) {
+export function symbolOf(code: string) {
   let s = symbols.get(code);
   if (s === undefined) {
     try {
@@ -104,7 +104,7 @@ export function formatMoney(amount: number, currency = DEFAULT_CURRENCY) {
  * rates service.
  */
 const PER_EURO: Record<string, number> = {
-  EUR: 1, USD: 1.08, GBP: 0.85, CHF: 0.94, CZK: 25.2, HUF: 395, PLN: 4.3, SEK: 11.3, DKK: 7.46, NOK: 11.6, JPY: 163,
+  EUR: 1, USD: 1.08, GBP: 0.85, SAR: 4.05, AED: 3.97, QAR: 3.93, KWD: 0.33, BHD: 0.41, OMR: 0.42, CHF: 0.94, CZK: 25.2, HUF: 395, PLN: 4.3, SEK: 11.3, DKK: 7.46, NOK: 11.6, JPY: 163,
 };
 /** The currencies money can be added up in: the ones there are rates for. */
 export const MAIN_CURRENCIES = CURRENCIES.filter((c) => c in PER_EURO);
@@ -113,6 +113,18 @@ export const MAIN_CURRENCIES = CURRENCIES.filter((c) => c in PER_EURO);
 export function convertCents(cents: number, from: string, to: string) {
   if (from === to) return cents;
   return Math.round((cents / (PER_EURO[from] ?? 1)) * (PER_EURO[to] ?? 1));
+}
+
+/**
+ * The most one payment can be: a limit in euros, in another currency as a
+ * round figure close to it (€10,000 is SAR 40,000). In cents. A currency there's
+ * no rate for gets a very high one, so it never refuses a small amount.
+ */
+export function limitCents(euros: number, currency: string) {
+  if (!(currency in PER_EURO)) return 100_000_000_00;
+  const exact = euros * PER_EURO[currency];
+  const step = 10 ** Math.floor(Math.log10(exact));
+  return Math.round(exact / step) * step * 100;
 }
 
 /** Whole units for a chart's axis: "€1.2k", "¥34k", "CHF 340". */

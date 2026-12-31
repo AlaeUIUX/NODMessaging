@@ -232,6 +232,9 @@ function Live({ chatId, composer, pins: pinSome, autoMenu, sheet }: { chatId: st
             onSave={() => base.toast("Saved to Mind")}
             onTask={() => base.addTask({ title: stripFormatting(menuMessage.body).slice(0, 40) || "Task", assignee: null, due: null, fromMessageId: menuMessage.id })}
             onDelete={() => { deleteMessage(menuMessage); base.toast("Message deleted"); }}
+            onForward={() => base.toast("Opens Forward to")}
+            onSelect={() => base.toast("Starts choosing messages")}
+            onRemind={() => base.toast("Opens Remind me about this")}
           />
         )}
       </div>

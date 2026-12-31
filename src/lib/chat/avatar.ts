@@ -10,7 +10,10 @@ export const TONES: Record<AvatarTone, string> = {
   ochre: "#C99432",
   denim: "#3E67A6",
   plum: "#86507A",
-  graphite: "#2E2D2B",
+  // A warm stone rather than near-black: at #2E2D2B a graphite avatar read as a heavy black
+  // circle in light mode and all but vanished on dark surfaces (E2E 2.2.6, 3.1.5). White
+  // initials still read at 7.6:1.
+  graphite: "#57534E",
 };
 
 /** Initials from the words that start with a letter; none (a name that's just a number) gives "", and the avatar shows a silhouette. */

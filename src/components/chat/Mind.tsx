@@ -2,10 +2,11 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { flow } from "@/lib/chat/layout";
 import { netDown } from "@/lib/chat/api";
 import { DEFAULT_CURRENCY, lastCurrency, rememberCurrency } from "@/lib/chat/money";
 import { initials, TONES } from "@/lib/chat/avatar";
-import { relatedToMine, TOPIC_LABEL, topicsIn, topicsOf, type Topic } from "@/lib/chat/explore";
+import { cantPublish, relatedToMine, TOPIC_LABEL, topicsIn, topicsOf, type Topic } from "@/lib/chat/explore";
 import { openOnExplore } from "@/lib/chat/exploreFlags";
 import { Emoji, emojify, firstEmoji } from "@/lib/chat/emoji";
 import { findUrl, hostOf, normalizeUrl, parseVideo, splitUrl, videoProvider, videoThumb, watchUrl } from "@/lib/chat/links";
@@ -25,6 +26,7 @@ import {
 } from "@/lib/chat/share";
 import { useChat, userById } from "@/lib/chat/store";
 import type { Chat } from "@/lib/chat/types";
+import AskMind, { AskInline } from "./AskMind";
 import Avatar from "./Avatar";
 import { BlockView, KIND_LABEL, SortFace, whenOf } from "./MindBlocks";
 import { DateField } from "./DatePicker";
@@ -38,6 +40,7 @@ import {
 import { ActionMenu, FilterBar, FilterMenu, isFiltering, NO_FILTER, passes, scopeActions, ScopeSearch, ScopeTools, useTightHeader, type MindFilter } from "./MindFilter";
 import { RelatedOnExplore } from "./ExplorePages";
 import PaletteEditor from "./PaletteEditor";
+import { AddPublicSheet, EditPublicSheet, PublicChip, TakeDownAlert } from "./Publish";
 import { pendingRequests, PersonAvatar, requestLine, RequestsSheet, requestsIn, SendSheet, SharedItemSheet, SharedPage, ShareSheet, type PendingRequest } from "./Share";
 import {
   IconArrowRight, IconArrowUp, IconBack, IconBell, IconCheck, IconChevron, IconClose, IconEdit, IconGrid,
@@ -47,8 +50,10 @@ import {
 import { HoldMenu, useHold, type HoldAction, type HoldBind, type HoldSrc } from "./MindHold";
 import Logo from "./Logo";
 import { ConfirmAlert, getPermission, PermissionAlert, Segmented, setPermission, Sheet, smooth, Toggle } from "./ui";
+import ask from "./askmind.module.css";
 import styles from "./chat.module.css";
 import fieldStyles from "./mindfields.module.css";
+import pub from "./publish.module.css";
 import tray from "./tray.module.css";
 import sortCss from "./sort.module.css";
 
@@ -231,11 +236,14 @@ export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat:
           </button>
         </div>
         {mind.collections.length > 0 && (
+          <div className={ask.row}>
           <label className={styles.searchBar}>
             <span className={styles.maskIcon} style={{ width: 16, height: 16, ["--src" as string]: "url(/nod/search.svg)" }} aria-hidden="true" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search Mind" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search Mind" placeholder="Search Mind" />
             {query && <button className={styles.mindClear} onClick={() => setQuery("")} aria-label="Clear search"><IconClose size={14} /></button>}
           </label>
+          {!query && itemCount > 0 && <button type="button" className={ask.entry} onClick={() => openAsk(ctx)}><IconSearch size={16} /> Ask Mind</button>}
+          </div>
         )}
       </header>
 
@@ -243,7 +251,13 @@ export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat:
         <div className={styles.inboxScroll} key={me}>
           {home.state === "loading" ? <FolderSkeleton count={kept || 6} />
             : home.state === "failed" ? <LoadFailed what="your Mind" onRetry={home.retry} />
-            : q ? <SearchResults ctx={ctx} q={q} />
+            : q ? (
+              <>
+                {/* A few words read like a question: they're answered right here. */}
+                {/\S\s+\S/.test(query) && <AskInline question={query} onOpen={(id) => ctx.openSheet(<BlockSheet ctx={ctx} id={id} />)} />}
+                <SearchResults ctx={ctx} q={q} answered={/\S\s+\S/.test(query)} />
+              </>
+            )
             : mind.collections.length ? (
               <FolderGrid
                 ctx={ctx}
@@ -968,6 +982,7 @@ function FolderScreen({ ctx, col, leaving, onBack, edit }: {
       {...hold.bind({ kind: "item", id: b.id })}
     >
       {body}
+      {b.public && !b.unsent && canShare(ctx) && <PublicChip over />}
       {b.unsent && <SendingState block={b} store={ctx.store} />}
       {landing && <LandingGlow />}
     </div>
@@ -1168,12 +1183,14 @@ function Crumbs({ trail }: { trail: { key: string; emoji?: string; label: string
  * items), each item saying which collection it's in. Tags match too. `within`
  * keeps it to one collection.
  */
-function SearchResults({ ctx, q, within, keep }: {
+function SearchResults({ ctx, q, within, keep, answered }: {
   ctx: Ctx;
   q: string;
   within?: Collection;
   /** The page's filter, when one is on: items it hides stay out of the results too. */
   keep?: (b: Block) => boolean;
+  /** Ask has already said something above: no "No results" under it. */
+  answered?: boolean;
 }) {
   const folders = within ? [] : ctx.mind.collections.filter((c) => c.name.toLowerCase().includes(q));
   const blocks = Object.values(ctx.mind.blocks).filter((b) => {
@@ -1188,7 +1205,7 @@ function SearchResults({ ctx, q, within, keep }: {
   if (run.state === "failed") return <LoadFailed what="search results" onRetry={run.retry} />;
   return (
     <div className={styles.mindStack}>
-      {total === 0 ? (
+      {total === 0 ? answered ? null : (
         <p className={styles.emptyInbox}>No results for “{q}”{within ? ` in ${within.name}` : ""}.</p>
       ) : (
         <p className={styles.searchCount}>{total} {total === 1 ? "result" : "results"}</p>
@@ -1214,7 +1231,7 @@ function SearchResults({ ctx, q, within, keep }: {
                 <div key={b.id} className={styles.searchItem}>
                   <span className={styles.searchItemTop}>
                     {trail.length > 0 ? <Crumbs trail={trail} /> : <span className={styles.crumbs}>Not in a collection</span>}
-                    <span className={styles.searchKind}>{KIND_LABEL[b.kind]}</span>
+                    {b.public && canShare(ctx) ? <PublicChip /> : <span className={styles.searchKind}>{KIND_LABEL[b.kind]}</span>}
                   </span>
                   <Tile onOpen={() => ctx.openSheet(<BlockSheet ctx={ctx} id={b.id} />)}>
                     <BlockView block={b} shape={b.kind === "chat" ? "tile" : "row"} onToggle={(step) => toggleItem(ctx.update, b, step)} />
@@ -1329,7 +1346,7 @@ function NewFolderSheet({ ctx }: { ctx: Ctx }) {
       />
       <p className={styles.sheetLabel}>Colour</p>
       <div className={styles.mindSwatches}>
-        {Object.values(TONES).map((c) => <button key={c} style={{ background: c }} className={tone === c ? styles.mindPickOn : undefined} onClick={() => setTone(c)} aria-label={`Colour ${c}`} />)}
+        {Object.values(TONES).map((c) => <button aria-pressed={tone === c} key={c} style={{ background: c }} className={tone === c ? styles.mindPickOn : undefined} onClick={() => setTone(c)} aria-label={`Colour ${toneName(c)}`} />)}
       </div>
     </Sheet>
   );
@@ -1467,7 +1484,7 @@ function FolderSheet({ ctx, colId, onDeleted }: { ctx: Ctx; colId: string; onDel
           <NameIconField name={col.name} emoji={col.emoji} options={FOLDER_EMOJIS} label="Collection name" onName={(name) => set({ name })} onEmoji={(emoji) => set({ emoji })} />
           <p className={styles.sheetLabel}>Colour</p>
           <div className={styles.mindSwatches}>
-            {Object.values(TONES).map((c) => <button key={c} style={{ background: c }} className={col.tone === c ? styles.mindPickOn : undefined} onClick={() => set({ tone: c })} aria-label={`Colour ${c}`} />)}
+            {Object.values(TONES).map((c) => <button aria-pressed={col.tone === c} key={c} style={{ background: c }} className={col.tone === c ? styles.mindPickOn : undefined} onClick={() => set({ tone: c })} aria-label={`Colour ${toneName(c)}`} />)}
           </div>
           {canShare(ctx) && (
             <>
@@ -1564,7 +1581,7 @@ function NameIconField({ name, emoji, options, label, placeholder, autoFocus, on
           <p>Type an emoji to make it the icon</p>
           {/* Pressing a suggestion mustn't blur the hidden field first, or the row would close before the click lands. */}
           <div className={`${styles.mindEmojiGrid} ${styles.nameIconQuick}`} onMouseDown={(e) => e.preventDefault()}>
-            {options.map((e) => <button key={e} className={emoji === e ? styles.mindPickOn : undefined} onClick={() => pick(e)} aria-label={`Icon ${e}`}><Emoji char={e} /></button>)}
+            {options.map((e) => <button aria-pressed={emoji === e} key={e} className={emoji === e ? styles.mindPickOn : undefined} onClick={() => pick(e)} aria-label={`Icon ${e}`}><Emoji char={e} /></button>)}
           </div>
         </div>
       )}
@@ -1633,7 +1650,7 @@ function SwipeItem({ actions, children }: { actions: SwipeAction[]; children: Re
   const width = actions.length * 60 + 8;
 
   const apply = (x: number) => {
-    if (bodyRef.current) bodyRef.current.style.transform = x ? `translateX(${x}px)` : "";
+    if (bodyRef.current) bodyRef.current.style.transform = x ? `translateX(${flow() * x}px)` : "";
     wrapRef.current?.style.setProperty("--reveal", String(Math.min(1, -x / width)));
   };
   const settle = (x: number) => {
@@ -1678,12 +1695,12 @@ function SwipeItem({ actions, children }: { actions: SwipeAction[]; children: Re
         className={`${styles.mindSwipeBody} ${settling ? styles.mindSwipeSettling : ""}`}
         onPointerDown={(e) => {
           swiped.current = false;
-          drag.current = { x: e.clientX, y: e.clientY, base: open ? -width : 0, active: false };
+          drag.current = { x: flow() * e.clientX, y: e.clientY, base: open ? -width : 0, active: false };
         }}
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d) return;
-          const dx = e.clientX - d.x;
+          const dx = flow() * e.clientX - d.x;
           const dy = e.clientY - d.y;
           if (!d.active) {
             if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; return; }
@@ -1701,7 +1718,7 @@ function SwipeItem({ actions, children }: { actions: SwipeAction[]; children: Re
           const d = drag.current;
           drag.current = null;
           if (!d?.active) return;
-          const x = Math.min(0, d.base + (e.clientX - d.x));
+          const x = Math.min(0, d.base + (flow() * e.clientX - d.x));
           settle(x < -width / 2.5 ? -width : 0);
         }}
         onPointerCancel={() => { if (drag.current?.active) settle(open ? -width : 0); drag.current = null; }}
@@ -1813,6 +1830,16 @@ function collectionActions(ctx: Ctx, c: Collection, onDeleted?: () => void): Hol
   ];
 }
 
+/* One thing on Explore: made public after a look at it on the wall, changed, or taken down. */
+const makePublic = (ctx: Ctx, id: string) => ctx.openSheet(<AddPublicSheet me={ctx.me} start={{ blockId: id }} onClose={ctx.closeSheet} onPosted={() => ctx.flash("It’s on Explore now.")} />);
+const takeDown = (ctx: Ctx, id: string) => ctx.openSheet(<TakeDownAlert me={ctx.me} target={{ blockId: id }} onClose={ctx.closeSheet} onDone={(name) => ctx.flash(`${name} is off Explore. It’s still here.`)} />);
+const editPublic = (ctx: Ctx, id: string) => ctx.openSheet(<EditPublicSheet me={ctx.me} target={{ blockId: id }} onClose={ctx.closeSheet} onSaved={() => ctx.flash("Saved")} onTakeDown={() => takeDown(ctx, id)} />);
+
+/** Ask Mind, over Mind's home; an answer opens the item it's about. */
+const openAsk = (ctx: Ctx, question?: string) => ctx.openSheet(
+  <AskMind question={question} onClose={ctx.closeSheet} onOpen={(id) => ctx.openSheet(<BlockSheet ctx={ctx} id={id} />)} />,
+);
+
 /** What holding something offers. Opens as a lifted copy with a menu under it, like a message. */
 function openHoldMenu(ctx: Ctx, src: HoldSrc, el: HTMLElement) {
   const show = (title: React.ReactNode, actions: HoldAction[]) => ctx.openSheet(<HoldMenu anchor={el} title={title} actions={actions} onClose={ctx.closeSheet} />);
@@ -1840,6 +1867,9 @@ function openHoldMenu(ctx: Ctx, src: HoldSrc, el: HTMLElement) {
     ...(canShare(ctx) && where && !where.unsorted && b.kind !== "chat" && !b.unsent
       ? [{ id: "share", label: "Share", icon: <IconShare />, run: () => openShare(ctx, { owner: ctx.me, collectionId: where.collection.id, blockId: b.id }) }]
       : []),
+    ...(!canShare(ctx) ? []
+      : b.public ? [{ id: "public", label: "Take down from Explore", icon: <IconGlobe />, run: () => takeDown(ctx, b.id) }]
+      : cantPublish(ctx.mind, b) ? [] : [{ id: "public", label: "Make public", icon: <IconGlobe />, run: () => makePublic(ctx, b.id) }]),
     ...(b.ref ? (ctx.openChat ? [{ id: "chat", label: "Show in chat", icon: <IconMessage />, run: () => ctx.openChat?.(b.ref!.chatId) }] : [])
       : b.url ? [{ id: "link", label: "Open link", icon: <IconOpen />, run: () => window.open(b.url, "_blank", "noopener") }] : []),
     "sep",
@@ -2458,7 +2488,7 @@ function BlockSheet({ ctx, id }: { ctx: Ctx; id: string }) {
           <BlockEditor b={b} set={set} onToggle={() => toggleItem(update, b)} />
 
           <p className={styles.sheetLabel}>Your note</p>
-          <textarea className={`${styles.plainInput} ${styles.mindNote}`} placeholder="Why did you save this?" value={b.note ?? ""} onChange={(e) => set({ note: e.target.value })} rows={2} />
+          <textarea className={`${styles.plainInput} ${styles.mindNote}`} aria-label="Your note" placeholder="Why did you save this?" value={b.note ?? ""} onChange={(e) => set({ note: e.target.value })} rows={2} />
 
           <p className={styles.sheetLabel}>Tags</p>
           <TagField value={b.tags} suggestions={tagsOf(Object.values(mind.blocks))} onChange={(tags) => set({ tags })} />
@@ -2485,6 +2515,17 @@ function BlockSheet({ ctx, id }: { ctx: Ctx; id: string }) {
               </ol>
             </nav>
           ) : <p className={styles.mindHint}>Not in a collection.</p>}
+
+          {canShare(ctx) && (b.public || !cantPublish(mind, b)) && (
+            <button className={pub.explore} onClick={() => close(() => (b.public ? editPublic(ctx, id) : makePublic(ctx, id)))}>
+              <span className={pub.exploreIcon}><IconGlobe size={18} /></span>
+              <span className={pub.rowText}>
+                <b>{b.public ? "Public on Explore" : "Make public"}</b>
+                <small>{b.public ? b.public.description || "Change what it says, or take it down" : "Anyone on nod can find it and save a copy"}</small>
+              </span>
+              <span className={pub.go}><IconChevron size={16} /></span>
+            </button>
+          )}
 
           <button className={styles.mindDanger} onClick={() => close(() => removeItem(update, ctx.flash, id))}>Delete from Mind</button>
         </>
@@ -2712,9 +2753,12 @@ function PaletteSaver({ colors, onColors }: { colors: string[]; onColors: (color
   return <PaletteEditor value={swatches} onChange={(next) => { setSwatches(next); onColors(next.map((s) => s.hex)); }} />;
 }
 
+/** A collection colour by name, so a screen reader says "denim" and not its code. */
+const toneName = (c: string) => Object.entries(TONES).find(([, v]) => v === c)?.[0] ?? c;
+
 function WhereRow({ emoji, title, count, on, onPick }: { emoji: string; title: string; count: number; on: boolean; onPick: () => void }) {
   return (
-    <button className={styles.actionRow} onClick={onPick}>
+    <button aria-pressed={on} className={styles.actionRow} onClick={onPick}>
       <span className={styles.mindEmoji}><Emoji char={emoji} /></span>
       <span className={styles.contactText}><b>{title}</b><small>{count} {count === 1 ? "item" : "items"}</small></span>
       <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>

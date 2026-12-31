@@ -27,8 +27,8 @@
   animation-duration: var(--t-mid);
   pointer-events: none;
 }
-@keyframes radioIn { from { transform: translateX(100%); } to { transform: none; } }
-@keyframes radioOut { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes radioIn { from { transform: translateX(calc(100% * var(--flow, 1))); } to { transform: none; } }
+@keyframes radioOut { from { transform: none; } to { transform: translateX(calc(100% * var(--flow, 1))); } }
 
 /* A titled bar keeps its title in the true centre. */
 .bar {
@@ -44,7 +44,7 @@
 .title b { display: inline-flex; align-items: center; gap: 6px; font: var(--t-headline); white-space: nowrap; }
 .title small { display: inline-flex; align-items: center; font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; }
 .liveDot {
-  display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--ok-mark);
+  display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--ok-mark);
   animation-name: livePulse; animation-duration: 2s; animation-iteration-count: infinite;
 }
 @keyframes livePulse {
@@ -61,7 +61,7 @@
   border: none; border-radius: var(--r-lg);
   background: var(--surface); color: var(--ink);
   box-shadow: var(--e1), 0 0 0 1px var(--line);
-  font: var(--t-subhead); text-align: left; cursor: pointer;
+  font: var(--t-subhead); text-align: var(--start, left); cursor: pointer;
   transition: transform var(--t-fast) var(--ease-out);
 }
 .chCard:active { transform: scale(.985); }
@@ -72,11 +72,11 @@
 .chCodeLg, .chCode {
   display: grid; place-items: center; flex-shrink: 0;
   background: var(--ch, var(--ink)); color: var(--ch-ink, var(--bg));
-  font-family: var(--font-geist), system-ui, sans-serif; font-weight: 700; letter-spacing: .02em;
+  font-family: var(--font-app), system-ui, sans-serif; font-weight: 700; letter-spacing: .02em;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
 }
-.chCodeLg { width: 46px; height: 46px; border-radius: 14px; font-size: 13px; }
-.chCode { width: 30px; height: 30px; border-radius: 9px; font-size: 10px; }
+.chCodeLg { width: 46px; height: 46px; border-radius: 14px; font-size: calc(13px * var(--ts, 1)); }
+.chCode { width: 30px; height: 30px; border-radius: 9px; font-size: calc(10px * var(--ts, 1)); }
 /* A crew's channel is quiet; only zones and Command are ink, and All-call red. */
 .chCrew { background: var(--fill-2); color: var(--ink-2); box-shadow: none; }
 .chAll { background: var(--bad-mark); color: #fff; }
@@ -133,11 +133,11 @@
 .txHead { display: flex; align-items: center; gap: 10px; }
 .txAv { position: relative; flex-shrink: 0; width: 38px; height: 38px; }
 .txAvCode {
-  position: absolute; right: -6px; bottom: -4px;
+  position: absolute; inset-inline-end: -6px; bottom: -4px;
   min-width: 22px; height: 16px; padding: 0 4px; border-radius: 5px;
   display: grid; place-items: center;
   background: var(--ink); color: var(--bg);
-  font-size: 9px; font-weight: 700; letter-spacing: .03em;
+  font-size: calc(9px * var(--ts, 1)); font-weight: 700; letter-spacing: .03em;
   box-shadow: 0 0 0 2px var(--surface);
 }
 .txLive .txAv::after {
@@ -151,25 +151,25 @@
 .txName time { font: var(--t-caption1); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .txOnAir { color: var(--ok); font-weight: var(--w-emph); letter-spacing: .03em; }
 .txRole { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; font: var(--t-caption1); color: var(--ink-3); }
-.txRole > span + span::before { content: "·"; margin-right: 6px; color: var(--line-2); }
+.txRole > span + span::before { content: "·"; margin-inline-end: 6px; color: var(--line-2); }
 .txWhere { color: var(--ink-2); font-weight: var(--w-control); }
 .txCrew { display: inline-flex; align-items: center; }
 /* What was said reads differently from the chrome around it: larger, medium weight, set off by a rule. */
 .txText {
-  margin: 0; padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--line-2);
-  font-family: var(--font-geist), system-ui, sans-serif; font-size: 16px; line-height: 23px; font-weight: 500; letter-spacing: -.012em;
+  margin: 0; padding-block: 2px; padding-inline: 12px 0;
+  border-inline-start: 2px solid var(--line-2);
+  font-family: var(--font-app), system-ui, sans-serif; font-size: calc(16px * var(--ts, 1)); line-height: calc(23px * var(--ts, 1)); font-weight: 500; letter-spacing: -.012em;
   color: var(--ink); overflow-wrap: anywhere;
 }
-.txLive .txText { border-left-color: var(--ok-mark); }
-.txAll .txText { border-left-color: var(--bad-mark); }
+.txLive .txText { border-inline-start-color: var(--ok-mark); }
+.txAll .txText { border-inline-start-color: var(--bad-mark); }
 .txListening { color: var(--ink-3); font-style: italic; font-weight: 400; }
 .caret {
-  display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--ok-mark);
+  display: inline-block; width: 2px; height: 1em; margin-inline-start: 2px; vertical-align: -2px; background: var(--ok-mark);
   animation-name: blink; animation-duration: .8s; animation-iteration-count: infinite;
 }
 @keyframes blink { 50% { opacity: .3; } }
-.txWave { height: 30px; margin-left: 14px; }
+.txWave { height: 30px; margin-inline-start: 14px; }
 .txFoot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .voiceId {
   padding: 2px 7px; border-radius: var(--r-pill); background: var(--fill);
@@ -262,7 +262,7 @@
   padding: 7px 10px;
   border: none; border-radius: var(--r-sm);
   background: none; color: var(--ink);
-  font: var(--t-subhead); text-align: left; cursor: pointer;
+  font: var(--t-subhead); text-align: var(--start, left); cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .chRow:hover { background: var(--fill); }
@@ -292,7 +292,7 @@
   padding: 10px 14px; border-radius: var(--r-sm); background: var(--fill);
   font: var(--t-subhead); color: var(--ink);
 }
-.fieldVal { font: var(--t-footnote); font-weight: var(--w-emph); color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.fieldVal { font: var(--t-footnote); font-weight: var(--w-emph); color: var(--ink-2); text-align: var(--end, right); font-variant-numeric: tabular-nums; }
 
 /* ---- the round Radio button in a chat's header ---- */
 
@@ -312,7 +312,7 @@
   animation-name: livePulse; animation-duration: 1.6s; animation-iteration-count: infinite;
 }
 .badge {
-  position: absolute; top: -3px; right: -3px; z-index: 1;
+  position: absolute; top: -3px; inset-inline-end: -3px; z-index: 1;
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill);
   display: grid; place-items: center;
   background: var(--bad-mark); color: #fff;

@@ -137,6 +137,10 @@ export interface PublicCollection {
   view: MindView;
   /** Everything in it, on one level; tags group it. */
   items: PublicItem[];
+  /** One thing somebody made public on its own: it goes on the wall and in search, but it's never shown as a collection. */
+  single?: true;
+  /** A single thing whose collection is public too: the wall already has it from there, so it isn't on it twice. */
+  covered?: true;
 }
 
 /* The collections made for Explore are written as groups of things; each group's name becomes its things' tag. */
@@ -682,12 +686,86 @@ export function topicsOf(m: Mind, c: Collection): Topic[] {
   return [...score.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
 }
 
-/** A Mind item as Explore shows it: no dates of its owner's, its tags kept. */
+/** A Mind item as Explore shows it: its tags kept, and nothing that's only its owner's (dates, who sent it, who it's shared with). */
 function asPublic(pcId: string, b: Block): PublicItem {
   const item: PublicItem & { createdAt?: number; updatedAt?: number } = { ...b, id: `${pcId}:${b.id}` };
-  delete item.createdAt;
-  delete item.updatedAt;
+  for (const k of ["createdAt", "updatedAt", "sharing", "public", "savedFrom", "sentBy", "copiedFrom", "unsent", "ref"] as const) delete item[k];
   return item;
+}
+
+/* ---------------------------------------------------------------------------
+   One thing, public on its own
+--------------------------------------------------------------------------- */
+
+export const singleId = (owner: string, blockId: string) => `one-${owner}-${blockId}`;
+const SINGLE_EMOJI: Partial<Record<BlockKind, string>> = {
+  image: "🖼️", note: "📝", link: "🔗", book: "📚", video: "🎬", quote: "💬", flashcard: "🃏", palette: "🎨", file: "📎", todo: "✅", progress: "📈", habit: "🔁", date: "📅",
+};
+type PublicLine = NonNullable<Block["public"]>;
+
+/** One thing as Explore holds it: a collection of just that. The preview before it's posted is made the same way. */
+export function singleOf(owner: string, b: Block, line: PublicLine, tone = "#57534E", saves = 0): PublicCollection {
+  const id = singleId(owner, b.id);
+  const description = line.description.trim();
+  const item = asPublic(id, b);
+  // "Why did you save this?" is a note to yourself; what people read is the line written for them.
+  // A picture's line is its name, when it has none.
+  if (b.kind === "image" && !b.title) { item.title = description; delete item.note; } else if (description) item.note = description;
+  else delete item.note;
+  return {
+    id, single: true, by: owner, tone, cover: "",
+    name: item.title || (b.kind === "image" ? "A photo" : "A note"),
+    emoji: SINGLE_EMOJI[b.kind] ?? "✨",
+    description, topics: (line.topics ?? []) as Topic[], saves, updatedAt: line.at, view: "grid",
+    items: [item],
+  };
+}
+
+/** Why a thing can't be made public, in words; null when it can. */
+export function cantPublish(m: Mind, b: Block): string | null {
+  if (PRIVATE_KINDS.has(b.kind)) return "Amounts, reminders and chat messages stay yours.";
+  if (b.kind === "todo" && !b.checklist?.length) return "Give it a checklist first. A single to-do is only for you.";
+  const from = m.collections.find((c) => c.items.includes(b.id))?.from;
+  if (b.savedFrom) return "Saved from Explore. Only things you made can be public.";
+  if (b.copiedFrom || from?.id.startsWith("share:")) return "A copy of something shared with you. Only things you made can be public.";
+  if (from) return "Added from Explore. Only things you made can be public.";
+  if (b.unsent) return "It hasn’t gone up yet. Try again once it has.";
+  return null;
+}
+
+/** What a thing is about, for the topics it shows under: its own words, its tags and its collection's name. */
+export function topicsOfThing(b: Pick<Block, "title" | "body" | "note" | "tags" | "source">, collection?: string, line = ""): Topic[] {
+  return topicsIn([b.title, b.body, b.source, line, collection, ...b.tags.map((t) => t.replace(/-/g, " "))].filter(Boolean).join(" ")).slice(0, 3);
+}
+
+/** Makes one thing public, or changes its line. `null` takes it down; it stays in Mind either way. */
+export const setPublic = (m: Mind, blockId: string, line: { description: string; topics: Topic[] } | null): Mind => {
+  const b = m.blocks[blockId];
+  if (!b) return m;
+  const next = { ...b };
+  if (line) next.public = { at: b.public?.at ?? Date.now(), description: line.description.trim(), topics: line.topics };
+  else delete next.public;
+  return { ...m, blocks: { ...m.blocks, [blockId]: next } };
+};
+
+/** Things people made public on their own. One still on its owner's phone waits until it has gone up. */
+export function publishedThings(who?: string): PublicCollection[] {
+  const minds = peopleMinds();
+  const kept = new Map<string, number>();
+  for (const [, m] of minds) for (const id of new Set(Object.values(m.blocks).map((b) => b.savedFrom))) if (id) kept.set(id, (kept.get(id) ?? 0) + 1);
+  const out: PublicCollection[] = [];
+  for (const [owner, m] of minds) {
+    if (who && owner !== who) continue;
+    for (const b of Object.values(m.blocks)) {
+      if (!b.public || b.unsent || PRIVATE_KINDS.has(b.kind)) continue;
+      const home = m.collections.find((c) => c.items.includes(b.id));
+      out.push({
+        ...singleOf(owner, b, b.public, home && !isUnassigned(home) ? home.tone : undefined, kept.get(`${singleId(owner, b.id)}:${b.id}`) ?? 0),
+        ...(home?.published ? { covered: true as const } : {}),
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -720,14 +798,19 @@ export function publishedCollections(): PublicCollection[] {
   return out;
 }
 
-/** Everything public: the collections made for Explore, and the ones people published. */
-export const allPublic = () => [...PUBLIC_COLLECTIONS, ...publishedCollections()];
+/** Everything public: the collections made for Explore, the ones people published, and single things. */
+export const allPublic = () => [...PUBLIC_COLLECTIONS, ...publishedCollections(), ...publishedThings().filter((c) => !c.covered)];
 /** The collections you published, as others see them. */
 export const publishedBy = (me: string) => publishedCollections().filter((c) => c.by === me);
 
 export const allPublicItems = () => allPublic().flatMap((c) => c.items.map((item) => ({ item, collection: c })));
-export const publicItem = (id: string) => allPublicItems().find((x) => x.item.id === id) ?? null;
-export const publicCollection = (id: string) => allPublic().find((c) => c.id === id) ?? null;
+export const publicCollection = (id: string) => allPublic().find((c) => c.id === id) ?? publishedThings().find((c) => c.id === id) ?? null;
+export const publicItem = (id: string) => {
+  const hit = allPublicItems().find((x) => x.item.id === id);
+  if (hit) return hit;
+  const single = publishedThings().find((c) => c.items[0].id === id);
+  return single ? { item: single.items[0], collection: single } : null;
+};
 /** A public item as a Mind block, for showing it (and saving it). */
 export const asBlock = (item: PublicItem, at = now): Block => ({ ...item, tags: item.tags ?? [], createdAt: at });
 
@@ -802,7 +885,7 @@ export function rankCollections(mind: Mind | null, chats: Chat[], me: string, na
   const interests = interestsOf(mind, chats, me);
   const friends = friendsOf(chats, me);
   return allPublic()
-    .filter((c) => c.by !== me)
+    .filter((c) => c.by !== me && !c.single)
     .map((c) => {
       const mine = collectionFor(mind, c.topics);
       const byFriend = friends.has(c.by);
@@ -870,7 +953,7 @@ export function suggestCollection(mind: Mind | null, topics: Topic[]) {
 /** One thing, into a collection's top level. Returns the new block id. */
 export function saveItem(m: Mind, item: PublicItem, collectionId: string): { mind: Mind; id: string } {
   const id = newId();
-  const block: Block = { ...asBlock(freshCopy(item), Date.now()), id };
+  const block: Block = { ...asBlock(freshCopy(item), Date.now()), id, savedFrom: item.id };
   land(id);
   return { mind: place({ ...m, blocks: { ...m.blocks, [id]: block } }, id, { collectionId }), id };
 }
@@ -881,7 +964,7 @@ export function addCollection(m: Mind, pc: PublicCollection): { mind: Mind; id: 
   const blocks = { ...m.blocks };
   col.items = pc.items.filter((item) => !PRIVATE_KINDS.has(item.kind)).map((item) => {
     const id = newId();
-    blocks[id] = { ...asBlock(freshCopy(item), Date.now()), id };
+    blocks[id] = { ...asBlock(freshCopy(item), Date.now()), id, savedFrom: item.id };
     return id;
   });
   land(...col.items);
@@ -945,7 +1028,7 @@ export function topicsOnExplore(picks: string[]): Topic[] {
 /** Collections like this one: sharing topics, then by how many people keep them. */
 export function relatedCollections(pc: Pick<PublicCollection, "id" | "topics">, limit = 6): PublicCollection[] {
   return allPublic()
-    .filter((c) => c.id !== pc.id)
+    .filter((c) => c.id !== pc.id && !c.single)
     .map((c) => ({ c, overlap: c.topics.filter((t) => pc.topics.includes(t)).length }))
     .filter((x) => x.overlap > 0)
     .sort((a, b) => b.overlap - a.overlap || b.c.saves - a.c.saves)
@@ -953,15 +1036,17 @@ export function relatedCollections(pc: Pick<PublicCollection, "id" | "topics">, 
     .map((x) => x.c);
 }
 
-/** Everything someone has made public. */
-export const collectionsBy = (who: string) => allPublic().filter((c) => c.by === who).sort((a, b) => b.saves - a.saves);
+/** The collections someone has made public (their single things: publishedThings). */
+export const collectionsBy = (who: string) => allPublic().filter((c) => c.by === who && !c.single).sort((a, b) => b.saves - a.saves);
 
 /** The demo's numbers for people and things, the same every time (the real app counts them). */
 export const followersOf = (who: string) => {
   const own = collectionsBy(who).reduce((s, c) => s + c.saves, 0);
   return Math.round(own / 3 + 40 + jitter(who) * 300);
 };
-export const savesOf = (item: PublicItem, from: PublicCollection) => Math.max(3, Math.round((from.saves / 12) * (0.4 + jitter(item.id))));
+export const savesOf = (item: PublicItem, from: PublicCollection) => (from.single ? from.saves : from.id.startsWith("pub-") ? keptBy(item.id) : Math.max(3, Math.round((from.saves / 12) * (0.4 + jitter(item.id)))));
+/** How many people really keep a copy of something published from a Mind. */
+const keptBy = (itemId: string) => peopleMinds().filter(([, m]) => Object.values(m.blocks).some((b) => b.savedFrom === itemId)).length;
 
 /** Public collections that fit one of your own, for "Related on Explore" under it in Mind. */
 export function relatedToMine(m: Mind, c: Collection, me: string, limit = 4): PublicCollection[] {

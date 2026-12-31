@@ -13,7 +13,7 @@
   border-radius: 13px;
   display: grid;
   place-items: center;
-  font-size: 24px;
+  font-size: calc(24px * var(--ts, 1));
   background: color-mix(in srgb, var(--tone, var(--ink)) 16%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--ink)) 22%, transparent);
 }
@@ -29,7 +29,7 @@
   gap: 10px;
   flex-shrink: 0;
   height: 50px;
-  padding: 0 10px 0 14px;
+  padding-block: 0; padding-inline: 14px 10px;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink-3);
@@ -47,13 +47,13 @@
   gap: 12px;
   width: 100%;
   min-height: 54px;
-  padding: 6px 6px 6px 4px;
+  padding-block: 6px; padding-inline: 4px 6px;
   border: none;
   border-radius: var(--r-md);
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
 }
 button.row { cursor: pointer; transition: background var(--t-fast); }
 button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
@@ -82,7 +82,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 }
 .addPill { background: var(--ink); color: var(--bg); }
 .quiet { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-2); }
-.ownerTag { flex-shrink: 0; padding-right: 6px; font: var(--t-footnote); color: var(--ink-3); }
+.ownerTag { flex-shrink: 0; padding-inline-end: 6px; font: var(--t-footnote); color: var(--ink-3); }
 .addAs { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 6px 4px 2px; font: var(--t-footnote); color: var(--ink-3); }
 .remove { width: 28px; height: 28px; flex-shrink: 0; border: none; border-radius: var(--r-pill); background: none; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
 .remove:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
@@ -98,13 +98,13 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .accessLine .rowText small { white-space: normal; }
 /* The share sheet's two choices, one grouped list like iOS: a hairline between, a tick on the one that's on. */
 .accessList { display: flex; flex-direction: column; flex-shrink: 0; padding: 0 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.accessOpt + .accessOpt::before { content: ""; display: block; height: 1px; margin-left: 46px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.accessPick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.accessOpt + .accessOpt::before { content: ""; display: block; height: 1px; margin-inline-start: 46px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.accessPick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 0; border: none; background: none; color: var(--ink); font: inherit; text-align: var(--start, left); cursor: pointer; }
 .accessPick .rowText small { white-space: normal; }
 .accessPick .accessIcon { transition: background var(--t-fast), color var(--t-fast); }
 .accessOn .accessIcon { background: var(--accent-soft); color: var(--accent); }
 .accessTick { width: 17px; flex-shrink: 0; display: grid; place-items: center; color: var(--accent); }
-.accessRole { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 0 46px; padding: 10px 0 12px; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); font: var(--t-footnote); color: var(--ink-3); }
+.accessRole { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: -4px 0; margin-inline: 46px 0; padding: 10px 0 12px; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); font: var(--t-footnote); color: var(--ink-3); }
 
 .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; flex-shrink: 0; }
 .btn {
@@ -143,7 +143,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   border-radius: 15px;
   display: grid;
   place-items: center;
-  font-size: 28px;
+  font-size: calc(28px * var(--ts, 1));
   background: color-mix(in srgb, var(--tone, var(--ink)) 16%, var(--card-bg));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--ink)) 22%, transparent);
 }
@@ -155,7 +155,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   overflow: hidden;
   display: grid;
   place-items: center;
-  font-size: 22px;
+  font-size: calc(22px * var(--ts, 1));
   background: color-mix(in srgb, var(--c) 14%, var(--card-bg));
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -207,7 +207,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .pickChips button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; }
 /* An item from Mind, one line of the list: the 44pt square, a title, one line about it.
    Every kind the same height, so the list reads as one list (ItemThumb.tsx). */
-.pickItem { min-height: 56px; padding: 6px 10px 6px 6px; }
+.pickItem { min-height: 56px; padding-block: 6px; padding-inline: 6px 10px; }
 .pickItem .rowText { gap: 2px; }
 
 .thumb {
@@ -231,7 +231,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .thPic::after, .thPalette::after, .thBook::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); pointer-events: none; }
 .thSite b { color: #FFFFFF; font: var(--t-headline); font-weight: var(--w-emph); }
 .thPlay { position: absolute; width: 20px; height: 20px; border-radius: var(--r-pill); display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #FFFFFF; font-style: normal; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.thPlay svg { margin-left: 1px; }
+.thPlay svg { margin-inline-start: 1px; }
 
 /* A book stands in the square at a book's shape, its spine shaded. */
 .thBookSlot { overflow: visible; }
@@ -242,14 +242,14 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 3px 5px 5px 3px;
+  border-start-start-radius: 3px; border-start-end-radius: 5px; border-end-end-radius: 5px; border-end-start-radius: 3px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--c) 82%, #fff), color-mix(in srgb, var(--c) 62%, #000));
   color: #FFFFFF;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .14);
 }
 .thBook b { font: var(--t-subhead); font-weight: var(--w-emph); }
 .thBook img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.thBook::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .22), rgba(255, 255, 255, .12)); }
+.thBook::before { content: ""; position: absolute; z-index: 1; inset-block: 0; inset-inline: 0 auto; width: 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .22), rgba(255, 255, 255, .12)); }
 
 /* A palette: its colours side by side, filling the square. */
 .thPalette { display: flex; }
@@ -264,15 +264,15 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 
 /* A date: the day on a calendar page. */
 .thCal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-.thCal em { font: 600 9px/10px var(--font-geist), system-ui, sans-serif; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--bad); }
-.thCal b { font: 600 19px/20px var(--font-geist), system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.thCal em { font: 600 calc(9px * var(--ts, 1))/calc(10px * var(--ts, 1)) var(--font-app), system-ui, sans-serif; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--bad); }
+.thCal b { font: 600 calc(19px * var(--ts, 1))/calc(20px * var(--ts, 1)) var(--font-app), system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* How far along: a ring, the count in it, a tick once it's all done. */
 .thRing { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .thRing svg { position: absolute; inset: 5px; width: 34px; height: 34px; }
 .thRing circle { fill: none; stroke-width: 3; stroke: color-mix(in srgb, var(--ink) 12%, transparent); }
 .thRing circle + circle { stroke: var(--accent); stroke-linecap: round; }
-.thRing b { position: relative; font: 600 10px/1 var(--font-geist), system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.thRing b { position: relative; font: 600 calc(10px * var(--ts, 1))/1 var(--font-app), system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .thRing.thFull circle + circle { stroke: var(--ok-mark); }
 .thRing.thFull b { color: var(--ok); }
 
@@ -284,27 +284,27 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .thGlyph[data-state="soon"] { background: color-mix(in srgb, var(--warn-mark) 14%, transparent); color: var(--warn); }
 .thGlyph[data-state="late"] { background: color-mix(in srgb, var(--bad-mark) 12%, transparent); color: var(--bad); }
 .thGlyph[data-state="ok"], .thGlyph[data-state="done"] { background: var(--ok-soft); color: var(--ok); }
-.thMoney b { font: 600 19px/1 var(--font-geist), system-ui, sans-serif; letter-spacing: -.02em; }
-.thMoney b[data-long] { font-size: 12px; }
+.thMoney b { font: 600 calc(19px * var(--ts, 1))/1 var(--font-app), system-ui, sans-serif; letter-spacing: -.02em; }
+.thMoney b[data-long] { font-size: calc(12px * var(--ts, 1)); }
 
 /* A habit: the last seven days, a bar for each, lit on the days it was done. */
 .thWeek { display: flex; align-items: center; justify-content: center; gap: 2px; }
 .thWeek i { width: 3px; height: 16px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .thWeek i[data-on] { background: var(--ok-mark); }
 
-.thQuote { font: 600 30px/1 Georgia, "Times New Roman", serif; padding-top: 12px; color: var(--ink-3); }
+.thQuote { font: 600 calc(30px * var(--ts, 1))/1 Georgia, "Times New Roman", serif; padding-top: 12px; color: var(--ink-3); }
 
 /* A flashcard: one card behind the other, the question on top. */
-.thCards i { position: absolute; width: 24px; height: 18px; border-radius: 4px; font: 600 11px/18px var(--font-geist), system-ui, sans-serif; font-style: normal; text-align: center; }
+.thCards i { position: absolute; width: 24px; height: 18px; border-radius: 4px; font: 600 calc(11px * var(--ts, 1))/calc(18px * var(--ts, 1)) var(--font-app), system-ui, sans-serif; font-style: normal; text-align: center; }
 .thCards i:first-child { transform: translate(3px, -3px) rotate(8deg); background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .thCards i:last-child { transform: translate(-2px, 2px); background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 
 /* ---- the card's other styles (Developer › Mind card in chat) ---- */
 
 /* Compact: one line, the whole card is the button. */
-.compact { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; cursor: pointer; }
+.compact { flex-direction: row; align-items: center; gap: 12px; padding-block: 10px; padding-inline: 10px 12px; cursor: pointer; }
 .compact > svg { flex-shrink: 0; color: var(--ink-3); }
-.iconSmall { width: 46px; height: 46px; border-radius: 13px; font-size: 24px; }
+.iconSmall { width: 46px; height: 46px; border-radius: 13px; font-size: calc(24px * var(--ts, 1)); }
 .compact .cardTitle, .compact b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compactSub { font: var(--t-footnote); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compactFrom { font: var(--t-caption1); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -318,9 +318,9 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   cursor: pointer;
   background: radial-gradient(120% 90% at 20% 10%, color-mix(in srgb, var(--tone) 50%, var(--card-bg)), color-mix(in srgb, var(--tone) 85%, var(--card-bg)));
 }
-.coverEmoji { width: 100%; height: 100%; display: grid; place-items: center; font-size: 56px; }
+.coverEmoji { width: 100%; height: 100%; display: grid; place-items: center; font-size: calc(56px * var(--ts, 1)); }
 .mosaic { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; }
-.mosaic .peekTile { aspect-ratio: auto; border-radius: 0; box-shadow: none; font-size: 30px; }
+.mosaic .peekTile { aspect-ratio: auto; border-radius: 0; box-shadow: none; font-size: calc(30px * var(--ts, 1)); }
 .mosaic3 > :first-child { grid-row: span 2; }
 .coverItem { display: block; height: 100%; pointer-events: none; }
 .coverItem > * { height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
@@ -340,7 +340,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
 }
 .shelfPic {
@@ -350,7 +350,7 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   overflow: hidden;
   display: grid;
   place-items: center;
-  font-size: 30px;
+  font-size: calc(30px * var(--ts, 1));
   background: color-mix(in srgb, var(--c, var(--ink)) 14%, var(--card-bg));
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -373,10 +373,10 @@ button.row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: var(--start, left);
   cursor: pointer;
 }
 .rowText small.requestWhat { color: var(--ink-2); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* Decline and Allow under the words, so what's asked for always shows in full. */
-.requestActions { display: flex; gap: 8px; width: 100%; padding-left: 50px; }
+.requestActions { display: flex; gap: 8px; width: 100%; padding-inline-start: 50px; }
 .requestActions > button { flex: 1; justify-content: center; height: 34px; }

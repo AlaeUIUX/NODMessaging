@@ -61,8 +61,8 @@
   margin: 0 -16px;
   padding: var(--e1-room, 4px) 16px calc(var(--e1-room, 4px) + 4px);
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 24px), transparent);
+  -webkit-mask-image: linear-gradient(var(--to-end, to right), transparent, #000 16px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(var(--to-end, to right), transparent, #000 16px, #000 calc(100% - 24px), transparent);
 }
 .chipRule { flex-shrink: 0; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 
@@ -72,7 +72,7 @@
 
 /* A shared collection: cover, icon over its edge, name and owner, the grid. */
 .shared { display: grid; gap: 10px; padding-bottom: 24px; }
-.sharedIcon { margin: -40px 0 0 10px; box-shadow: 0 0 0 4px var(--bg); }
+.sharedIcon { margin-block: -40px 0; margin-inline: 10px 0; box-shadow: 0 0 0 4px var(--bg); }
 .sharedGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; align-items: start; }
 
 /* A video's still while the link is read. */
@@ -188,7 +188,7 @@
 }
 .uploadRetry { border: none; color: var(--ink); cursor: pointer; }
 .uploadRetry:active { scale: .94; }
-.uploadBar { position: absolute; left: 12px; right: 12px; bottom: 6px; z-index: 2; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.uploadBar { position: absolute; inset-inline-start: 12px; inset-inline-end: 12px; bottom: 6px; z-index: 2; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
 .uploadBar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .1s linear; }
 
 .ring { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; }
@@ -197,7 +197,7 @@
 .ringTrack { stroke: color-mix(in srgb, var(--ink) 10%, transparent); }
 /* No transition: a change to the dash attribute never animates, and the ring would stay empty. Progress comes in small steps anyway. */
 .ringFill { stroke: var(--accent); stroke-linecap: round; }
-.ring b { font-size: 11px; font-weight: var(--w-emph); color: var(--ink); font-variant-numeric: tabular-nums; }
+.ring b { font-size: calc(11px * var(--ts, 1)); font-weight: var(--w-emph); color: var(--ink); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   .bone { animation: none; }

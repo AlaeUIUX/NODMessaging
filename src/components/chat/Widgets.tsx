@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { TONES } from "@/lib/chat/avatar";
 import { currencyName } from "@/lib/chat/money";
 import {
   CHART_LABEL, chartOf, chartsFor, hasCurrency, layoutOf, newWidget, placeAt, SIZE_LABEL, viewsOf, WHOSE_LABEL, WIDGET_GROUPS, WIDGETS,
@@ -9,7 +8,7 @@ import {
 } from "@/lib/chat/widgets";
 import type { BoardSummary } from "./Analytics";
 import {
-  IconBack, IconBoard, IconCalendar, IconChart, IconCheck, IconChecklist, IconClock, IconDrag, IconInbox, IconMessage,
+  IconBack, IconBoard, IconCalendar, IconChart, IconCheck, IconChecklist, IconClock, IconDrag, IconHelp, IconInbox, IconMessage,
   IconMinus, IconPoll, IconRoute, IconSliders, IconTask, IconWallet,
 } from "./Icons";
 import { Segmented, Sheet } from "./ui";
@@ -44,7 +43,7 @@ export const KIND_ICON: Record<WidgetKind, (size: number) => ReactNode> = {
 };
 
 /** Each group's colour: the add sheet's tiles, and the icon in a widget's corner (tokens in chat.module.css). */
-const GROUP_TONE: Record<string, string> = { Money: TONES.graphite, Work: "var(--tone-work)", Together: "var(--tone-together)", Time: "var(--tone-time)" };
+const GROUP_TONE: Record<string, string> = { Money: "var(--tone-money)", Work: "var(--tone-work)", Together: "var(--tone-together)", Time: "var(--tone-time)" };
 const groupOf = (k: WidgetKind) => WIDGET_GROUPS.find((x) => x.kinds.includes(k))!.title;
 const toneOf = (k: WidgetKind) => (groupOf(k) === "Money" ? "var(--ink)" : GROUP_TONE[groupOf(k)]);
 
@@ -385,7 +384,7 @@ export function WidgetBoard({ widgets, editing, scroll, render, titleOf, fresh, 
 
   return (
     <div className={g.boardWrap}>
-      <div ref={boardRef} className={`${g.board} ${drag ? g.carrying : ""} ${appear ? g.appear : ""}`} style={{ ["--rows" as string]: rows }}>
+      <div ref={boardRef} data-ltr="" data-tight="" className={`${g.board} ${drag ? g.carrying : ""} ${appear ? g.appear : ""}`} style={{ ["--rows" as string]: rows }}>
         {/* The grid, faintly, while something is carried. */}
         {drag && (
           <div className={g.guides} aria-hidden="true">
@@ -406,6 +405,7 @@ export function WidgetBoard({ widgets, editing, scroll, render, titleOf, fresh, 
           return (
             <div
               key={w.id}
+              data-flips=""
               className={[g.cell, drag?.id === w.id ? g.carriedFrom : "", landed === w.id ? g.landed : "", fresh === w.id ? g.fresh : ""].filter(Boolean).join(" ")}
               style={{ ...cellVars(b), ["--i" as string]: i }}
               onPointerDown={onPointerDown(w)}
@@ -580,16 +580,18 @@ function Options({ w, ctx, onChange }: { w: Widget; ctx: WidgetContext; onChange
 
 /**
  * Like the chat's + sheet: pick a kind, see it, choose its size and view, add
- * it. On an empty dashboard it opens on a short intro to widgets first, then
- * helps you pick your first one.
+ * it. The first time (an empty dashboard) it opens on a
+ * short intro to widgets; "How widgets work" plays it again later.
  */
-export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onStarter, onClose }: {
+export function AddWidgetSheet({ render, ctx: given, boards, intro, empty = intro, onAdd, onStarter, onClose }: {
   render: (w: Widget) => ReactNode;
   ctx?: WidgetContext;
   /** Older callers: just the boards. */
   boards?: BoardSummary[];
   /** Start on the intro. */
   intro: boolean;
+  /** Nothing on the dashboard yet: it's their first widget, and the suggested set is offered too. */
+  empty?: boolean;
   onAdd: (w: Widget) => void;
   /** Fill the dashboard with the suggested set instead. */
   onStarter: () => void;
@@ -599,7 +601,7 @@ export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onSta
   const [step, setStep] = useState(intro ? 0 : INTRO_STEPS);
   const [draft, setDraft] = useState<Widget | null>(null);
   const learning = step < INTRO_STEPS;
-  const title = learning ? "Dashboard" : draft ? WIDGETS[draft.kind].label : intro ? "Your first widget" : "Add a widget";
+  const title = learning ? "Dashboard" : draft ? WIDGETS[draft.kind].label : empty ? "Your first widget" : "Add a widget";
   return (
     <Sheet title={title} onClose={onClose}>
       {(close) => learning ? (
@@ -614,7 +616,7 @@ export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onSta
         </>
       ) : (
         <>
-          {intro && <p className={g.blurb}>Start with what you check most. Add, resize and move widgets anytime.</p>}
+          {empty && <p className={g.blurb}>Start with what you check most. Add, resize and move widgets anytime.</p>}
           {WIDGET_GROUPS.map((grp, gi) => (
             <div key={grp.title} className={styles.addGroup}>
               <p className={styles.sheetLabel}>{grp.title}</p>
@@ -628,7 +630,8 @@ export function AddWidgetSheet({ render, ctx: given, boards, intro, onAdd, onSta
               </div>
             </div>
           ))}
-          {intro && <button className={g.starter} onClick={() => close(onStarter)}>Add suggested widgets</button>}
+          {empty && <button className={g.starter} onClick={() => close(onStarter)}>Add suggested widgets</button>}
+          <button className={g.starter} onClick={() => setStep(0)}><IconHelp size={16} />How widgets work</button>
         </>
       )}
     </Sheet>

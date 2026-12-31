@@ -2,30 +2,33 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { chatIdentity, initials } from "@/lib/chat/avatar";
-import { dayKey } from "@/lib/chat/mind";
+import { dayKey, locate, patchBlock, updateMind, useMind, type Mind } from "@/lib/chat/mind";
 import { usePrefs } from "@/lib/chat/account";
 import { convertCents, moneyShort } from "@/lib/chat/money";
 import { readKey } from "@/lib/chat/storage";
-import { billShares, doneColumn, money, unclaimedItems } from "@/lib/chat/ops";
+import { useNudges, type Nudge } from "@/lib/chat/nudges";
+import { billBalance, billOwed, billPaid, billShares, doneColumn, money, requestOwed, unclaimedItems } from "@/lib/chat/ops";
+import { isAsk, isCancelled, netText, openAll, type OpenWith } from "@/lib/chat/settle";
 import { useChat, userById } from "@/lib/chat/store";
 import type { Card, Chat, ChatState, Message, Task } from "@/lib/chat/types";
 import { useWidgets, WIDGETS, type Widget } from "@/lib/chat/widgets";
 import {
-  BLUE, BLUE_INK, ChecklistTrack, clock, cumulative, DAY, daysInMonth, dummyBaseline, euro, monthKey,
+  BLUE, BLUE_INK, ChecklistTrack, clock, cumulative, DAY, daysInMonth, dummyBaseline, monthKey,
   monthName, people, plural, prevMonthKey, prevMonthName, Row, rowMoney, shortDate, shortTime, SHOWN, WEEK, type Upcoming,
 } from "./AnalyticsParts";
 import { outcome } from "./Artifacts";
 import Avatar from "./Avatar";
 import {
-  IconAt, IconBell, IconBoard, IconCalendar, IconChecklist, IconClock, IconGrid, IconLocation, IconMinus, IconMoneyReceive,
+  IconAt, IconBell, IconBoard, IconCalendar, IconCheck, IconChecklist, IconClock, IconGrid, IconLocation, IconMinus, IconMoneyReceive,
   IconMoneySend, IconPlus, IconPoll, IconReceipt, IconRoute, IconSliders,
 } from "./Icons";
 import Logo from "./Logo";
 import { HoldMenu } from "./MindHold";
 import { MyTasks } from "./Project";
+import { SettleUpSheet, SettleWatcher } from "./SettleUp";
 import { Sheet, useNow } from "./ui";
 import { TrendChart } from "./Charts";
-import { BoardsSheet, bucketOf, currencyOf, isOverdue, isPast, messageStats, nextUp, spendSeries, spendTicks, WidgetBody, weekItems, whenText } from "./WidgetBodies";
+import { BoardsSheet, bucketOf, currencyOf, isOverdue, isPast, messageStats, nextUp, placeOf, spendSeries, spendTicks, WidgetBody, weekItems, whenText } from "./WidgetBodies";
 import { AddWidgetSheet, EditWidgetSheet, WidgetBoard, widgetTitle, type WidgetContext } from "./Widgets";
 import { Segmented } from "./ui";
 import styles from "./chat.module.css";
@@ -44,7 +47,10 @@ import g from "./widgets.module.css";
  * Where every card type lives, so nothing is ambiguously "sort of covered":
  *   payment, bill      → Spending + Balances, each in its own currency (never
  *                         converted) + Needs you (Payment bucket); paid back
- *                         to you → Spending's "paid back" line
+ *                         to you → Spending's "paid back" line. The payment
+ *                         and the "ask" Settle up posts stand for bills and
+ *                         requests counted on their own, so they add nothing
+ *                         (lib/chat/settle.ts)
  *   project (boards)   → Tasks widget (stage gauge, MyTasks drill-down)
  *   checklist (items)  → Checklists widget (per-list dot tracks)
  *   checklist (a       → Needs you (Request bucket) — someone asking to edit
@@ -55,6 +61,11 @@ import g from "./widgets.module.css";
  *                         timed events/stops → This week
  *   reminder           → This week, and Needs you (Reminder) for 30 minutes
  *                         after it goes off: it's asking you to do something now
+ *   reminder in Mind   → the same two, marked "From Mind", but until you tick
+ *                         it off: once it's past it counts as overdue
+ *   "Remind me about   → Up next and This week, and Needs you for 30 minutes;
+ *     this" (nudges)      a tap goes to the message
+ *   anything cancelled → nowhere
  *   @mention (unread)  → Needs you (Mention): someone asked you by name
  *   location           → excluded — a live status, not a trackable metric
  *   sketch, tictactoe,
@@ -110,7 +121,7 @@ export interface MoneyRow { key: string; title: string; detail: string; amount: 
  * "still open" semantics, since this feed shows finished and one-off items too. */
 function summarize(message: Message, me: string, now: number): Omit<ActivityItem, "message" | "chat" | "kind"> | null {
   const c = message.card;
-  if (!c || message.deletedAt) return null;
+  if (!c || message.deletedAt || isCancelled(c)) return null;
   const category = CATEGORY[c.type];
 
   switch (c.type) {
@@ -188,30 +199,31 @@ function summarize(message: Message, me: string, now: number): Omit<ActivityItem
       };
     }
     case "payment": {
+      const sum = money(Math.round(c.amount * 100), c.currency);
       if (c.mode === "sent") {
         const isAuthor = message.authorId === me;
         return {
-          category, title: c.note || "Payment", stats: [{ kind: "type", text: euro(c.amount) }],
-          detail: `${isAuthor ? "You sent" : "Sent to you"} · ${euro(c.amount)}`, needsMe: false, resolved: true,
+          category, title: c.note || "Payment", stats: [{ kind: "type", text: sum }],
+          detail: `${isAuthor ? "You sent" : "Sent to you"} · ${sum}`, needsMe: false, resolved: true,
         };
       }
       const unpaid = c.from.filter((id) => !c.paidBy.includes(id));
-      const owe = c.from.includes(me) && !c.paidBy.includes(me);
+      const owe = requestOwed(message, me) > 0;
       return {
-        category, title: c.note || `Request · ${euro(c.amount)}`, stats: [{ kind: "type", text: euro(c.amount) }],
-        detail: owe ? `You owe ${euro(c.amount)}` : unpaid.length ? `${unpaid.length} unpaid` : "Settled",
+        category, title: c.note || `Request · ${sum}`, stats: [{ kind: "type", text: sum }],
+        detail: owe ? `You owe ${sum}` : unpaid.length ? `${unpaid.length} unpaid` : "Settled",
         needsMe: owe, resolved: unpaid.length === 0,
       };
     }
     case "bill": {
       const shares = billShares(c);
-      const owing = Object.keys(shares).filter((id) => id !== c.paidBy && shares[id] > 0 && !c.paid.includes(id));
+      const owing = Object.keys(shares).filter((id) => billOwed(c, id) > 0);
       const unclaimed = unclaimedItems(c).length;
       const mine = owing.includes(me);
       return {
         category, title: c.merchant,
         stats: [{ kind: "type", text: money(c.total, c.currency) }, { kind: "people", text: people(Object.keys(shares).length) }],
-        detail: mine ? `You owe ${money(shares[me], c.currency)}` : unclaimed ? `${unclaimed} unclaimed` : owing.length ? `${owing.length} to pay` : "Settled",
+        detail: mine ? `You owe ${money(billOwed(c, me), c.currency)}` : unclaimed ? `${unclaimed} unclaimed` : owing.length ? `${owing.length} to pay` : "Settled",
         needsMe: mine, resolved: owing.length === 0 && unclaimed === 0,
       };
     }
@@ -292,7 +304,14 @@ export interface PlanSummary {
   /** Stops still to do, soonest first; `at` is the stop's time, or its day. */
   next: { key: string; title: string; at: number; timed: boolean; place?: string }[];
 }
-export interface NeedsEntry { key: string; category: NeedsCategory; title: string; detail: string; chat: Chat; message: Message }
+export interface NeedsEntry {
+  key: string; category: NeedsCategory; title: string; detail: string;
+  /** Where it is. A reminder from Mind is in no chat: it has `mind`, its item's id, instead. */
+  chat?: Chat; message?: Message; mind?: string;
+}
+/** What a person keeps for themselves that belongs on the dashboard too. */
+export interface Own { mind?: Mind | null; nudges?: Nudge[] }
+const NO_OWN: Own = {};
 type ChecklistItem = ActivityItem & { message: Message & { card: Extract<Card, { type: "checklist" }> } };
 
 /**
@@ -331,11 +350,11 @@ export function weekStart(t: number) {
 }
 
 /** Everything the dashboard's widgets draw from, in one pass over your chats. */
-export function buildDashboard(state: ChatState, me: string, now: number, home = "EUR") {
+export function buildDashboard(state: ChatState, me: string, now: number, home = "EUR", own: Own = NO_OWN) {
   const items: ActivityItem[] = [];
   const upcoming: Upcoming[] = [];
   const messageLog: MessageLog[] = [];
-  const mentions: NeedsEntry[] = [];
+  const mentions: (NeedsEntry & { message: Message })[] = [];
   const dueReminders: NeedsEntry[] = [];
   // This week runs Monday to Sunday, earlier days included; Up next looks a full seven days ahead from now.
   const monday = weekStart(now);
@@ -365,7 +384,24 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
   const polls: PollSummary[] = [];
   const plans: PlanSummary[] = [];
 
-  // Money, kept apart per currency: payments are in euros, a bill in its own (see lib/chat/money.ts).
+  // Someone's ask to settle up stands for everything open between you when they sent it: one thing to pay, not each of them again.
+  const asks = new Map<string, number>();
+  for (const list of Object.values(state.messages)) {
+    for (const m of list) {
+      const c = m.card;
+      if (c?.type !== "payment" || m.deletedAt || !isAsk(c) || !requestOwed(m, me)) continue;
+      const k = `${m.authorId}:${c.currency ?? "EUR"}`;
+      asks.set(k, Math.max(asks.get(k) ?? 0, m.createdAt));
+    }
+  }
+  const inAsk = (m: Message) => {
+    const c = m.card;
+    if (c?.type !== "bill" && c?.type !== "payment") return false;
+    if (isAsk(c)) return false;
+    return m.createdAt <= (asks.get(`${c.type === "bill" ? c.paidBy : m.authorId}:${c.currency ?? "EUR"}`) ?? 0);
+  };
+
+  // Money, kept apart per currency: a payment or a bill counts in its own (see lib/chat/money.ts).
   type Building = MoneyBucket & { curDaily: number[]; prevDaily: number[] };
   const buckets = new Map<string, Building>();
   const B = (currency: string): Building => {
@@ -425,13 +461,14 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
         });
       }
       const c = message.card;
-      if (!c || message.deletedAt) continue;
+      if (!c || message.deletedAt || isCancelled(c)) continue;
       const sum = summarize(message, me, now);
       if (sum) items.push({ message, chat, kind: KIND_LABEL[c.type], ...sum });
 
-      if (c.type === "payment") {
-        // Payments and requests are in euros.
-        const b = B("EUR");
+      // A payment or an ask from Settle up covers bills and requests that are counted below on their own.
+      if (c.type === "payment" && !c.settles) {
+        const currency = c.currency ?? "EUR";
+        const b = B(currency);
         const cents = Math.round(c.amount * 100);
         const at = message.createdAt;
         if (c.mode === "sent" && message.authorId === me) {
@@ -440,7 +477,7 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
         if (c.mode === "request") {
           if (c.from.includes(me) && !c.paidBy.includes(me)) {
             b.youOwe += cents;
-            b.oweRows.push({ key: message.id, title: c.note || "Payment request", detail: `To ${userById(message.authorId).name}`, amount: cents, currency: "EUR", chat, message });
+            b.oweRows.push({ key: message.id, title: c.note || "Payment request", detail: `To ${userById(message.authorId).name}`, amount: cents, currency, chat, message });
           }
           if (message.authorId === me) {
             for (const id of c.from) {
@@ -450,7 +487,7 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
               }
               b.owedToYou += cents;
               b.owedByIds.add(id);
-              b.owedRows.push({ key: `${message.id}:${id}`, title: userById(id).name, detail: c.note || "Payment request", amount: cents, currency: "EUR", chat, message });
+              b.owedRows.push({ key: `${message.id}:${id}`, title: userById(id).name, detail: c.note || "Payment request", amount: cents, currency, chat, message });
             }
           }
           if (c.from.includes(me) && c.paidBy.includes(me)) {
@@ -466,24 +503,33 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
         const b = B(c.currency);
         const shares = billShares(c);
         const mine = shares[me] ?? 0;
-        if (c.paidBy !== me && mine > 0 && !c.paid.includes(me)) {
-          b.youOwe += mine;
-          b.oweRows.push({ key: message.id, title: c.merchant, detail: `To ${userById(c.paidBy).name}`, amount: mine, currency: c.currency, chat, message });
-        }
-        if (c.paidBy === me) {
-          for (const [id, v] of Object.entries(shares)) {
-            if (id === me || v <= 0) continue;
-            if (c.paid.includes(id)) {
-              receive(b, v, message.createdAt, { key: `${message.id}:${id}:back`, title: userById(id).name, detail: c.merchant, chat, message });
-              continue;
-            }
-            b.owedByIds.add(id);
-            b.owedToYou += v;
-            b.owedRows.push({ key: `${message.id}:${id}`, title: userById(id).name, detail: c.merchant, amount: v, currency: c.currency, chat, message });
+        /** What's left of someone's share. Below zero, they paid too much and the rest goes back to them. */
+        const owe = (amount: number, to: string) => {
+          b.youOwe += amount;
+          b.oweRows.push({ key: `${message.id}:${to}`, title: c.merchant, detail: `${to === c.paidBy ? "To" : "Back to"} ${userById(to).name}`, amount, currency: c.currency, chat, message });
+        };
+        const owed = (amount: number, by: string) => {
+          b.owedByIds.add(by);
+          b.owedToYou += amount;
+          b.owedRows.push({ key: `${message.id}:${by}`, title: userById(by).name, detail: c.merchant, amount, currency: c.currency, chat, message });
+        };
+        if (c.paidBy !== me) {
+          const left = billBalance(c, me);
+          if (left > 0) owe(left, c.paidBy);
+          if (left < 0) owed(-left, c.paidBy);
+        } else {
+          for (const id of new Set([...Object.keys(shares), ...c.paid])) {
+            if (id === me) continue;
+            const left = billBalance(c, id);
+            const back = Math.min(billPaid(c, id), shares[id] ?? 0);
+            if (back > 0) receive(b, back, message.createdAt, { key: `${message.id}:${id}:back`, title: userById(id).name, detail: c.merchant, chat, message });
+            if (left > 0) owed(left, id);
+            if (left < 0) owe(-left, id);
           }
         }
-        if (c.paid.includes(me) && mine > 0) {
-          spend(b, mine, message.createdAt, { key: `${message.id}:bill`, title: c.merchant, detail: c.paidBy === me ? "Your share" : `Paid to ${userById(c.paidBy).name}`, chat, message });
+        const gone = c.paidBy === me ? (c.paid.includes(me) ? mine : 0) : Math.min(billPaid(c, me), mine);
+        if (gone > 0) {
+          spend(b, gone, message.createdAt, { key: `${message.id}:bill`, title: c.merchant, detail: c.paidBy === me ? "Your share" : `Paid to ${userById(c.paidBy).name}`, chat, message });
         }
       }
       if (c.type === "event" && c.startsAt >= monday && c.startsAt < horizon) {
@@ -547,6 +593,27 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
     }
   }
 
+  // Your own reminders. One in Mind waits until you tick it off, however old; one on a message rings once, like a chat's.
+  for (const b of Object.values(own.mind?.blocks ?? {})) {
+    if (b.kind !== "reminder" || b.done || !b.at || b.at >= horizon) continue;
+    const title = b.title || "Reminder";
+    upcoming.push({ key: `mind:${b.id}`, at: b.at, timed: true, title, sub: "From Mind", icon: <IconBell size={15} />, mind: b.id });
+    if (b.at <= now) {
+      dueReminders.push({ key: `mind:${b.id}`, category: "Reminder", title, detail: `Due ${dayKey(b.at) === dayKey(now) ? clock(b.at) : shortDate(b.at)}`, mind: b.id });
+    }
+  }
+  for (const n of own.nudges ?? []) {
+    if (n.at >= horizon || (n.firedAt === null ? n.at < monday : now - n.at >= LIVE_FOR)) continue;
+    const chat = state.chats.find((c) => c.id === n.chatId);
+    const message = [...(state.archive[n.chatId] ?? []), ...(state.messages[n.chatId] ?? [])].find((m) => m.id === n.messageId);
+    if (!chat?.memberIds.includes(me) || !message || message.deletedAt) continue;
+    const label = chatIdentity(chat, me, userById).label;
+    upcoming.push({ key: `nudge:${n.id}`, at: n.at, timed: true, title: n.text, sub: `About a message · ${label}`, icon: <IconBell size={15} />, chat, message });
+    if (n.at <= now && now - n.at < LIVE_FOR) {
+      dueReminders.push({ key: `nudge:${n.id}`, category: "Reminder", title: n.text, detail: `Due ${clock(n.at)}`, chat, message });
+    }
+  }
+
   items.sort((a, b) => b.message.createdAt - a.message.createdAt);
   upcoming.sort((a, b) => a.at - b.at);
   polls.sort((a, b) => b.message.createdAt - a.message.createdAt);
@@ -587,7 +654,7 @@ export function buildDashboard(state: ChatState, me: string, now: number, home =
     ...dueReminders,
     ...mentions.sort((a, b) => b.message.createdAt - a.message.createdAt),
     ...items
-      .filter((it) => it.needsMe && !["project", "checklist"].includes(it.message.card!.type))
+      .filter((it) => it.needsMe && !["project", "checklist"].includes(it.message.card!.type) && !inAsk(it.message))
       .map((it) => ({ key: it.message.id, category: CARD_NEEDS_CATEGORY[it.message.card!.type]!, title: it.title, detail: it.detail, chat: it.chat, message: it.message })),
     ...accessRequests.map((r) => ({
       key: `access:${r.message.id}`, category: "Request" as const, title: r.title,
@@ -632,6 +699,12 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
   /** The widget a sheet was opened from: a board sheet follows its view and board. */
   const [from, setFrom] = useState<Widget | null>(null);
   const open = (chat: Chat, message: Message) => onOpenChat(chat, message.id);
+  /** The person whose Settle up sheet is open, and the currency it starts on. */
+  const [settling, setSettling] = useState<{ userId: string; currency: string } | null>(null);
+  /** A reminder kept in Mind, opened from a row. */
+  const [reminder, setReminder] = useState<string | null>(null);
+  const { mind } = useMind(me);
+  const nudges = useNudges(me);
 
   const widgets = useWidgets(me);
   const [editing, setEditing] = useState(false);
@@ -646,7 +719,8 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
 
   // Money is kept per currency; the main one (Settings › Currency) is where a new money widget starts.
   const [prefs] = usePrefs(me);
-  const data = useMemo(() => buildDashboard(state.data, me, now, prefs.currency), [state.data, me, now, prefs.currency]);
+  const data = useMemo(() => buildDashboard(state.data, me, now, prefs.currency, { mind, nudges }), [state.data, me, now, prefs.currency, mind, nudges]);
+  const between = useMemo(() => openAll(state.data, me), [state.data, me]);
   /** The currency a money sheet shows: the widget's it was opened from, and you can switch. */
   const [sheetCur, setSheetCur] = useState<string | null>(null);
   const ctx: WidgetContext = useMemo(() => {
@@ -679,7 +753,17 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     if (first) flash("First widget added. Hold it to edit or move.");
   };
+  // The intro plays the first time, while there's nothing here yet.
   const startAdding = () => setAdding(widgets.list.length ? "add" : "intro");
+  const tickReminder = (id: string) => {
+    if (updateMind(me, (m) => patchBlock(m, id, { done: true }))) flash("Reminder done", () => updateMind(me, (m) => patchBlock(m, id, { done: false })));
+  };
+  const openMind = (id: string, done?: boolean) => (done ? tickReminder(id) : setReminder(id));
+  /** A row that's in a chat goes there; one from Mind opens here (or is ticked off). */
+  const go = (x: { chat?: Chat; message?: Message; mind?: string }, done?: boolean) => {
+    if (x.mind) openMind(x.mind, done);
+    else if (x.chat && x.message) open(x.chat, x.message);
+  };
 
   const openSheet = (kind: SheetKind, w?: Widget) => { setFrom(w ?? null); setSheetCur(w ? currencyOf(w, data) : null); setSheet(kind); };
   const tapWidget = (w: Widget) => {
@@ -696,11 +780,11 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
       case "messages": return openSheet("chats");
       case "next": {
         const first = nextUp(data, w.view, now)[0];
-        if (first) open(first.chat, first.message);
+        if (first) go(first);
       }
     }
   };
-  const body = (w: Widget) => <WidgetBody w={w} d={data} now={now} me={me} open={open} openChat={(c) => onOpenChat(c)} sheet={(k) => openSheet(k as SheetKind, w)} />;
+  const body = (w: Widget) => <WidgetBody w={w} d={data} now={now} me={me} open={open} openMind={openMind} openChat={(c) => onOpenChat(c)} sheet={(k) => openSheet(k as SheetKind, w)} />;
   const titleOf = (w: Widget) => widgetTitle(w, ctx);
   // A money sheet: one currency at a time, with a switch when there's money in more than one.
   const bucket = bucketOf(data, sheetCur ?? data.home);
@@ -713,6 +797,32 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
       </div>
     ) : null;
   };
+  /** Who it's with, each with one Settle up for everything between you in this currency. */
+  const perPerson = (dir: "owe" | "owed", close: (after?: () => void) => void) => {
+    const list = [...between.values()].flat().filter((w) => w.currency === bucket.currency && w.lines.some((l) => l.dir === dir));
+    const both = (w: OpenWith) => w.lines.some((l) => l.dir !== dir);
+    return list.length > 0 && (
+      <>
+        <p className={s.shs}>With each person</p>
+        <div className={s.list}>
+          {list.map((w) => {
+            const u = userById(w.userId);
+            return (
+              <Row
+                key={w.userId}
+                icon={<Avatar glyph={initials(u.fullName)} tone={u.tone} photo={u.photo} size={32} shape="circle" />}
+                title={u.name}
+                detail={both(w) ? `${netText(w)}, both ways counted` : netText(w)}
+                action="Settle up"
+                onOpen={() => close(() => setSettling({ userId: w.userId, currency: w.currency }))}
+              />
+            );
+          })}
+        </div>
+        <p className={s.shs}>What it’s made of</p>
+      </>
+    );
+  };
   const week = weekItems(data, now);
   const chatStats = messageStats(data, from?.kind === "messages" ? from : { view: "chats" }, me, now);
   const boardSheetTasks = from?.kind === "boards" && from.board ? data.boardTasks.filter((t) => t.boardKey === from.board) : data.boardTasks;
@@ -721,7 +831,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
     <>
       <header className={styles.profile}>
         <div className={styles.profileRow}>
-          <div className={s.greeting}>
+          <div className={s.greeting} data-tight="">
             <span className={s.greetingDate}>{dateLabel}</span>
             <b className={s.greetingText}>{greetingWord}, {meUser.name}</b>
           </div>
@@ -754,6 +864,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
               <button className={styles.primaryWide} onClick={startAdding}>Set up Dashboard</button>
             </div>
           ) : (
+            <>
             <WidgetBoard
               widgets={widgets.list}
               editing={editing}
@@ -770,6 +881,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
               onEditAll={() => setEditing(true)}
               onAdd={startAdding}
             />
+            </>
           )}
         </div>
       </div>
@@ -793,6 +905,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
           render={body}
           ctx={ctx}
           intro={adding === "intro"}
+          empty={widgets.list.length === 0}
           onAdd={add}
           onStarter={() => { widgets.starter(); flash("Suggested widgets added. Hold one to edit."); }}
           onClose={() => setAdding(null)}
@@ -823,10 +936,10 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                   key={it.key}
                   icon={NEEDS_ICON[it.category]}
                   title={it.title}
-                  detail={`${it.detail} · ${chatIdentity(it.chat, me, userById).label}`}
+                  detail={`${it.detail} · ${placeOf(it, me)}`}
                   detailColor="var(--warn)"
                   action={NEEDS_ACTION[it.category]}
-                  onOpen={() => close(() => open(it.chat, it.message))}
+                  onOpen={() => close(() => go(it, true))}
                 />
               ))}
               {data.needsEntries.length > SHOWN + 3 && (
@@ -908,7 +1021,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                 <>
                   <p className={`${s.shs} ${s.shsLate}`}>Overdue · {week.late.length}</p>
                   <div className={s.list}>
-                    {week.late.map((u) => <Row key={u.key} icon={u.icon} title={u.title} detail={u.sub} time={whenText(u, now)} timeColor="var(--bad)" onOpen={() => close(() => open(u.chat, u.message))} />)}
+                    {week.late.map((u) => <Row key={u.key} icon={u.icon} title={u.title} detail={u.sub} time={whenText(u, now)} timeColor="var(--bad)" onOpen={() => close(() => go(u))} />)}
                   </div>
                 </>
               )}
@@ -922,7 +1035,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
                     <p className={s.shs}>{today ? "Today" : day.toLocaleDateString(undefined, { weekday: "long" })} · {day.getDate()}</p>
                     <div className={s.list}>
                       {list.map((u) => (
-                        <Row key={u.key} icon={u.icon} title={u.title} detail={u.sub} time={whenText(u, now)} muted={isPast(u, now)} onOpen={() => close(() => open(u.chat, u.message))} />
+                        <Row key={u.key} icon={u.icon} title={u.title} detail={u.sub} time={whenText(u, now)} muted={isPast(u, now)} onOpen={() => close(() => go(u))} />
                       ))}
                     </div>
                   </div>
@@ -1049,6 +1162,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
               <div className={s.money}>
                 <div><span>Total in {bucket.currency}</span><b style={{ color: bucket.youOwe ? "var(--warn)" : undefined }}>{cash(bucket.youOwe)}</b></div>
               </div>
+              {perPerson("owe", close)}
               {bucket.oweRows.length > 0 ? (
                 <div className={s.list}>
                   {bucket.oweRows.map((r) => (
@@ -1078,6 +1192,7 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
               <div className={s.money}>
                 <div><span>Total in {bucket.currency}</span><b>{cash(bucket.owedToYou)}</b></div>
               </div>
+              {perPerson("owed", close)}
               {bucket.owedRows.length > 0 ? (
                 <div className={s.list}>
                   {bucket.owedRows.map((r) => (
@@ -1138,6 +1253,22 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
         </Sheet>
       )}
 
+      <SettleWatcher />
+      {settling && <SettleUpSheet {...settling} onClose={() => setSettling(null)} onToast={flash} />}
+      {reminder && mind?.blocks[reminder] && (
+        <ReminderSheet
+          title={mind.blocks[reminder].title || "Reminder"}
+          at={mind.blocks[reminder].at ?? now}
+          where={locate(mind, reminder)?.collection.name}
+          onDone={() => tickReminder(reminder)}
+          onLater={() => {
+            const at = Date.now() + 3_600_000;
+            if (updateMind(me, (m) => patchBlock(m, reminder, { at }))) flash(`Moved to ${clock(at)}`);
+          }}
+          onClose={() => setReminder(null)}
+        />
+      )}
+
       {toast && (
         <div key={toast.id} className={`${styles.toast} ${styles.glassStrong} ${styles.mindToast} ${toast.undo ? styles.toastActions : ""} ${toast.leaving ? styles.toastLeaving : ""}`} role="status">
           <span className={styles.toastText}>{toast.text}</span>
@@ -1145,5 +1276,36 @@ export default function AnalyticsTab({ onOpenChat, onSettings }: {
         </div>
       )}
     </>
+  );
+}
+
+/** A reminder kept in Mind, opened from Up next or This week: when it's for, and the two things to do with it. */
+function ReminderSheet({ title, at, where, onDone, onLater, onClose }: {
+  title: string;
+  at: number;
+  /** The collection it's in. */
+  where?: string;
+  onDone: () => void;
+  onLater: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet title="Reminder" onClose={onClose}>
+      {(close) => (
+        <>
+          <div className={styles.accessSheet}>
+            <span className={styles.accessIcon}><IconBell size={24} /></span>
+            <b>{title}</b>
+            <p>
+              {new Date(at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}, {clock(at)}
+              <br />
+              From Mind{where ? ` · ${where}` : ""}
+            </p>
+          </div>
+          <button className={`${styles.primaryWide} ${g.wideRow}`} onClick={() => close(onDone)}><IconCheck size={18} />Mark as done</button>
+          <button className={`${styles.secondaryWide} ${g.wideRow}`} onClick={() => close(onLater)}><IconClock size={18} />Remind me in an hour</button>
+        </>
+      )}
+    </Sheet>
   );
 }

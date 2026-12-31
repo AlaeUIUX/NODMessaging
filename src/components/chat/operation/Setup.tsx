@@ -486,7 +486,7 @@ function LeadPicker({ info, op, live, members, crews, zoneId, value, onChange }:
         <>
           <label className={styles.sheetSearch}>
             <IconSearch size={16} />
-            <input placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input aria-label="Search people" placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           <div className={styles.listGroup}>
             {value && (
@@ -499,7 +499,7 @@ function LeadPicker({ info, op, live, members, crews, zoneId, value, onChange }:
               const p = userById(u);
               const on = u === value;
               return (
-                <button key={u} className={styles.contactRow} onClick={() => { onChange(u); setOpen(false); setQ(""); }}>
+                <button aria-pressed={on} key={u} className={styles.contactRow} onClick={() => { onChange(u); setOpen(false); setQ(""); }}>
                   <Avatar glyph={initials(p.fullName)} tone={p.tone} photo={p.photo} size={36} shape="circle" />
                   <span className={styles.contactText}><b>{p.fullName}</b><small>{detail(u)}</small></span>
                   <span className={`${styles.pickCircle} ${on ? styles.pickOn : ""}`}>{on && <IconCheck size={12} />}</span>
@@ -581,7 +581,7 @@ export function ZoneSheet({ groupId, zoneId, onClose, onToast }: { groupId: stri
             {areas.length > 0 && (
               <div className={styles.chipGrid} aria-label="Areas so far">
                 {areas.map((x) => (
-                  <button key={x} className={`${styles.choice} ${area === x ? styles.choiceOn : ""}`} onClick={() => setArea(x)}>{x}</button>
+                  <button aria-pressed={area === x} key={x} className={`${styles.choice} ${area === x ? styles.choiceOn : ""}`} onClick={() => setArea(x)}>{x}</button>
                 ))}
               </div>
             )}
@@ -914,9 +914,9 @@ export function CrewLinkSheet({ groupId, onClose, onToast }: { groupId: string; 
         <>
           <p className={styles.sheetLabel}>Checks in to</p>
           <div className={styles.chipGrid}>
-            <button className={`${styles.choice} ${!zoneId ? styles.choiceOn : ""}`} onClick={() => setZoneId(null)}>No zone</button>
+            <button aria-pressed={!zoneId} className={`${styles.choice} ${!zoneId ? styles.choiceOn : ""}`} onClick={() => setZoneId(null)}>No zone</button>
             {op.zones.map((z) => (
-              <button key={z.id} className={`${styles.choice} ${zoneId === z.id ? styles.choiceOn : ""}`} onClick={() => setZoneId(z.id)}>{z.code}</button>
+              <button aria-pressed={zoneId === z.id} key={z.id} className={`${styles.choice} ${zoneId === z.id ? styles.choiceOn : ""}`} onClick={() => setZoneId(z.id)}>{z.code}</button>
             ))}
           </div>
         </>

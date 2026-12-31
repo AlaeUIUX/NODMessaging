@@ -3,9 +3,9 @@
 .av { display: inline-flex; }
 .avRing { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
 .stack { display: inline-flex; align-items: center; }
-.stack > * + * { margin-left: -6px; }
+.stack > * + * { margin-inline-start: -6px; }
 .stackMore {
-  display: inline-grid; place-items: center; margin-left: -6px; padding: 0 5px; border-radius: var(--r-pill);
+  display: inline-grid; place-items: center; margin-inline-start: -6px; padding: 0 5px; border-radius: var(--r-pill);
   background: var(--fill-2); font: var(--t-caption2); font-weight: var(--w-emph); box-shadow: 0 0 0 2px var(--surface);
 }
 
@@ -30,7 +30,7 @@
 }
 .codeLg {
   width: 58px; height: 58px; border-radius: 18px; flex-shrink: 0; display: grid; place-items: center;
-  background: var(--ink); color: var(--page); font-size: 22px; font-weight: 700;
+  background: var(--ink); color: var(--page); font-size: calc(22px * var(--ts, 1)); font-weight: 700;
 }
-.crewDot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; flex-shrink: 0; }
+.crewDot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-inline-end: 5px; vertical-align: 1px; flex-shrink: 0; }
 .prio { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }

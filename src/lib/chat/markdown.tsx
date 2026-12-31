@@ -3,10 +3,11 @@ import { emojify } from "./emoji";
 
 /**
  * A small, Slack-flavoured markdown dialect. Inline: **bold**, _italic_,
- * ++underline++, ~~strike~~, `code`, [text](url), @mention. Block (per line):
+ * ++underline++, ~~strike~~, `code`, [text](url), @mention, and web addresses
+ * as they're typed. Block (per line):
  * "# " heading, "- " bullet, "1. " numbered, "> " quote.
  */
-const INLINE = /(\*\*|~~|\+\+|_)(?=\S)([\s\S]*?\S)\1|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|@([A-Za-z][A-Za-z0-9_]*)/g;
+const INLINE = /(\*\*|~~|\+\+|_)(?=\S)([\s\S]*?\S)\1|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|@([A-Za-z][A-Za-z0-9_]*)|(https?:\/\/[^\s<>()[\]]+|\bwww\.[^\s<>()[\]]+)/g;
 
 function isBoundary(char: string | undefined) {
   return char === undefined || /[\s(["'`*~+]/.test(char);
@@ -21,14 +22,20 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const re = new RegExp(INLINE.source, "g");
 
   while ((match = re.exec(text))) {
-    const [full, marker, content, code, linkText, href, mention] = match;
+    const [, marker, content, code, linkText, href, mention] = match;
+    let full = match[0];
     // Don't treat mid-word underscores (snake_case) as emphasis.
     if (marker === "_" && !isBoundary(text[match.index - 1])) continue;
 
     if (match.index > cursor) out.push(...emojify(text.slice(cursor, match.index), `${keyPrefix}-t${cursor}`));
     const key = `${keyPrefix}-${match.index}`;
 
-    if (mention) out.push(<span className="mention" key={key}>@{mention}</span>);
+    if (match[7]) {
+      // The punctuation that ends a sentence isn't part of the address, nor is a marker that closes around it.
+      full = match[7].replace(/[.,;:!?'"’”*_~]+$/, "");
+      out.push(<a key={key} href={full.startsWith("http") ? full : `https://${full}`} target="_blank" rel="noopener noreferrer">{full}</a>);
+      re.lastIndex = match.index + full.length;
+    } else if (mention) out.push(<span className="mention" key={key}>@{mention}</span>);
     else if (code) out.push(<code key={key}>{code}</code>);
     else if (href) out.push(<a key={key} href={href} target="_blank" rel="noopener noreferrer">{linkText}</a>);
     else if (marker === "**") out.push(<strong key={key}>{renderInline(content, key)}</strong>);

@@ -267,8 +267,16 @@ function run(gid: string, get: Get): () => void {
     }
   };
 
-  /* ---- (d) moves: the people sent accept a few seconds apart ---- */
+  /* ---- (d) moves: the people sent answer a few seconds apart; someone whose own zone would be left thin says no ---- */
 
+  const canSpare = (u: string) => {
+    const r = ready();
+    const zoneId = r?.l.presence[u]?.zoneId;
+    const z = zoneId ? r?.info.operation?.zones.find((x) => x.id === zoneId) : undefined;
+    if (!r || !z) return true;
+    const st = staffing(r.l, z);
+    return (st.n - 1) / st.target >= 0.75;
+  };
   const onDecide = (requestId: string) => {
     const req = opLive(gid)?.requests.find((x) => x.id === requestId);
     if (!req || req.status !== "approved") return;
@@ -277,7 +285,7 @@ function run(gid: string, get: Get): () => void {
     people.forEach((u, i) => later(2600 + i * 1700, () => {
       if (!leader() || liveSet().has(u)) return;
       if (opLive(gid)?.requests.find((x) => x.id === requestId)?.accepts[u] !== "pending") return;
-      get().act.answer(requestId, true, u);
+      get().act.answer(requestId, canSpare(u), u);
     }));
   };
 
@@ -301,7 +309,7 @@ function run(gid: string, get: Get): () => void {
     if (action.t === "radio.release") onRelease(action.id);
     else if (action.t === "broadcast.add") onBroadcast(action.broadcast.id, action.broadcast.by, false);
     else if (action.t === "broadcast.remind") onBroadcast(action.id, action.by, true);
-    else if (action.t === "request.decide" && action.approve) onDecide(action.id);
+    else if ((action.t === "request.decide" && action.approve) || action.t === "request.ask") onDecide(action.id);
   });
 
   later(3000 + Math.random() * 2000, chatter);
@@ -332,6 +340,7 @@ function actionKey(a: OpAction): string | null {
     case "broadcast.add": return `broadcast:${a.broadcast.id}`;
     case "broadcast.remind": return `remind:${a.feedId}`;
     case "request.decide": return `decide:${a.id}`;
+    case "request.ask": return `ask:${a.feedId}`;
     default: return null;
   }
 }

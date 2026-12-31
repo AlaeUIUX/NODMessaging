@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSay } from "@/lib/chat/words";
 import { chatIdentity, TONES } from "@/lib/chat/avatar";
 import { emojify } from "@/lib/chat/emoji";
 import { landingChannel } from "@/lib/chat/groups";
@@ -9,7 +10,7 @@ import Avatar from "./Avatar";
 import Logo from "./Logo";
 import { previewParts, Ticks, type RowData } from "./InboxRow";
 import type { HoldAction } from "./MindHold";
-import { useDialog } from "./ui";
+import { useDialog, pressed } from "./ui";
 import styles from "./chat.module.css";
 import inbox from "./inbox.module.css";
 
@@ -38,6 +39,7 @@ export function ChatHold({ anchor, row, me, actions, onOpen, onClose }: {
   onClose: () => void;
 }) {
   const { state, lastReadAt } = useChat();
+  const say = useSay();
   const rootRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const [place, setPlace] = useState<{ height: number; menuTop: number; fromY: number } | null>(null);
@@ -99,7 +101,8 @@ export function ChatHold({ anchor, row, me, actions, onOpen, onClose }: {
             className={inbox.peek}
             style={{ top: TOP, left: SIDE, right: SIDE, height: place.height, ["--from-y" as string]: `${place.fromY}px` }}
             role="button"
-            tabIndex={-1}
+            tabIndex={0}
+            onKeyDown={(e) => { if (pressed(e)) close(onOpen); }}
             aria-label={`Open ${id.label}`}
             onClick={() => close(onOpen)}
           >
@@ -145,7 +148,7 @@ export function ChatHold({ anchor, row, me, actions, onOpen, onClose }: {
               })}
             </div>
           </div>
-          <div className={`${styles.menu} ${styles.glassStrong}`} style={{ top: place.menuTop, left: SIDE, width: 262, transformOrigin: "top left" }} role="menu">
+          <div className={`${styles.menu} ${styles.glassStrong}`} style={{ top: place.menuTop, left: SIDE, width: 262, transformOrigin: "top left" }} role="menu" aria-label="What you can do with this chat">
             {actions.map((a, i) => {
               if (a === "sep") return <div key={`sep-${i}`} className={styles.menuSep} />;
               return (
@@ -156,7 +159,7 @@ export function ChatHold({ anchor, row, me, actions, onOpen, onClose }: {
                   className={`${styles.menuItem} ${a.danger ? styles.danger : ""}`}
                   onClick={() => close(a.run)}
                 >
-                  {a.label}
+                  {say(a.label)}
                   {a.icon}
                 </button>
               );

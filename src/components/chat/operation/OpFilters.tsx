@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  openRequestsIn, staffing, zoneStatus,
+  needsDecision, openRequestsIn, staffing, zoneStatus,
   type FeedEvent, type OpLive,
 } from "@/lib/chat/operation";
 import type { OperationZone } from "@/lib/chat/types";
@@ -45,7 +45,7 @@ const ZONE_ONLY: { id: ZoneOnly; label: string }[] = [
  * nothing pressing scores 0 and keeps its place in the setup order.
  */
 function urgency(live: OpLive, z: OperationZone) {
-  const waiting = openRequestsIn(live, z.id).filter((r) => r.status === "pending");
+  const waiting = openRequestsIn(live, z.id).filter(needsDecision);
   const st = staffing(live, z);
   return (zoneStatus(live, z.id) === "issue" ? 1000 : 0)
     + waiting.filter((r) => r.urgency === "urgent").length * 100
@@ -58,7 +58,7 @@ export function zonesFor(live: OpLive, zones: OperationZone[], f: ZoneFilter) {
   const is = (z: OperationZone, k: ZoneOnly) => {
     if (k === "issue") return zoneStatus(live, z.id) === "issue";
     if (k === "short") { const st = staffing(live, z); return st.n < st.target; }
-    return openRequestsIn(live, z.id).some((r) => r.status === "pending");
+    return openRequestsIn(live, z.id).some(needsDecision);
   };
   const list = f.only.length ? zones.filter((z) => f.only.some((k) => is(z, k))) : [...zones];
   const n = (z: OperationZone) => staffing(live, z).n;
@@ -94,7 +94,7 @@ const LOG_KINDS: { id: LogKind; label: string }[] = [
 ];
 const kindOf = (e: FeedEvent): LogKind =>
   e.kind === "checkin" || e.kind === "checkout" || e.kind === "move" ? "people"
-    : e.kind === "request" || e.kind === "decision" ? "requests"
+    : e.kind === "request" || e.kind === "decision" || e.kind === "short" || e.kind === "ask" ? "requests"
       : e.kind === "broadcast" || e.kind === "remind" ? "broadcasts"
         : e.kind === "task" ? "tasks" : e.kind === "day" ? "day" : "zones";
 

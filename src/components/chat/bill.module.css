@@ -25,8 +25,8 @@
   align-items: center;
   gap: 2px;
   height: 40px;
-  margin-left: -8px;
-  padding: 0 10px 0 4px;
+  margin-inline-start: -8px;
+  padding-block: 0; padding-inline: 4px 10px;
   border: none;
   border-radius: var(--r-pill);
   background: none;
@@ -63,7 +63,7 @@
   border: none;
   border-radius: var(--r-md);
   background: none;
-  text-align: left;
+  text-align: var(--start, left);
   font: inherit;
   color: var(--ink);
   cursor: pointer;
@@ -108,8 +108,8 @@
 .scanStopped .scanPhoto { max-height: 150px; }
 .sweep {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   top: 0;
   height: 72px;
   pointer-events: none;
@@ -146,13 +146,13 @@
   background: #FFFEFB;
   color: #2A2724;
   box-shadow: var(--e2);
-  font: 400 11px/16px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font: 400 calc(11px * var(--ts, 1))/calc(16px * var(--ts, 1)) ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 .paper > b { font-weight: 700; text-align: center; letter-spacing: .12em; }
-.paper > small { text-align: center; font-size: 10px; color: #6F6A64; }
+.paper > small { text-align: center; font-size: calc(10px * var(--ts, 1)); color: #6F6A64; }
 .paper hr { width: 100%; margin: 7px 0; border: none; border-top: 1px dashed #BDB7AF; }
 .paper p { margin: 0; display: flex; justify-content: space-between; gap: 10px; }
 .paper p span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -163,13 +163,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 12px 6px 6px;
+  padding-block: 6px; padding-inline: 6px 12px;
   border: none;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   font: var(--t-footnote);
   color: var(--ink-2);
-  text-align: left;
+  text-align: var(--start, left);
   cursor: zoom-in;
 }
 .photoRef img { width: 44px; height: 44px; border-radius: var(--r-xs); object-fit: cover; flex-shrink: 0; }
@@ -203,7 +203,7 @@
 }
 .currency select {
   height: 48px;
-  padding: 0 32px 0 14px;
+  padding-block: 0; padding-inline: 14px 32px;
   border: none;
   outline: none;
   background: none;
@@ -215,17 +215,17 @@
   cursor: pointer;
 }
 .currency select option { color: #1C1917; }
-.currency > svg { position: absolute; right: 12px; pointer-events: none; }
+.currency > svg { position: absolute; inset-inline-end: 12px; pointer-events: none; }
 .currency:focus-within, .itemRow:focus-within, .extraRow:focus-within { box-shadow: 0 0 0 2px var(--accent-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
 
 .itemRows { display: grid; gap: 6px; }
 .itemHead, .itemRow { display: grid; grid-template-columns: minmax(0, 1fr) 40px 76px 28px; gap: 6px; align-items: center; }
-.itemHead { padding: 0 6px 0 12px; font: var(--t-caption1); color: var(--ink-3); }
+.itemHead { padding-block: 0; padding-inline: 12px 6px; font: var(--t-caption1); color: var(--ink-3); }
 .itemHead span:nth-child(2) { text-align: center; }
-.itemHead span:nth-child(3) { text-align: right; padding-right: 8px; }
+.itemHead span:nth-child(3) { text-align: var(--end, right); padding-inline-end: 8px; }
 .itemRow {
   height: 48px;
-  padding: 0 6px 0 12px;
+  padding-block: 0; padding-inline: 12px 6px;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   animation: rowIn var(--t-mid) var(--ease-out) both;
@@ -238,13 +238,13 @@
   outline: none;
   background: none;
   font: var(--t-body);
-  font-size: 16px;
+  font-size: calc(16px * var(--ts, 1));
   color: var(--ink);
 }
 .itemRow input::placeholder, .extraRow input::placeholder { color: var(--ink-3); opacity: .7; }
 .itemQty, .itemTotal { border-radius: var(--r-xs); font-variant-numeric: tabular-nums; }
 .itemRow .itemQty { text-align: center; background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.itemRow .itemTotal { text-align: right; padding-right: 8px; }
+.itemRow .itemTotal { text-align: var(--end, right); padding-inline-end: 8px; }
 .itemHalf { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bill-warn) 55%, transparent); }
 .removeBtn {
   width: 28px;
@@ -283,9 +283,9 @@
   border: none;
   outline: none;
   background: none;
-  text-align: right;
+  text-align: var(--end, right);
   font: var(--t-body);
-  font-size: 16px;
+  font-size: calc(16px * var(--ts, 1));
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -347,12 +347,12 @@
 }
 .claimHead { display: flex; justify-content: space-between; gap: 10px; font: var(--t-subhead); font-weight: var(--w-control); }
 .claimHead > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.claimHead em { font-style: normal; color: var(--ink-3); margin-right: 4px; }
-.claimHead > span:last-child { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.claimHead em { font-style: normal; color: var(--ink-3); margin-inline-end: 4px; }
+.claimHead > span:last-child { flex-shrink: 0; text-align: var(--end, right); font-variant-numeric: tabular-nums; }
 .claimHead small { display: block; font: var(--t-caption1); color: var(--ink-3); }
 .claimPeople { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
 /* More people than fit: the row fades at its end, so it reads as one to scroll. */
-.claimPeople:has(> :nth-child(6)) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+.claimPeople:has(> :nth-child(6)) { -webkit-mask-image: linear-gradient(var(--to-end, to right), #000 calc(100% - 28px), transparent); mask-image: linear-gradient(var(--to-end, to right), #000 calc(100% - 28px), transparent); padding-inline-end: 24px; }
 .claimPeople::-webkit-scrollbar { display: none; }
 .claimPeople button {
   position: relative;
@@ -380,7 +380,7 @@
   position: absolute;
   top: 26px;
   left: 50%;
-  margin-left: 8px;
+  margin-inline-start: 8px;
   width: 16px;
   height: 16px;
   border-radius: var(--r-pill);
@@ -409,12 +409,12 @@
 .billSettled .billTotal { color: var(--ink-2); }
 .settledTag { color: var(--bill-ok); display: inline-flex; align-items: center; gap: 3px; }
 
-.bill .people { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+.bill .people { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .people li { display: flex; align-items: center; gap: 8px; min-height: 36px; font: var(--t-subhead); }
 .personName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.personName small { display: block; font: var(--t-caption1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.personName small { display: block; white-space: normal; text-wrap: balance; font: var(--t-caption1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .personShare { font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.people em { font-style: normal; font: var(--t-footnote); min-width: 42px; text-align: right; }
+.people em { font-style: normal; font: var(--t-footnote); min-width: 42px; text-align: var(--end, right); }
 .people em.tagPaid { color: var(--bill-ok); font-weight: var(--w-emph); }
 .tagOwes { color: var(--ink-3); }
 .payBtn, .settleBtn {
@@ -451,7 +451,7 @@
   color: var(--ink-2);
   cursor: pointer;
 }
-.itemsToggle > span:first-child { flex: 1; text-align: left; }
+.itemsToggle > span:first-child { flex: 1; text-align: var(--start, left); }
 .chev { display: flex; transition: transform var(--t-mid) var(--ease-out); }
 .chevOpen { transform: rotate(180deg); }
 .unclaimedTag {
@@ -474,7 +474,7 @@
   padding: 6px 2px;
   border: none;
   background: none;
-  text-align: left;
+  text-align: var(--start, left);
   font: var(--t-subhead);
   color: var(--ink);
 }
@@ -482,7 +482,7 @@ button.item { cursor: pointer; }
 button.item:active { opacity: .7; }
 .itemText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .itemText > span { overflow-wrap: anywhere; }
-.itemText > span em { font-style: normal; color: var(--ink-3); margin-right: 4px; }
+.itemText > span em { font-style: normal; color: var(--ink-3); margin-inline-end: 4px; }
 .itemText small { display: flex; align-items: center; gap: 6px; font: var(--t-caption1); color: var(--ink-3); }
 .itemPrice { flex-shrink: 0; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .itemCheck {

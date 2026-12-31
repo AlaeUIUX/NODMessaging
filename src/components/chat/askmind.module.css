@@ -1,0 +1,62 @@
+/* Ask: the way in beside search, the question, and the answer with what it's from. Neutral throughout. */
+
+.row { display: flex; align-items: center; gap: 8px; }
+.row > label { flex: 1; min-width: 0; }
+.entry {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding-inline: 14px 16px; border: none; border-radius: var(--r-pill);
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font: var(--t-subhead); font-weight: var(--w-control); white-space: nowrap; cursor: pointer; transition: transform var(--t-fast);
+}
+.entry:active { transform: scale(.96); }
+
+.tries, .lines { border-radius: var(--r-md); background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.try, .line, .message {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding-inline: 16px 14px; padding-block: 10px; border: none; background: none;
+  color: var(--ink); font: var(--t-subhead); text-align: var(--start, left); cursor: pointer; transition: background var(--t-fast);
+}
+.try:active, .line:active, .message:active { background: var(--fill); }
+.try + .try, .line + .line { border-block-start: 1px solid var(--line); }
+.try > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.try > svg, .line > svg, .message > svg, .why > svg { flex-shrink: 0; color: var(--ink-3); }
+.try > svg:dir(rtl), .line > svg:dir(rtl), .message > svg:dir(rtl), .why > svg:dir(rtl) { scale: -1 1; }
+.try:focus-visible, .line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.field {
+  display: flex; align-items: center; gap: 9px; min-height: 50px; padding-inline: 16px 7px; border-radius: 25px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line-2);
+}
+.field > svg { flex-shrink: 0; color: var(--ink-3); }
+.field:focus-within { box-shadow: 0 0 0 1.5px var(--ink-3); }
+.field input { flex: 1; min-width: 0; border: none; outline: none; background: none; color: var(--ink); font: var(--t-body); font-size: calc(16px * var(--ts, 1)); text-overflow: ellipsis; }
+.field input::placeholder { color: var(--ink-3); }
+.go { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border: none; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); cursor: pointer; transition: transform var(--t-fast), opacity var(--t-fast); }
+.go:disabled { opacity: .25; cursor: default; }
+.go:not(:disabled):active { transform: scale(.92); }
+
+.answer:empty { display: none; }
+.said { display: flex; flex-direction: column; gap: 10px; animation: said 320ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes said { from { opacity: 0; transform: translateY(8px); } }
+.lead { margin: 6px 4px 2px; font: var(--t-title3); font-weight: var(--w-emph); letter-spacing: -.012em; color: var(--ink); overflow-wrap: anywhere; text-wrap: pretty; }
+.hint { margin: -6px 4px 2px; font: var(--t-footnote); color: var(--ink-2); text-wrap: pretty; }
+.hit { display: flex; flex-direction: column; gap: 6px; border-radius: var(--r-md); cursor: pointer; transition: transform var(--t-fast); }
+.hit:active { transform: scale(.985); }
+.hit:focus-visible, .message:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.card { min-width: 0; }
+.why { display: flex; align-items: center; gap: 3px; padding-inline: 4px; font: var(--t-caption1); color: var(--ink-2); }
+
+.line { min-height: 52px; }
+.tick { width: 20px; height: 20px; flex-shrink: 0; display: grid; place-items: center; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.ticked { background: var(--ink); color: var(--surface); box-shadow: none; }
+.lineText, .messageText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lineText b { font: var(--t-subhead); font-weight: var(--w-control); overflow-wrap: anywhere; }
+.lineText small, .messageText small { font: var(--t-caption1); color: var(--ink-2); overflow-wrap: anywhere; }
+
+.message { align-items: flex-start; border-radius: var(--r-md); background: var(--surface); box-shadow: 0 0 0 1px var(--line); padding-block: 12px; }
+.message > svg { align-self: center; }
+.messageText b { font: var(--t-footnote); font-weight: var(--w-emph); }
+.messageText > span { font: var(--t-subhead); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+/* Above a search's own results. */
+.inline { margin-block: 0 20px; }
+.inChat { margin-block-end: 16px; }
+
+@media (prefers-reduced-motion: reduce) { .said { animation: none; } }

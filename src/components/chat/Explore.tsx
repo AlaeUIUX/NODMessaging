@@ -5,28 +5,29 @@ import { isOffline } from "@/lib/chat/api";
 import { chatIdentity, initials, TONES } from "@/lib/chat/avatar";
 import { Emoji, emojify } from "@/lib/chat/emoji";
 import {
-  addCollection, addedFrom, allPublic, asBlock, friendsOf, hasPicture, onWall as publicOnWall, peopleLine, publicCollection, publicItem, rankGroups,
+  addCollection, addedFrom, allPublic, asBlock, friendsOf, hasPicture, onWall as publicOnWall, peopleLine, publicCollection, publicItem, publishedThings, rankGroups,
   saveItem, shapeOf, suggestCollection, TOPIC_LABEL, topicsOnExplore, type PublicCollection, type PublicItem, type Ranked, type Topic,
   type WallEntry, type WallThing,
 } from "@/lib/chat/explore";
 import { OPEN_EXPLORE, takePendingExplore, toggleFollow, updateExploreFlags, useExploreFlags } from "@/lib/chat/exploreFlags";
 import { engage, newSession, nextPage, record, relatedThings, type FeedCtx, type FeedModule, type FeedSession, type FeedThing } from "@/lib/chat/feed";
 import { addMember, groupInfo, landingChannel } from "@/lib/chat/groups";
-import { isUnassigned, makeCollection, MIND_FAILED, place, useMind } from "@/lib/chat/mind";
+import { failureText, isUnassigned, makeCollection, MIND_FAILED, place, sendItem, useMind, type Mind, type MindFailure } from "@/lib/chat/mind";
 import { useChat, userById } from "@/lib/chat/store";
 import type { Attachment, Chat } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import { DragScroll } from "./Composer";
 import {
-  appendFeed, ClusterRow, CollectionPage, CollectionStrip, creator, CreatorPage, Endless, FeedWall, insertAfterThing, InterestsSheet,
+  appendFeed, ClusterRow, CollectionPage, CollectionStrip, creator, CreatorPage, Endless, FeedWall, insertAfterThing, InterestsSheet, mapThings, prependThing,
   removeThing, restoreThing, SimilarPage, thingsIn, ThingPage, Wall, type ExploreNav, type FeedSeg, type FeedSpot,
 } from "./ExplorePages";
 import { GroupBanner } from "./Groups";
-import { IconBookmark, IconCheck, IconClose, IconFolder, IconOpen, IconSearch, IconShare, IconSparkles, IconUserGroup } from "./Icons";
+import { IconBookmark, IconCheck, IconClose, IconEdit, IconFolder, IconOpen, IconPlus, IconSearch, IconShare, IconSparkles, IconUserGroup } from "./Icons";
 import { ChipSkeleton, ExploreSkeleton, LoadFailed, RowSkeleton, useFirstLoad, useSettled } from "./Loading";
 import Logo from "./Logo";
 import { BlockView, KIND_LABEL } from "./MindBlocks";
 import { HoldMenu, useHoldMenu, type HoldAction } from "./MindHold";
+import { AddPublicSheet, EditPublicSheet, TakeDownAlert, targetOf, YourPage, type Posted, type PublicTarget } from "./Publish";
 import { Sheet } from "./ui";
 import styles from "./chat.module.css";
 import x from "./explore.module.css";
@@ -47,6 +48,16 @@ interface FeedState { session: FeedSession; segs: FeedSeg[]; cols: number; grown
 
 const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
 const short = (id: string) => creator(id).name.split(" ")[0];
+/** Where a thing is from, in a line: its collection, or who made it public when it's on its own. */
+const fromLine = (pc: PublicCollection) => (pc.single ? `From ${short(pc.by)}` : `From ${pc.emoji} ${pc.name}`);
+/** What a new collection made for it is called: after the collection it's from, or its topic. */
+const newName = (pc: PublicCollection) => (pc.single ? TOPIC_LABEL[pc.topics[0]] ?? "From Explore" : pc.name);
+/** The wall with your own things as your Mind has them now. */
+const asNow = (segs: FeedSeg[], mind: Mind | null, me: string) => mapThings(segs, (t) => {
+  if (t.collection.by !== me) return t;
+  const now = mind ? publicItem(t.item.id) : null;
+  return now ? { ...t, item: now.item, collection: now.collection } : null;
+});
 const pictureOf = (item: PublicItem) => item.image ?? item.attachment?.url ?? item.attachment?.dataUrl ?? null;
 
 export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (chat: Chat) => void; onSettings: () => void }) {
@@ -77,7 +88,11 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   const load = useFirstLoad(`explore:${me}`, { canFail: true });
   useEffect(() => {
     const failed = (e: Event) => {
-      if ((e as CustomEvent<{ userId: string }>).detail.userId === me) flash(`Couldn't save to Mind. ${isOffline() ? "You're offline." : "Try again."}`);
+      const d = (e as CustomEvent<MindFailure>).detail;
+      if (d.userId !== me) return;
+      // Something of yours made public, changed or taken down: said as what it was, with Try again.
+      if (d.change === "publish") flash(failureText(d), d.retry && { label: "Try again", run: d.retry });
+      else flash(`Couldn't save to Mind. ${isOffline() ? "You're offline." : "Try again."}`);
     };
     window.addEventListener(MIND_FAILED, failed);
     return () => window.removeEventListener(MIND_FAILED, failed);
@@ -93,7 +108,12 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     const session = newSession();
     const cols = (scrollRef.current?.clientWidth ?? 390) >= 620 ? 3 : 2;
     const ctx = ctxFor(c);
-    const segs = appendFeed([], [...nextPage(ctx, session), ...nextPage(ctx, session)], cols);
+    let segs = appendFeed([], [...nextPage(ctx, session), ...nextPage(ctx, session)], cols);
+    // What you posted in the last day comes first in For you, newest on top.
+    if (c === "foryou") {
+      const recent = publishedThings(me).filter((s) => !s.covered && publicOnWall(s.items[0]) && Date.now() - s.updatedAt < 24 * 3600_000).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 2);
+      for (const s of recent.reverse()) segs = prependThing(segs, { kind: "thing", item: s.items[0], collection: s, why: "You made this public" }, cols);
+    }
     const f: FeedState = { session, segs, cols, grown: new Set() };
     setFeeds((m) => ({ ...m, [c]: f }));
   };
@@ -105,6 +125,8 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chip, load.state]);
   const feed = feeds[chip] ?? null;
+  // Your own things on the wall as they are in Mind now: gone once taken down, changed once edited, back if that didn't go through.
+  const segs = feed ? asNow(feed.segs, mind, me) : [];
   const loadMore = () => {
     if (!feed || feed.done) return;
     const entries = nextPage(ctxFor(chip), feed.session);
@@ -193,10 +215,10 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
       saveTo(item, target.id, from);
       flash(`Saved to ${target.emoji} ${target.name}`, { label: "Change", run: () => change(item, from) });
     } else {
-      const col = makeCollection(from.name, from.emoji, from.tone);
+      const col = makeCollection(newName(from), from.emoji, from.tone);
       update((m) => ({ ...m, collections: [...m.collections, col] }));
       saveTo(item, col.id, from);
-      flash(`Saved to a new ${from.emoji} ${from.name}`, { label: "Change", run: () => change(item, from) });
+      flash(`Saved to a new ${from.emoji} ${newName(from)}`, { label: "Change", run: () => change(item, from) });
     }
   };
   /** Pick the collection: moves it if it's already saved, saves it if not. */
@@ -219,11 +241,11 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
         }
       }}
       onNew={() => {
-        const col = makeCollection(from.name, from.emoji, from.tone);
+        const col = makeCollection(newName(from), from.emoji, from.tone);
         update((m) => saveItem({ ...m, collections: [...m.collections, col] }, item, col.id).mind);
         setSaved((s) => ({ ...s, [item.id]: { col: col.id, block: "" } }));
         record(me, "save", from);
-        flash(`Saved to ${from.emoji} ${from.name}`);
+        flash(`Saved to ${from.emoji} ${newName(from)}`);
       }}
     />,
   );
@@ -254,6 +276,63 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     pendingGrow.current = { chip, item: t.item, col: t.collection };
     openThing(t.item, t.collection, t.why);
   };
+
+  /* ---- yours: adding, changing and taking down ---- */
+  /** Photos still going up: they're on Explore once they have. */
+  const [going, setGoing] = useState<string[]>([]);
+  const putOnWall = useCallback((blockId: string) => {
+    const pc = publishedThings(me).find((s) => s.items[0].id === `${s.id}:${blockId}`);
+    if (!pc || !publicOnWall(pc.items[0])) return;
+    setFeeds((m) => (m.foryou ? { ...m, foryou: { ...m.foryou, segs: prependThing(m.foryou.segs, { kind: "thing", item: pc.items[0], collection: pc, why: "You made this public", grown: true }, m.foryou.cols) } } : m));
+  }, [me, setFeeds]);
+  const posted = (r: Posted) => {
+    if ("collectionId" in r.target) {
+      const id = `pub-${me}-${r.target.collectionId}`;
+      flash(`${r.name} is on Explore`, { label: "Open", run: () => push({ kind: "collection", id }) });
+      return;
+    }
+    const { blockId } = r.target;
+    if (r.waiting) {
+      setGoing((g) => [...g, blockId]);
+      flash(isOffline() ? "It goes on Explore once you’re back online." : "Uploading. It’s on Explore when it’s done.");
+      return;
+    }
+    putOnWall(blockId);
+    if (!pages.length) {
+      setChip("foryou");
+      setQuery("");
+      scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    flash("It’s on Explore, and in your Mind.");
+  };
+  useEffect(() => {
+    if (!going.length || !mind) return;
+    const settled = going.filter((id) => mind.blocks[id]?.unsent !== "waiting");
+    if (!settled.length) return;
+    const t = setTimeout(() => {
+      setGoing((g) => g.filter((id) => !settled.includes(id)));
+      for (const id of settled) {
+        const b = mind.blocks[id];
+        if (b?.unsent === "failed") flash("Couldn’t upload it.", { label: "Try again", run: () => { setGoing((g) => [...g, id]); sendItem(me, id); } });
+        else if (b) { putOnWall(id); flash("It’s on Explore, and in your Mind."); }
+      }
+    });
+    return () => clearTimeout(t);
+  }, [going, mind, me, flash, putOnWall]);
+  const addPublic = () => setSheet(<AddPublicSheet me={me} onClose={closeSheet} onPosted={posted} />);
+  const takeDown = (target: PublicTarget) => setSheet(
+    <TakeDownAlert
+      me={me}
+      target={target}
+      onClose={closeSheet}
+      onDone={(name) => {
+        // Its own page has nothing to show now, so it closes too.
+        setPages((s) => s.filter((p) => (p.kind === "creator" ? true : p.kind === "collection" ? !!publicCollection(p.id) : !!publicItem(p.id))));
+        flash(`${name} is off Explore. It’s still in your Mind.`);
+      }}
+    />,
+  );
+  const editPublic = (target: PublicTarget) => setSheet(<EditPublicSheet me={me} target={target} onClose={closeSheet} onSaved={() => flash("Saved")} onTakeDown={() => takeDown(target)} />);
 
   const nav: ExploreNav = {
     me,
@@ -293,6 +372,7 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
       void navigator.clipboard?.writeText(link).catch(() => {});
       flash(`Link to ${what} copied`);
     },
+    manage: (pc) => editPublic(targetOf(pc)),
   };
 
   /* ---- Not interested: off the wall, that collection rests for a few days, and Undo puts it back ---- */
@@ -340,7 +420,12 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
       ]),
       { id: "send", label: "Send to a chat", icon: <IconShare />, run: () => send(t.item, t.collection) },
       { id: "similar", label: "Find similar", icon: <IconSearch />, run: () => nav.findSimilar(t.item, t.collection) },
-      { id: "from", label: `See ${t.collection.name}`, icon: <IconSparkles />, run: () => nav.openCollection(t.collection.id) },
+      // Public on its own: there's no collection to see, so whoever made it.
+      ...(!t.collection.single ? [{ id: "from", label: `See ${t.collection.name}`, icon: <IconSparkles />, run: () => nav.openCollection(t.collection.id) }]
+        : t.collection.by !== me ? [{ id: "from", label: `More from ${short(t.collection.by)}`, icon: <IconUserGroup />, run: () => nav.openCreator(t.collection.by) }] : []),
+      ...(t.collection.single && t.collection.by === me ? ["sep" as const,
+        { id: "edit", label: "Edit description", icon: <IconEdit />, run: () => editPublic(targetOf(t.collection)) },
+        { id: "down", label: "Take down", icon: <IconClose />, danger: true, run: () => takeDown(targetOf(t.collection)) }] : []),
       ...(onWall && t.collection.by !== me ? ["sep" as const, { id: "hide", label: "Not interested", icon: <IconClose />, danger: true, run: () => notInterested(t) }] : []),
     ]);
   });
@@ -393,8 +478,8 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
     .filter((p): p is Ranked<Chat> & { id: string } => !!p.value && !p.value.removedAt);
   const q = query.trim().toLowerCase();
   const found = q ? (() => {
-    const cols = allPublic().filter((c) => c.by !== me && [c.name, c.description, creator(c.by).name, ...c.topics.map((t) => TOPIC_LABEL[t])].some((s) => s.toLowerCase().includes(q)));
-    const things: WallEntry[] = allPublic().filter((c) => c.by !== me).flatMap((c) => c.items
+    const cols = allPublic().filter((c) => !c.single && [c.name, c.description, creator(c.by).name, ...c.topics.map((t) => TOPIC_LABEL[t])].some((s) => s.toLowerCase().includes(q)));
+    const things: WallEntry[] = allPublic().flatMap((c) => c.items
       // A thing matches on its words, or on its collection's topics ("cinematography" finds film).
       .filter((i) => publicOnWall(i) && `${i.title} ${i.body ?? ""} ${i.note ?? ""} ${(i.tags ?? []).join(" ")} ${c.topics.map((t) => TOPIC_LABEL[t]).join(" ")}`.toLowerCase().includes(q))
       .map((item) => ({ kind: "thing" as const, item, collection: c })))
@@ -421,18 +506,18 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
             <div className={x.stack}>
               {found.cols.length > 0 && (
                 <div className={x.wallStack}>
-                  {found.cols.map((pc) => <CollectionStrip key={pc.id} pc={pc} added={nav.added(pc.id)} onOpen={() => nav.openCollection(pc.id)} onCreator={() => nav.openCreator(pc.by)} holdProps={holdCollection(pc)} />)}
+                  {found.cols.map((pc) => <CollectionStrip key={pc.id} pc={pc} added={nav.added(pc.id)} own={pc.by === me} onOpen={() => nav.openCollection(pc.id)} onCreator={() => nav.openCreator(pc.by)} holdProps={holdCollection(pc)} />)}
                 </div>
               )}
-              {found.things.length > 0 && <Wall entries={found.things} nav={nav} holdThing={holdThing} />}
+              {found.things.length > 0 && <Wall entries={found.things} nav={nav} showOwn holdThing={holdThing} />}
               {found.groups.length > 0 && <div className={x.groupList}>{found.groups.map((r) => <GroupRow key={r.value.id} r={r} joined={r.value.memberIds.includes(me)} onOpen={() => showGroup(r.value, r.reason)} onJoin={() => join(r.value)} />)}</div>}
               {!found.cols.length && !found.things.length && !found.groups.length && <p className={styles.emptyInbox}>No results for “{query}”.</p>}
             </div>
           ) : feed ? (
-            thingsIn(feed.segs) ? (
+            thingsIn(segs) ? (
               <>
-                <FeedWall segs={feed.segs} nav={nav} leaving={leaving} onOpen={openFromFeed} holdThing={holdThing} renderModule={renderModule} />
-                <Endless onMore={loadMore} count={thingsIn(feed.segs)} done={feed.done} />
+                <FeedWall segs={segs} nav={nav} leaving={leaving} onOpen={openFromFeed} holdThing={holdThing} renderModule={renderModule} />
+                <Endless onMore={loadMore} count={thingsIn(segs)} done={feed.done} />
                 {feed.done && (
                   <div className={x.feedEnd}>
                     <p>{chip === "following" ? "Nothing more from people you follow." : `Nothing more on ${TOPIC_LABEL[chip as Topic]}.`}</p>
@@ -460,13 +545,19 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
               </button>
               <div className={styles.profileText}>
                 <b>Explore</b>
-                <span>Ideas to look through and keep</span>
+                <span>Ideas to keep</span>
               </div>
             </div>
+            {load.state === "ready" && (
+              <div className={x.exTools}>
+                <button className={x.yourPage} onClick={() => nav.openCreator(me)}>Your page</button>
+                <button className={styles.plusBtn} onClick={addPublic} aria-label="Add something to Explore"><IconPlus size={16} /></button>
+              </div>
+            )}
           </div>
           <label className={`${styles.searchBar} ${x.exSearch}`}>
             <span className={styles.maskIcon} style={{ width: 16, height: 16, ["--src" as string]: "url(/nod/search.svg)" }} aria-hidden="true" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search collections, people and ideas" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search collections, people and ideas" placeholder="Search collections, people and ideas" />
             {query && <button className={styles.mindClear} onClick={() => setQuery("")} aria-label="Clear search"><IconClose size={14} /></button>}
           </label>
           {!q && load.state === "ready" && (
@@ -497,7 +588,8 @@ export default function ExploreTab({ onOpenChat, onSettings }: { onOpenChat: (ch
             ? <ThingPage key={p.key} item={hit.item} from={hit.collection} why={p.why} nav={nav} leaving={!!p.leaving} holdThing={holdThing} />
             : <SimilarPage key={p.key} item={hit.item} from={hit.collection} nav={nav} leaving={!!p.leaving} holdThing={holdThing} />;
         }
-        return <CreatorPage key={p.key} who={p.id} nav={nav} leaving={!!p.leaving} />;
+        if (p.id === me) return <YourPage key={p.key} nav={nav} leaving={!!p.leaving} onAdd={addPublic} onEdit={editPublic} onTakeDown={takeDown} onMenu={setSheet} />;
+        return <CreatorPage key={p.key} who={p.id} nav={nav} leaving={!!p.leaving} holdThing={holdThing} />;
       })}
 
       {/* The first visit asks what you're into (once you've seen it load). */}
@@ -561,7 +653,7 @@ function SaveSheet({ item, from, current, onClose, onPick, onNew }: { item: Publ
             <div className={x.savePreview}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.image ?? item.attachment?.url ?? item.attachment?.dataUrl} alt="" draggable={false} />
-              <span><b>{item.title || KIND_LABEL[item.kind]}</b><small>From {from.emoji} {from.name}</small></span>
+              <span><b>{item.title || KIND_LABEL[item.kind]}</b><small>{fromLine(from)}</small></span>
             </div>
           ) : <div className={styles.mindDetail}><BlockView block={asBlock(item)} shape="row" /></div>}
           {list.length ? (
@@ -579,7 +671,7 @@ function SaveSheet({ item, from, current, onClose, onPick, onNew }: { item: Publ
               <p className={styles.sheetNote}>Saved with its tags, so filters find it.</p>
             </>
           ) : (
-            <button className={`${styles.primaryWide} ${x.rowBtn}`} onClick={() => close(onNew)}>Create “{from.name}”</button>
+            <button className={`${styles.primaryWide} ${x.rowBtn}`} onClick={() => close(onNew)}>Create “{newName(from)}”</button>
           )}
         </>
       )}
@@ -614,7 +706,7 @@ function SendThingSheet({ item, from, onClose, onSent }: { item: PublicItem; fro
   const go = () => {
     if (!chat) return;
     const words = item.kind === "flashcard" ? item.back : item.body ?? item.note;
-    const about = `${title} · from ${from.name} on Explore`;
+    const about = `${title} · from ${from.single ? short(from.by) : from.name} on Explore`;
     const body = [text.trim(), pic ? about : [about, words, item.url].filter(Boolean).join("\n")].filter(Boolean).join("\n");
     send(chat.id, body, pic ? { attachments: [pictureAttachment(pic, title, shapeOf(item) ?? 1)] } : undefined);
     onSent(`Sent to ${label(chat)}`);
@@ -626,7 +718,7 @@ function SendThingSheet({ item, from, onClose, onSent }: { item: PublicItem; fro
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={pic} alt="" draggable={false} />
           : <span className={x.sendGlyph} style={{ ["--tone" as string]: from.tone }}><Emoji char={from.emoji} /></span>}
-        <span><b>{title}</b><small>From {from.emoji} {from.name}</small></span>
+        <span><b>{title}</b><small>{fromLine(from)}</small></span>
       </div>
       <label className={styles.searchBar}>
         <IconSearch size={16} />

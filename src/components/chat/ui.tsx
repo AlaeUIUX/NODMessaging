@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useSay } from "@/lib/chat/words";
 import type { Chat, Message, User } from "@/lib/chat/types";
 import { animateSpring, project, SPRINGS, VelocityTracker } from "@/lib/chat/motion";
 import { IconBack, IconBell, IconCamera, IconChevronDown, IconImage, IconLocation, IconMic, IconUserGroup } from "./Icons";
@@ -150,18 +151,20 @@ const COPY: Record<PermissionKind, { title: string; body: string; allow: string[
   },
   microphone: {
     title: "“nod” Would Like to Access the Microphone",
-    body: "Talk on the radio and dictate messages. nod listens only while you hold the button.",
+    body: "Record voice messages, dictate, and talk on the radio. nod listens only while you’re recording.",
     allow: ["OK"],
     icon: <IconMic size={26} />,
   },
 };
 
 /** An iOS-style alert before something hard to take back: what happens, the action in red, and Cancel. */
-export function ConfirmAlert({ title, body, confirm, danger = true, onConfirm, onClose }: {
+export function ConfirmAlert({ title, body, confirm, dismiss = "Cancel", danger = true, onConfirm, onClose }: {
   title: string;
   body: string;
   /** The action, saying what it does ("Delete 12 items"). */
   confirm: string;
+  /** The way out, when "Cancel" would read like the action itself ("Cancel event" · "Keep it"). */
+  dismiss?: string;
   /** Red, for something that removes; off for a yes that only needs a second look (Allow). */
   danger?: boolean;
   onConfirm: () => void;
@@ -169,6 +172,7 @@ export function ConfirmAlert({ title, body, confirm, danger = true, onConfirm, o
 }) {
   const [closing, setClosing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const say = useSay();
   const answered = useRef(false);
   const done = (ok: boolean) => {
     if (answered.current) return;
@@ -183,11 +187,46 @@ export function ConfirmAlert({ title, body, confirm, danger = true, onConfirm, o
   return (
     <div ref={ref} className={`${styles.alertScrim} ${closing ? styles.alertClosing : ""}`} role="alertdialog" aria-modal="true" aria-label={title}>
       <div className={`${styles.alert} ${styles.glassStrong}`}>
-        <h4>{title}</h4>
-        <p>{body}</p>
+        <h4>{say(title)}</h4>
+        <p>{say(body)}</p>
         <div className={styles.alertActions}>
-          <button className={danger ? styles.alertDanger : undefined} onClick={() => done(true)}>{confirm}</button>
-          <button data-autofocus onClick={() => done(false)}>Cancel</button>
+          <button className={danger ? styles.alertDanger : undefined} onClick={() => done(true)}>{say(confirm)}</button>
+          <button data-autofocus onClick={() => done(false)}>{say(dismiss)}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The same kind of alert with more than one way to go ahead ("Delete for everyone", "Delete for me"). */
+export function ChoiceAlert({ title, body, choices, onClose }: {
+  title: string;
+  body?: string;
+  choices: { label: string; danger?: boolean; run: () => void }[];
+  onClose: () => void;
+}) {
+  const [closing, setClosing] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const say = useSay();
+  const answered = useRef(false);
+  const done = (run?: () => void) => {
+    if (answered.current) return;
+    answered.current = true;
+    setClosing(true);
+    setTimeout(() => { onClose(); run?.(); }, 180);
+  };
+  useDialog(ref, () => done());
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div ref={ref} className={`${styles.alertScrim} ${closing ? styles.alertClosing : ""}`} role="alertdialog" aria-modal="true" aria-label={title}>
+      <div className={`${styles.alert} ${styles.glassStrong}`}>
+        <h4>{say(title)}</h4>
+        {body && <p>{say(body)}</p>}
+        <div className={styles.alertActions}>
+          {choices.map((c) => <button key={c.label} className={c.danger ? styles.alertDanger : undefined} onClick={() => done(c.run)}>{say(c.label)}</button>)}
+          <button className={styles.alertDeny} data-autofocus onClick={() => done()}>{say("Cancel")}</button>
         </div>
       </div>
     </div>
@@ -255,6 +294,7 @@ export function Sheet({
   footer?: ReactNode;
 }) {
   const [closing, setClosing] = useState(false);
+  const say = useSay();
   const closingRef = useRef(false);
   const sheetRef = useRef<HTMLElement>(null);
   // Focus the sheet's first field without scrolling anything behind it (a
@@ -375,16 +415,16 @@ export function Sheet({
         onPointerCancel={onPullUp}
       >
         <div className={styles.sheetHandle} data-sheet-handle><div className={styles.grabber} /></div>
-        <header className={styles.bsheetHead} data-sheet-handle>
+        <header className={styles.bsheetHead} data-sheet-handle data-tight="">
           {onStepBack
             ? <button className={styles.bsheetBack} onClick={onStepBack}><IconBack size={18} />Back</button>
             : onBack
               ? <button className={styles.bsheetBack} onClick={() => close(onBack)}><IconBack size={18} />Back</button>
-              : <button onClick={() => close()}>Cancel</button>}
-          <h3>{title}</h3>
+              : <button onClick={() => close()}>{say("Cancel")}</button>}
+          <h3>{say(title)}</h3>
           {action?.href && !action.disabled ? (
             <a className={styles.bsheetAction} href={action.href} target="_blank" rel="noopener noreferrer" onClick={() => close(action.onClick)}>
-              {action.label}
+              {say(action.label)}
             </a>
           ) : action ? (
             <button
@@ -396,7 +436,7 @@ export function Sheet({
                 else close(action.onClick);
               }}
             >
-              {action.label}
+              {say(action.label)}
             </button>
           ) : <span />}
         </header>
@@ -437,17 +477,26 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: {
+/** Enter or Space on something that acts as a button but holds other controls: true when it was pressed itself. */
+export function pressed(e: React.KeyboardEvent) {
+  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return false;
+  e.preventDefault();
+  return true;
+}
+
+export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T;
   options: { id: T; label: string }[];
   onChange: (v: T) => void;
+  /** What is being chosen, for a screen reader. */
+  label?: string;
 }) {
   const i = Math.max(0, options.findIndex((o) => o.id === value));
   return (
-    <div className={styles.segmented} style={{ ["--n" as string]: options.length }}>
-      <span className={styles.segmentedLens} style={{ transform: `translateX(${i * 100}%)` }} />
+    <div role="group" aria-label={label} className={styles.segmented} style={{ ["--n" as string]: options.length }}>
+      <span className={styles.segmentedLens} style={{ transform: `translateX(calc(${i * 100}% * var(--flow, 1)))` }} />
       {options.map((o) => (
-        <button key={o.id} className={o.id === value ? styles.segOn : undefined} onClick={() => onChange(o.id)}>
+        <button key={o.id} aria-pressed={o.id === value} className={o.id === value ? styles.segOn : undefined} onClick={() => onChange(o.id)}>
           {o.label}
         </button>
       ))}

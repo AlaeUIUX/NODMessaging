@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSay } from "@/lib/chat/words";
+import { flow, fromEdge } from "@/lib/chat/layout";
 import { stripFormatting } from "@/lib/chat/markdown";
 import { emojify } from "@/lib/chat/emoji";
 import { haptic } from "@/lib/chat/haptics";
@@ -8,7 +10,7 @@ import { userById } from "@/lib/chat/store";
 import type { Card, Chat, DeliveryStatus, Message } from "@/lib/chat/types";
 import {
   IconAlert, IconBell, IconBoard, IconBookmark, IconBrush, IconCalendar, IconChecklist, IconClock, IconFile, IconGame,
-  IconImage, IconLocation, IconMegaphone, IconMic, IconMoneyReceive, IconMoneySend, IconPoll, IconReceipt, IconRoute, IconWheel,
+  IconImage, IconLocation, IconMegaphone, IconMic, IconMoneyReceive, IconMoneySend, IconPoll, IconReceipt, IconRoute, IconSticker, IconGif, IconVideo, IconWheel,
 } from "./Icons";
 import styles from "./chat.module.css";
 import inbox from "./inbox.module.css";
@@ -89,8 +91,12 @@ export function previewParts(message: Message | undefined, chat: Chat, me: strin
     return { ...base, icon: <IconMic size={size} />, text: message.durationMs ? `Voice message (${clock(message.durationMs)})` : "Voice message" };
   }
   if (message.card) return { ...base, icon: cardIcon(message.card), text: body || "Card" };
+  if (message.kind === "sticker") return { ...base, icon: <IconSticker size={size} />, text: `Sticker: ${body}` };
   if (message.attachments.length) {
     const photos = message.attachments.filter((a) => a.kind === "image").length;
+    const videos = message.attachments.filter((a) => a.kind === "video").length;
+    if (photos && message.attachments.every((a) => a.mime === "image/gif")) return { ...base, icon: <IconGif size={size} />, text: body || "GIF" };
+    if (videos && !photos) return { ...base, icon: <IconVideo size={size} />, text: body || (videos > 1 ? `${videos} videos` : "Video") };
     if (photos) return { ...base, icon: <IconImage size={size} />, text: body || (photos > 1 ? `${photos} photos` : "Photo") };
     return { ...base, icon: <IconFile size={size} />, text: body || message.attachments[0].name };
   }
@@ -213,6 +219,7 @@ export function SwipeRow({ children, onTap, onHold, leading, trailing, open, onO
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const say = useSay();
   const rowRef = useRef<HTMLButtonElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const leftRef = useRef<HTMLDivElement>(null);
@@ -236,7 +243,7 @@ export function SwipeRow({ children, onTap, onHold, leading, trailing, open, onO
   const paint = () => {
     const s = m.current;
     const x = s.x;
-    if (rowRef.current) rowRef.current.style.transform = Math.abs(x) < .01 ? "" : `translate3d(${x}px,0,0)`;
+    if (rowRef.current) rowRef.current.style.transform = Math.abs(x) < .01 ? "" : `translate3d(${flow() * x}px,0,0)`;
     const sides: [HTMLDivElement | null, number, number, "l" | "r"][] = [
       [leftRef.current, Math.max(0, x), leading.length, "l"],
       [rightRef.current, Math.max(0, -x), trailing.length, "r"],
@@ -353,7 +360,7 @@ export function SwipeRow({ children, onTap, onHold, leading, trailing, open, onO
     >
       <span className={inbox.actInner}>
         <span className={inbox.actIcon}>{a.icon}</span>
-        <span className={inbox.actLabel}>{a.label}</span>
+        <span className={inbox.actLabel}>{say(a.label)}</span>
       </span>
     </button>
   ));
@@ -381,9 +388,9 @@ export function SwipeRow({ children, onTap, onHold, leading, trailing, open, onO
           clearTimers();
           // iOS keeps the screen's left edge for going back: a touch that starts there doesn't swipe the row.
           const screen = rowRef.current?.closest("[data-inbox-screen]")?.getBoundingClientRect();
-          if (e.pointerType === "touch" && screen && e.clientX - screen.left < EDGE_KEEP) { drag.current = null; return; }
+          if (e.pointerType === "touch" && screen && fromEdge(e, rowRef.current!.closest<HTMLElement>("[data-inbox-screen]")!) < EDGE_KEEP) { drag.current = null; return; }
           const s = m.current;
-          drag.current = { x: e.clientX, y: e.clientY, base: s.x, active: false, width: rowRef.current?.offsetWidth ?? 360, samples: [{ t: e.timeStamp, x: e.clientX }] };
+          drag.current = { x: flow() * e.clientX, y: e.clientY, base: s.x, active: false, width: rowRef.current?.offsetWidth ?? 360, samples: [{ t: e.timeStamp, x: flow() * e.clientX }] };
           // Holding still on a resting, closed row presses it in, then opens its menu.
           if (s.target === 0 && Math.abs(s.x) < 1) {
             pressTimer.current = setTimeout(() => {
@@ -403,7 +410,7 @@ export function SwipeRow({ children, onTap, onHold, leading, trailing, open, onO
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d) return;
-          const dx = e.clientX - d.x;
+          const dx = flow() * e.clientX - d.x;
           const dy = e.clientY - d.y;
           if (!d.active) {
             if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; clearTimers(); release(); return; }
@@ -421,7 +428,7 @@ export function SwipeRow({ children, onTap, onHold, leading, trailing, open, onO
             d.base = s.x - dx;
             rowRef.current?.setPointerCapture(e.pointerId);
           }
-          d.samples.push({ t: e.timeStamp, x: e.clientX });
+          d.samples.push({ t: e.timeStamp, x: flow() * e.clientX });
           if (d.samples.length > 8) d.samples.shift();
           let x = d.base + dx;
           if (x > 0 && !revealL) x = 0;

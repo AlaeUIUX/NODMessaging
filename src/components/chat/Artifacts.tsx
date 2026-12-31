@@ -203,11 +203,11 @@ export function SketchBuilder({ onSend, onClose }: { onSend: Send; onClose: () =
         onClick: () => onSend({ type: "sketch", prompt: prompt.trim(), strokes: [] }, `Doodle: ${prompt.trim()}`),
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="What are we drawing?" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus aria-label="What are we drawing?" placeholder="What are we drawing?" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       <p className={styles.sheetLabel}>Ideas</p>
       <div className={styles.chipGrid}>
         {PROMPTS.map((p) => (
-          <button key={p} className={`${styles.choice} ${prompt === p ? styles.choiceOn : ""}`} onClick={() => setPrompt(p)}>{p}</button>
+          <button aria-pressed={prompt === p} key={p} className={`${styles.choice} ${prompt === p ? styles.choiceOn : ""}`} onClick={() => setPrompt(p)}>{p}</button>
         ))}
       </div>
       <p className={styles.sheetNote}>Everyone in the chat can draw on it. You can clear it; each person can undo their own strokes.</p>
@@ -452,7 +452,7 @@ export function WheelBuilder({ onSend, onClose }: { onSend: Send; onClose: () =>
         onClick: () => onSend({ type: "wheel", question: question.trim(), options: filled.map((o) => o.label.trim()), spins: [] }, `Wheel: ${question.trim()}`),
       }}
     >
-      <input className={styles.bigInput} data-autofocus placeholder="What are we deciding?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+      <input className={styles.bigInput} data-autofocus aria-label="What are we deciding?" placeholder="What are we deciding?" value={question} onChange={(e) => setQuestion(e.target.value)} />
       <div className={styles.chipGrid}>
         {WHEEL_IDEAS.map((idea) => (
           <button
@@ -470,7 +470,7 @@ export function WheelBuilder({ onSend, onClose }: { onSend: Send; onClose: () =>
           <div key={o.id} className={styles.optionField}>
             <span className={styles.optionDot} style={{ background: WHEEL_TONES[i % WHEEL_TONES.length], boxShadow: "none" }} />
             <input
-              placeholder={`Option ${i + 1}`}
+              aria-label={`Option ${i + 1}`} placeholder={`Option ${i + 1}`}
               value={o.label}
               onChange={(e) => setOptions((prev) => prev.map((x) => (x.id === o.id ? { ...x, label: e.target.value } : x)))}
               onKeyDown={(e) => { if (e.key === "Enter" && options.length < 8) setOptions((prev) => [...prev, { id: uid(), label: "" }]); }}

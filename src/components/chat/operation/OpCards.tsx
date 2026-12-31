@@ -6,7 +6,7 @@ import {
 } from "@/components/chat/Icons";
 import { Segmented, Sheet, useChatUi, useNow, type ChatUi } from "@/components/chat/ui";
 import {
-  ago, agoText, audienceOf, audienceText, canBroadcast, canDecide, crewOf, isSending, readRate, suggestions, zoneById, zoneStatus,
+  ago, agoText, answersOf, audienceOf, audienceText, canBroadcast, canDecide, crewOf, isSending, isShort, readRate, suggestions, zoneById, zoneStatus,
   type Audience, type OpBroadcast, type OpRequest, type RequestKind,
 } from "@/lib/chat/operation";
 import { canSee } from "@/lib/chat/groups";
@@ -54,10 +54,12 @@ const names = (ids: string[]) => {
 const took = (ms: number) => (ms < 60_000 ? "in under a minute" : `in ${ago(ms)}`);
 
 /** "3 people for B2", "Supplies for D1", "Issue at C1", "Move Salman to B2" ("…for a removed zone" once its zone is gone). */
-export function requestTitle(op: OperationInfo, r: Pick<OpRequest, "kind" | "zoneId" | "count" | "people">) {
+export function requestTitle(op: OperationInfo, r: Pick<OpRequest, "kind" | "zoneId" | "count" | "people" | "accepts">) {
   const code = zoneById(op, r.zoneId)?.code ?? "a removed zone";
   if (r.kind === "staff") return `${r.count ?? 1} ${(r.count ?? 1) === 1 ? "person" : "people"} for ${code}`;
-  if (r.kind === "move") return `Move ${r.people?.length ? names(r.people) : "someone"} to ${code}`;
+  // Whoever said no isn't going: the move is about the others (or all of them, once nobody can).
+  const going = r.people?.filter((u) => r.accepts[u] !== "declined") ?? [];
+  if (r.kind === "move") return `Move ${going.length ? names(going) : r.people?.length ? names(r.people) : "someone"} to ${code}`;
   if (r.kind === "supplies") return `Supplies for ${code}`;
   return `Issue at ${code}`;
 }
@@ -123,9 +125,12 @@ export function RequestView({ groupId, request: r, compact, interactive = true }
   if (!z) return <ZoneRemoved op={op} request={r} me={me} compact={compact} now={now} />;
 
   const pending = r.status === "pending";
+  // Everyone asked has answered and it's still short: open again, for Command to ask others.
+  const short = isShort(r);
+  const n = answersOf(r);
   const age = now - r.at;
-  const stale = pending && age > 5 * 60_000;
-  const urgent = pending && r.urgency === "urgent";
+  const stale = (pending || short) && age > 5 * 60_000;
+  const urgent = (pending || short) && r.urgency === "urgent";
   const mayDecide = canDecide(info, me, r);
   const from = r.fromZoneId ? zoneById(op, r.fromZoneId) : undefined;
   const openZone = ui.openZone;
@@ -176,7 +181,12 @@ export function RequestView({ groupId, request: r, compact, interactive = true }
       <div className={s.reqTags}>
         <ZoneChip code={z.code} name={z.name} onOpen={interactive && openZone ? () => openZone(z.id) : undefined} />
         {urgent && <Urgent />}
-        {!pending && <span className={`${s.chip} ${s[`rs_${r.status}`]}`}>{r.status === "done" ? <IconCheck size={11} /> : null}{STATUS_TEXT[r.status]}</span>}
+        {!pending && (
+          <span className={`${s.chip} ${short ? s.rs_short : s[`rs_${r.status}`]}`}>
+            {r.status === "done" ? <IconCheck size={11} /> : null}
+            {!short ? STATUS_TEXT[r.status] : n.coming ? `${n.coming} of ${n.need} coming` : n.asked > 1 ? "Everyone said no" : "No one can"}
+          </span>
+        )}
       </div>
 
       {r.note && <p className={s.reqNote}>{r.note}</p>}
@@ -196,7 +206,17 @@ export function RequestView({ groupId, request: r, compact, interactive = true }
               </span>
             );
           })}
+          {n.need > 1 && !short && <p className={s.acceptSum} role="status">{n.coming} of {n.need} coming{n.waiting ? ` · ${n.waiting} still to answer` : ""}</p>}
         </div>
+      )}
+
+      {short && (
+        <p className={s.reqMeta} role="status">
+          <IconInfo size={13} />
+          {mayDecide ? (n.coming ? `${n.need - n.coming} more needed.` : "It still needs people. Ask others, or decline it.")
+            : r.by === me ? (n.coming ? "Still open. Command can ask more people." : "Still open. No one can come yet, and Command can ask others.")
+            : "Still open. Waiting for Command to ask others."}
+        </p>
       )}
 
       {r.decidedBy && r.decidedAt && (
@@ -211,6 +231,15 @@ export function RequestView({ groupId, request: r, compact, interactive = true }
           <button className={s.btn} onClick={approve}>
             {r.kind === "staff" ? <><IconUserGroup size={16} />Choose people</> : <><IconCheck size={16} />Approve</>}
           </button>
+        </div>
+      )}
+
+      {interactive && short && mayDecide && (
+        <div className={s.actions}>
+          {n.coming
+            ? <button className={s.btnGhost} onClick={() => { act.markDone(r.id); ui.toast("Marked done."); }}><IconCheck size={16} />That’s enough</button>
+            : <button className={s.btnGhost} onClick={decline}><IconClose size={16} />Decline</button>}
+          <button className={s.btn} onClick={() => ui.openSheet(<ChoosePeople groupId={groupId} requestId={r.id} onClose={ui.closeSheet} />)}><IconUserGroup size={16} />Ask others</button>
         </div>
       )}
 
@@ -283,43 +312,51 @@ function PickRow({ info, userId, on, why, star, onClick }: { info: GroupInfo; us
   );
 }
 
-/** Approve a staff request: pick who goes. Spare people from overstaffed zones, in the right crew, come first. */
+/**
+ * Approve a staff request: pick who goes. Spare people from overstaffed zones, in the right crew, come first.
+ * Opened on one that came back short, it asks others: whoever already answered isn't listed again.
+ */
 export function ChoosePeople({ groupId, requestId, onClose }: { groupId: string; requestId: string; onClose: () => void }) {
   const { info, op, live, members, me, act } = useOperation(groupId);
   const ui = useOpUi();
   const r = live?.requests.find((x) => x.id === requestId);
-  const list = info && live && r ? suggestions(info, live, members, r.zoneId) : [];
-  const need = r?.count ?? 1;
+  // What it was opened for: that doesn't change under the sheet as answers come in.
+  const [again] = useState(() => !!r && r.status === "approved");
+  const list = info && live && r ? suggestions(info, live, members, r.zoneId).filter((x) => !(x.userId in r.accepts)) : [];
+  const need = r ? Math.max(1, (r.count ?? 1) - (again ? answersOf(r).coming : 0)) : 1;
+  const saidNo = r ? Object.keys(r.accepts).filter((u) => r.accepts[u] === "declined") : [];
   const [picked, setPicked] = useState<string[]>(() => list.slice(0, need).map((x) => x.userId));
   const toggle = (u: string) => setPicked((x) => (x.includes(u) ? x.filter((y) => y !== u) : [...x, u]));
   const z = op && r ? zoneById(op, r.zoneId) : undefined;
-  const open = r?.status === "pending";
+  const open = !!r && (again ? isShort(r) : r.status === "pending");
 
   return (
     <Sheet
-      title="Choose people"
+      title={again ? "Ask others" : "Choose people"}
       onClose={onClose}
       action={{
         label: picked.length ? `Send ${picked.length}` : "Send",
         disabled: !open || !picked.length,
         onClick: () => {
-          act.decide(requestId, true, picked);
-          ui.toast(`Approved. ${picked.length === 1 ? firstName(picked[0]) : `${picked.length} people`} asked to move to ${z?.code ?? "the zone"}.`);
+          if (again) act.askOthers(requestId, picked);
+          else act.decide(requestId, true, picked);
+          ui.toast(`${again ? "" : "Approved. "}${picked.length === 1 ? firstName(picked[0]) : `${picked.length} people`} asked to move to ${z?.code ?? "the zone"}.`);
         },
       }}
     >
       {!r || !z || !info ? <p className={s.emptyBox}>This request is no longer available.</p> : <>
         <div className={s.chooseHead}>
-          <b>{z.code} · {z.name} needs {need}</b>
+          <b>{z.code} · {z.name} needs {need}{again && need < (r.count ?? 1) ? " more" : ""}</b>
           <span>{picked.length}/{need} chosen{picked.length > need ? " · more than asked" : ""}</span>
         </div>
         {!open && (
           <p className={s.criticalNote}>
             <IconInfo size={15} />
-            {r.decidedBy ? `${r.decidedBy === me ? "You" : firstName(r.decidedBy)} already ${r.status === "declined" ? "declined" : "answered"} this.` : "This request was already answered."}
+            {again ? "This request has moved on. Nothing left to ask." : r.decidedBy ? `${r.decidedBy === me ? "You" : firstName(r.decidedBy)} already ${r.status === "declined" ? "declined" : "answered"} this.` : "This request was already answered."}
           </p>
         )}
         <p className={s.hint}>Suggested first: checked in elsewhere, from zones that can spare people, in a crew that works {z.code}.</p>
+        {saidNo.length > 0 && <p className={s.hint}>{names(saidNo)} said no, so they aren’t listed.</p>}
         {list.length ? (
           <div className={s.pickList}>
             {list.slice(0, 14).map((x, i) => (
@@ -327,7 +364,7 @@ export function ChoosePeople({ groupId, requestId, onClose }: { groupId: string;
             ))}
           </div>
         ) : (
-          <p className={s.emptyBox}>No one is checked in elsewhere. Ask a lead on the radio, or assign someone from the zone page.</p>
+          <p className={s.emptyBox}>{again ? "No one else is checked in elsewhere." : "No one is checked in elsewhere."} Ask a lead on the radio, or assign someone from the zone page.</p>
         )}
       </>}
     </Sheet>

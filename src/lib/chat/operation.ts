@@ -69,6 +69,10 @@ export type FeedEvent =
   | { id: string; at: number; kind: "move"; userId: string; fromZoneId: string | null; zoneId: string }
   | { id: string; at: number; kind: "request"; requestId: string; by: string }
   | { id: string; at: number; kind: "decision"; requestId: string; by: string; approved: boolean }
+  /** Everyone asked has answered, and it's still short: how many are coming. */
+  | { id: string; at: number; kind: "short"; requestId: string; coming: number }
+  /** Command asked more people, after some (or all) said no. */
+  | { id: string; at: number; kind: "ask"; requestId: string; by: string; count: number }
   | { id: string; at: number; kind: "broadcast"; broadcastId: string }
   | { id: string; at: number; kind: "remind"; broadcastId: string; by: string; count: number }
   | { id: string; at: number; kind: "task"; title: string; zoneId?: string | null; by: string }
@@ -140,6 +144,8 @@ export type OpAction =
   | { t: "request.landed"; id: string }
   | { t: "request.decide"; id: string; approve: boolean; by: string; people?: string[]; at: number; feedId: string }
   | { t: "request.answer"; id: string; userId: string; accept: boolean; at: number; feedId: string }
+  /** More people asked, after others said no. Whoever already answered isn't asked twice. */
+  | { t: "request.ask"; id: string; by: string; people: string[]; at: number; feedId: string }
   | { t: "request.done"; id: string; by: string; at: number }
   | { t: "zone.status"; zoneId: string; status: ZoneStatus; by: string; at: number; feedId: string }
   /** A zone was deleted: its open requests close, whoever was there is checked out. */
@@ -160,6 +166,25 @@ const FEED_CAP = 300;
 const TX_CAP = 200;
 const pushFeed = (live: OpLive, e: FeedEvent): FeedEvent[] => (live.feed.some((x) => x.id === e.id) ? live.feed : [...live.feed, e].slice(-FEED_CAP));
 const mapReq = (live: OpLive, id: string, fn: (r: OpRequest) => OpRequest) => ({ ...live, requests: live.requests.map((r) => (r.id === id ? fn(r) : r)) });
+
+/** Where a request for people stands: how many were asked, are coming, haven't said, and how many it needs. */
+export function answersOf(r: Pick<OpRequest, "accepts" | "count">) {
+  const all = Object.values(r.accepts);
+  return {
+    asked: all.length,
+    coming: all.filter((x) => x === "accepted").length,
+    waiting: all.filter((x) => x === "pending").length,
+    need: Math.max(1, r.count ?? 1),
+  };
+}
+/** Everyone asked has answered and too few said yes: it goes back to Command, to ask others. */
+export function isShort(r: Pick<OpRequest, "kind" | "status" | "accepts" | "count">) {
+  if (r.status !== "approved" || (r.kind !== "staff" && r.kind !== "move")) return false;
+  const a = answersOf(r);
+  return a.asked > 0 && a.waiting === 0 && a.coming < a.need;
+}
+/** Waiting on Command (or the lead): not decided yet, or decided and still short of people. */
+export const needsDecision = (r: Pick<OpRequest, "kind" | "status" | "accepts" | "count">) => r.status === "pending" || isShort(r);
 
 /**
  * Someone tuned to their zone's channel follows them to the next zone.
@@ -210,7 +235,15 @@ export function reduceOp(live: OpLive | undefined, a: OpAction): OpLive | undefi
       return mapReq(live, a.id, (r) => (r.sending ? { ...r, sending: false } : r));
     case "request.decide": {
       const r = live.requests.find((x) => x.id === a.id);
-      if (!r || r.status !== "pending") return live;
+      if (!r) return live;
+      // Nobody left to ask: Command may still turn it down, and who was asked stays on it.
+      if (!a.approve && isShort(r)) {
+        return {
+          ...mapReq(live, a.id, (x) => ({ ...x, status: "declined", decidedBy: a.by, decidedAt: a.at })),
+          feed: pushFeed(live, { id: a.feedId, at: a.at, kind: "decision", requestId: a.id, by: a.by, approved: false }),
+        };
+      }
+      if (r.status !== "pending") return live;
       const moves = a.approve && (r.kind === "staff" || r.kind === "move");
       const who = moves ? (a.people ?? r.people ?? []) : [];
       return {
@@ -229,8 +262,10 @@ export function reduceOp(live: OpLive | undefined, a: OpAction): OpLive | undefi
       const r = live.requests.find((x) => x.id === a.id);
       if (!r || r.accepts[a.userId] !== "pending") return live;
       const accepts = { ...r.accepts, [a.userId]: a.accept ? ("accepted" as const) : ("declined" as const) };
-      const allIn = Object.values(accepts).every((x) => x !== "pending");
-      let next: OpLive = mapReq(live, a.id, (x) => ({ ...x, accepts, status: allIn ? "done" : x.status }));
+      // Done once everyone has answered and enough are coming. Short of that it stays open, for Command to ask others.
+      const n = answersOf({ accepts, count: r.count });
+      const done = n.waiting === 0 && n.coming >= n.need;
+      let next: OpLive = mapReq(live, a.id, (x) => ({ ...x, accepts, status: done ? "done" : x.status }));
       if (a.accept) {
         const prev = live.presence[a.userId]?.zoneId ?? null;
         next = {
@@ -240,7 +275,22 @@ export function reduceOp(live: OpLive | undefined, a: OpAction): OpLive | undefi
           feed: pushFeed(next, { id: a.feedId, at: a.at, kind: "move", userId: a.userId, fromZoneId: prev, zoneId: r.zoneId }),
         };
       }
+      if (isShort({ ...r, accepts })) next = { ...next, feed: pushFeed(next, { id: `${a.feedId}-short`, at: a.at, kind: "short", requestId: a.id, coming: n.coming }) };
       return next;
+    }
+    case "request.ask": {
+      const r = live.requests.find((x) => x.id === a.id);
+      if (!r || r.status !== "approved") return live;
+      const more = a.people.filter((u) => !(u in r.accepts));
+      if (!more.length) return live;
+      return {
+        ...mapReq(live, a.id, (x) => ({
+          ...x,
+          people: [...(x.people ?? []), ...more.filter((u) => !x.people?.includes(u))],
+          accepts: { ...x.accepts, ...Object.fromEntries(more.map((u) => [u, "pending" as const])) },
+        })),
+        feed: pushFeed(live, { id: a.feedId, at: a.at, kind: "ask", requestId: a.id, by: a.by, count: more.length }),
+      };
     }
     case "request.done": {
       const r = live.requests.find((x) => x.id === a.id);
@@ -570,7 +620,8 @@ export function forMembers(live: OpLive, members: string[]): OpLive {
   return gone ? { ...live, presence: Object.fromEntries(Object.entries(live.presence).filter(([u]) => members.includes(u))) } : live;
 }
 export const zoneStatus = (live: OpLive, zoneId: string): ZoneStatus => live.zoneStatus[zoneId] ?? "ok";
-export const pendingRequests = (live: OpLive) => live.requests.filter((r) => r.status === "pending");
+/** Command's queue: what's waiting for an answer, and what came back short of people. */
+export const pendingRequests = (live: OpLive) => live.requests.filter(needsDecision);
 export const openRequestsIn = (live: OpLive, zoneId: string) => live.requests.filter((r) => r.zoneId === zoneId && (r.status === "pending" || r.status === "approved"));
 
 export type Staffing = "ok" | "short" | "critical" | "over";
@@ -583,7 +634,7 @@ export function staffing(live: OpLive, z: OperationZone): { n: number; target: n
 /** Understaffed first, then issues, then pending requests. */
 export function attentionScore(live: OpLive, z: OperationZone) {
   const st = staffing(live, z);
-  return (Math.max(0, st.target - st.n) / st.target) * 10 + (zoneStatus(live, z.id) === "issue" ? 5 : 0) + openRequestsIn(live, z.id).filter((r) => r.status === "pending").length * 2;
+  return (Math.max(0, st.target - st.n) / st.target) * 10 + (zoneStatus(live, z.id) === "issue" ? 5 : 0) + openRequestsIn(live, z.id).filter(needsDecision).length * 2;
 }
 
 /**

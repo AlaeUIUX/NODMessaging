@@ -7,17 +7,18 @@ import { colorName, inkOn } from "@/lib/chat/palette";
 import { Emoji } from "@/lib/chat/emoji";
 import {
   asBlock, collectionsBy, followersOf, hasPicture, isTool, onWall, publicCollection, relatedCollections, savesOf, shapeOf,
-  STRANGERS, TOPIC_GROUPS, TOPIC_LABEL, type Geo, type PublicCollection, type PublicItem, type Topic, type WallEntry, type WallThing,
+  publishedThings, STRANGERS, TOPIC_GROUPS, TOPIC_LABEL, type Geo, type PublicCollection, type PublicItem, type Topic, type WallEntry, type WallThing,
 } from "@/lib/chat/explore";
 import type { FeedEntry, FeedModule, FeedThing, ModuleCard } from "@/lib/chat/feed";
+import { useMediaUrl } from "@/lib/chat/media";
 import { userById } from "@/lib/chat/store";
 import type { AvatarTone } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import FileTypeIcon from "./FileTypeIcon";
-import { IconBack, IconBook, IconChart, IconCheck, IconChecklist, IconChevron, IconDownload, IconLink, IconLocation, IconMore, IconPlay, IconPlus, IconRetry, IconShare, IconSparkles } from "./Icons";
+import { IconBack, IconBook, IconChart, IconCheck, IconChecklist, IconChevron, IconDownload, IconGlobe, IconLink, IconLocation, IconMore, IconPlay, IconPlus, IconRetry, IconShare, IconSparkles } from "./Icons";
 import { fileSize } from "./Media";
 import { BlockView, KIND_LABEL } from "./MindBlocks";
-import { Sheet } from "./ui";
+import { Sheet, pressed } from "./ui";
 import { useGlide } from "./useGlide";
 import styles from "./chat.module.css";
 import x from "./explore.module.css";
@@ -69,9 +70,11 @@ export interface ExploreNav {
   following: (who: string) => boolean;
   follow: (who: string) => void;
   share: (what: string) => void;
+  /** Yours: change its line, or take it down. */
+  manage?: (pc: PublicCollection) => void;
 }
 
-function Face({ id, size }: { id: string; size: number }) {
+export function Face({ id, size }: { id: string; size: number }) {
   const c = creator(id);
   return <Avatar glyph={initials(c.name)} tone={c.tone} photo={c.photo} size={size} shape="circle" />;
 }
@@ -98,7 +101,7 @@ export function MapPreview({ geo, big }: { geo: Geo; big?: boolean }) {
   const top = 2 * T + (fy - ty) * T;
   const steps = [-2, -1, 0, 1, 2];
   return (
-    <span className={`${x.map} ${big ? x.mapBig : ""}`} aria-hidden="true">
+    <span data-ltr="" className={`${x.map} ${big ? x.mapBig : ""}`} aria-hidden="true">
       <span className={x.mapTiles} style={{ left: `calc(50% - ${left}px)`, top: `calc(50% - ${top}px)` }}>
         {steps.flatMap((dy) => steps.map((dx) => (
           // eslint-disable-next-line @next/next/no-img-element
@@ -332,6 +335,26 @@ function FileFace({ item, big }: { item: PublicItem; big?: boolean }) {
   );
 }
 
+/** A photo from someone's phone, read from where it's kept; its shape is known, so the wall lays out first. */
+function UploadFace({ item, big }: { item: PublicItem; big?: boolean }) {
+  const src = useMediaUrl(item.attachment!);
+  const shape = shapeOf(item);
+  const box = shape && !big ? { aspectRatio: `1 / ${shape}` } : undefined;
+  if (!src) return <span className={x.uploadWait} style={box ?? { aspectRatio: "1" }} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={big ? item.title : ""}
+      draggable={false}
+      style={box}
+      ref={(el) => { if (el?.complete && el.naturalWidth) el.dataset.loaded = "1"; }}
+      onLoad={(e) => { e.currentTarget.dataset.loaded = "1"; }}
+    />
+  );
+}
+const isPhoneUpload = (item: PublicItem) => item.kind === "image" && !item.image && !!item.attachment && !pictureOf(item);
+
 /** A thing's face, the way its kind looks: on the wall, or big on its own page. */
 export function ThingFace({ item, big }: { item: PublicItem; big?: boolean }) {
   if (item.kind === "book") return <BookFace item={item} big={big} />;
@@ -343,6 +366,7 @@ export function ThingFace({ item, big }: { item: PublicItem; big?: boolean }) {
   if (item.kind === "quote") return <QuoteFace item={item} big={big} />;
   if (item.kind === "date") return <DateFace item={item} big={big} />;
   if (item.kind === "file") return <FileFace item={item} big={big} />;
+  if (isPhoneUpload(item)) return <UploadFace item={item} big={big} />;
   const src = hasPicture(item) ? pictureOf(item) : null;
   const shape = shapeOf(item);
   if (src) return (
@@ -370,7 +394,7 @@ export function ThingFace({ item, big }: { item: PublicItem; big?: boolean }) {
 function heightOf(item: PublicItem) {
   if (item.kind === "book") return 1.72;
   if (item.kind === "link") return (item.image ? Math.min(shapeOf(item) ?? 0.75, 1.25) : 0.62) + (item.note ? 0.5 : 0.36);
-  if (hasPicture(item)) return shapeOf(item) ?? 1.3;
+  if (hasPicture(item) || isPhoneUpload(item)) return shapeOf(item) ?? 1.3;
   if (item.kind === "flashcard") return 0.8;
   if (item.kind === "palette") return 1.3;
   if (item.kind === "todo") return 0.5 + 0.22 * Math.min(5, item.checklist?.length ?? 0) + ((item.checklist?.length ?? 0) > 5 ? 0.14 : 0);
@@ -389,10 +413,12 @@ const canGrow = (item: PublicItem) => hasPicture(item) && item.kind !== "book";
  * One thing on the wall, as its kind looks. Pictures have nothing under them,
  * as on Pinterest and Cosmos: who made it and why it's here are on its page.
  */
-export function ThingTile({ item, from, saved, showFrom = false, grow, grown, leaving, onOpen, holdProps }: {
+export function ThingTile({ item, from, saved, own, showFrom = false, grow, grown, leaving, onOpen, holdProps }: {
   item: PublicItem;
   from: PublicCollection;
   saved: boolean;
+  /** You made it public: it says so. */
+  own?: boolean;
   /** Under it, the collection it's from and who made it. Off on the wall. */
   showFrom?: boolean;
   /** Takes the room left at the end of its column (a picture, cropped to fit). */
@@ -407,14 +433,15 @@ export function ThingTile({ item, from, saved, showFrom = false, grow, grown, le
   const kind = item.kind === "book" ? x.tileBook : item.kind === "link" ? x.tileCard : !hasPicture(item) && item.kind !== "image" ? x.tileWords : "";
   return (
     <div className={`${x.tile} ${grow ? x.tileGrow : ""} ${grown ? x.tileGrown : ""} ${leaving ? x.tileLeaving : ""}`} style={{ ["--tone" as string]: from.tone }}>
-      <div role="button" tabIndex={0} className={`${x.tileMain} ${kind} ${x.holdable}`} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} aria-label={item.title || KIND_LABEL[item.kind]} {...holdProps}>
+      <div role="button" tabIndex={0} className={`${x.tileMain} ${kind} ${x.holdable}`} onClick={onOpen} onKeyDown={(e) => { if (pressed(e)) onOpen(); }} aria-label={`${item.title || KIND_LABEL[item.kind]}${own ? ", yours" : ""}`} {...holdProps}>
         <ThingFace item={item} />
         {saved && <span className={x.tileSaved} aria-label="Saved"><IconCheck size={12} /></span>}
+        {own && <span className={x.tileOwn} aria-hidden="true"><IconGlobe size={11} /> Yours</span>}
       </div>
       {showFrom && (
         <span className={x.tileFrom}>
           <Face id={from.by} size={18} />
-          <span>{from.name}</span>
+          <span>{from.single ? creator(from.by).name : from.name}</span>
         </span>
       )}
     </div>
@@ -496,9 +523,10 @@ export function Cover({ pc }: { pc: PublicCollection }) {
 }
 
 /** A collection on the wall: its cover, its name, who made it. */
-export function CollectionStrip({ pc, added, onOpen, onCreator, holdProps }: {
+export function CollectionStrip({ pc, added, own, onOpen, onCreator, holdProps }: {
   pc: PublicCollection;
   added: boolean;
+  own?: boolean;
   onOpen: () => void;
   onCreator: () => void;
   holdProps?: Record<string, unknown>;
@@ -514,7 +542,7 @@ export function CollectionStrip({ pc, added, onOpen, onCreator, holdProps }: {
         <span className={x.colStripMeta}>
           <button onClick={onCreator}><Face id={pc.by} size={18} /> {c.name}</button>
           <span>· {things(pc.items.length)}</span>
-          {added && <span className={x.inMind}><IconCheck size={11} /> In your Mind</span>}
+          {own ? <span className={x.inMind}><IconGlobe size={11} /> Yours</span> : added && <span className={x.inMind}><IconCheck size={11} /> In your Mind</span>}
         </span>
       </div>
     </article>
@@ -537,8 +565,10 @@ function columns(list: WallThing[], showFrom: boolean): [WallThing[], WallThing[
 }
 
 /** The wall: things two by two at their own heights, a collection across the width every few rows. */
-export function Wall({ entries, nav, showFrom = false, holdThing, holdCollection }: {
+export function Wall({ entries, nav, showFrom = false, showOwn = false, holdThing, holdCollection }: {
   entries: WallEntry[];
+  /** Mark your own things: in search, not inside your own collection. */
+  showOwn?: boolean;
   /** Under each thing, the collection it's from: not inside that collection. */
   showFrom?: boolean;
   nav: ExploreNav;
@@ -556,7 +586,7 @@ export function Wall({ entries, nav, showFrom = false, holdThing, holdCollection
     }
   }
   const tile = (t: WallThing, grow: boolean) => (
-    <ThingTile key={t.item.id} item={t.item} from={t.collection} saved={!!nav.savedTo(t.item.id)} showFrom={showFrom} grow={grow} onOpen={() => nav.openThing(t.item, t.collection)} holdProps={holdThing?.(t)} />
+    <ThingTile key={t.item.id} item={t.item} from={t.collection} saved={!!nav.savedTo(t.item.id)} own={showOwn && t.collection.by === nav.me} showFrom={showFrom} grow={grow} onOpen={() => nav.openThing(t.item, t.collection)} holdProps={holdThing?.(t)} />
   );
   return (
     <div className={x.wallStack}>
@@ -667,6 +697,24 @@ export function restoreThing(segs: FeedSeg[], at: FeedSpot, thing: FeedThing): F
   return out;
 }
 
+/** Something of yours, just posted: first on the wall. */
+export function prependThing(segs: FeedSeg[], thing: FeedThing, ncols: number): FeedSeg[] {
+  const out = copy(removeThing(segs, thing.item.id).segs);
+  if (out[0]?.kind !== "wall") return [...appendFeed([], [thing], ncols), ...out];
+  out[0].cols[0].unshift(thing);
+  out[0].h[0] += tall(thing);
+  return out;
+}
+
+/** Things already on the wall, brought up to date (or dropped, when `fn` returns null): your own, after you change or take one down. */
+export function mapThings(segs: FeedSeg[], fn: (t: FeedThing) => FeedThing | null): FeedSeg[] {
+  return segs.map((s) => {
+    if (s.kind !== "wall") return s;
+    const cols = s.cols.map((c) => c.flatMap((t) => fn(t) ?? []));
+    return { ...s, cols, h: cols.map((c) => c.reduce((n, t) => n + tall(t), 0)) };
+  });
+}
+
 export const thingsIn = (segs: FeedSeg[]) => segs.reduce((n, s) => n + (s.kind === "wall" ? s.cols.reduce((m, c) => m + c.length, 0) : 0), 0);
 
 /**
@@ -719,6 +767,7 @@ export function FeedWall({ segs, nav, leaving, onOpen, holdThing, renderModule }
                       item={t.item}
                       from={t.collection}
                       saved={!!nav.savedTo(t.item.id)}
+                      own={t.collection.by === nav.me}
                       grow={i === last}
                       grown={t.grown}
                       leaving={leaving?.has(t.item.id)}
@@ -797,7 +846,7 @@ export function MoreWall({ item, from, nav, holdThing }: { item: PublicItem; fro
    =========================================================================== */
 
 /** A page over Explore: back on the left, its own actions on the right; the title shows once you scroll. */
-function Page({ title, leaving, onBack, right, floating, children }: {
+export function Page({ title, leaving, onBack, right, floating, children }: {
   title: string;
   leaving: boolean;
   onBack: () => void;
@@ -893,7 +942,9 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
       floating={(
         <div className={x.floatBar}>
           {own ? (
-            <span className={x.floatNote}>Yours, on Explore</span>
+            nav.manage
+              ? <button className={x.floatMain} onClick={() => nav.manage?.(pc)}><IconGlobe size={16} /> Yours · Edit</button>
+              : <span className={x.floatNote}>Yours, on Explore</span>
           ) : (
             <button className={`${x.floatMain} ${added ? x.floatDone : ""}`} onClick={() => nav.saveCollection(pc)} disabled={added}>
               {added ? <><IconCheck size={16} /> In your Mind</> : <><IconPlus size={16} /> Save collection</>}
@@ -926,9 +977,9 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
 
       {tags.length > 1 && (
         <div ref={tagsRef} className={x.tagRow} role="group" aria-label="Filter by tag">
-          <button className={`${styles.chip} ${!tag ? styles.chipOn : ""}`} onClick={() => setTag(null)}>All {pc.items.length}</button>
+          <button aria-pressed={!tag} className={`${styles.chip} ${!tag ? styles.chipOn : ""}`} onClick={() => setTag(null)}>All {pc.items.length}</button>
           {tags.map((t) => (
-            <button key={t} className={`${styles.chip} ${tag === t ? styles.chipOn : ""}`} onClick={() => setTag(tag === t ? null : t)}>{t.replace(/-/g, " ")}</button>
+            <button aria-pressed={tag === t} key={t} className={`${styles.chip} ${tag === t ? styles.chipOn : ""}`} onClick={() => setTag(tag === t ? null : t)}>{t.replace(/-/g, " ")}</button>
           ))}
         </div>
       )}
@@ -951,7 +1002,7 @@ export function CollectionPage({ pc, nav, leaving, holdThing }: { pc: PublicColl
  * where it comes from, then an endless wall of more like it, so one leads to many.
  */
 export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: PublicItem; from: PublicCollection; why?: string; nav: ExploreNav; leaving: boolean; holdThing?: (t: WallThing) => Record<string, unknown> }) {
-  const plain = !hasPicture(item) && item.kind !== "link" && !isTool(item);
+  const plain = !hasPicture(item) && !isPhoneUpload(item) && item.kind !== "link" && !isTool(item);
   const owner = creator(from.by).name.split(" ")[0];
   // Things kept over time are shown as their owner has them; yours starts from the beginning.
   const startsFresh = item.kind === "progress" ? `${owner} is ${(item.value ?? 0).toLocaleString()} of ${(item.total ?? 0).toLocaleString()} ${item.unit ?? ""} in. Yours starts at 0.`
@@ -963,13 +1014,19 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
   const own = from.by === nav.me;
   const into = nav.suggest(from);
   const fans = STRANGERS.filter((s) => s.id !== from.by).slice(0, 3);
-  const words = item.kind === "flashcard" ? item.back : item.kind === "quote" ? null : item.body ?? item.note;
+  const words = item.kind === "flashcard" ? item.back : item.kind === "quote" ? null : item.body || item.note;
+  // Public on its own: the line its owner wrote for it, unless that's already said above.
+  const line = from.single && from.description && from.description !== words && from.description !== item.title ? from.description : null;
+  const saves = savesOf(item, from);
+  const real = from.single || from.id.startsWith("pub-");
   return (
     <Page
       title={item.title || KIND_LABEL[item.kind]}
       leaving={leaving}
       onBack={nav.back}
-      right={<button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.openCollection(from.id)} aria-label={`Open ${from.name}`}><IconMore size={18} /></button>}
+      right={from.single
+        ? own && nav.manage ? <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.manage?.(from)} aria-label="Edit or take down"><IconMore size={18} /></button> : undefined
+        : <button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.openCollection(from.id)} aria-label={`Open ${from.name}`}><IconMore size={18} /></button>}
     >
       <div className={x.thingMedia} style={{ ["--tone" as string]: from.tone }}>
         {plain ? <div className={x.thingCard}><BlockView block={asBlock(item)} shape="detail" /></div> : <ThingFace item={item} big />}
@@ -978,7 +1035,9 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
 
       <div className={x.thingActions}>
         <button className={`${styles.iconBtn} ${x.thingRound}`} onClick={() => nav.send(item, from)} aria-label="Send to a chat"><IconShare size={18} /></button>
-        {own ? <span className={x.thingOwn}>From your collection</span> : saved ? (
+        {own ? (from.single && nav.manage
+          ? <button className={`${x.saveBig} ${x.saveBigDone}`} onClick={() => nav.manage?.(from)}><IconGlobe size={17} /> Public · Edit</button>
+          : <span className={x.thingOwn}>{from.single ? "Yours, on Explore" : "From your collection"}</span>) : saved ? (
           <button className={`${x.saveBig} ${x.saveBigDone}`} onClick={() => nav.change(item, from)}>
             <IconCheck size={17} /> Saved to <Emoji char={saved.colEmoji} /> {saved.colName}
           </button>
@@ -995,6 +1054,7 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
       <div className={x.thingText}>
         {item.title && item.kind !== "quote" && <b>{item.title}</b>}
         {words && <p>{words}</p>}
+        {line && <p>{line}</p>}
         {startsFresh && <span className={x.thingMeta}><IconSparkles size={13} /> {startsFresh}</span>}
         {item.kind === "book" && item.source && <span className={x.thingMeta}><IconBook size={13} /> by {item.source}</span>}
         {item.kind === "link" && (
@@ -1007,10 +1067,13 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
             {item.geo ? <><IconLocation size={15} /> Open map</> : item.kind === "book" ? <><IconBook size={15} /> Open book</> : <><IconLink size={15} /> Open {item.source ?? "link"}</>}
           </a>
         )}
-        <span className={x.savedBy}>
-          <span className={x.faces}>{fans.map((f) => <Face key={f.id} id={f.id} size={22} />)}</span>
-          Saved by {count(savesOf(item, from))} people
-        </span>
+        {/* Something from a Mind counts who really keeps it: no faces, no number until there's one. */}
+        {real ? <span className={x.savedBy}>{saves ? `Saved by ${count(saves)} ${saves === 1 ? "person" : "people"}` : "No saves yet"}</span> : (
+          <span className={x.savedBy}>
+            <span className={x.faces}>{fans.map((f) => <Face key={f.id} id={f.id} size={22} />)}</span>
+            Saved by {count(saves)} people
+          </span>
+        )}
         {(why || item.credit) && (
           <span className={x.thingWhy}>
             {why && <span><IconSparkles size={12} /> {why}</span>}
@@ -1019,11 +1082,19 @@ export function ThingPage({ item, from, why, nav, leaving, holdThing }: { item: 
         )}
       </div>
 
-      <button className={x.fromCard} onClick={() => nav.openCollection(from.id)}>
-        <Mosaic pc={from} size="small" />
-        <span><small>From</small><b>{from.name}</b><small>by {creator(from.by).name} · {things(from.items.length)}</small></span>
-        <IconChevron size={16} />
-      </button>
+      {from.single ? (
+        <button className={x.fromCard} onClick={() => nav.openCreator(from.by)}>
+          <Face id={from.by} size={44} />
+          <span><small>{own ? "Made public by you" : "Made public by"}</small><b>{own ? "Your page" : creator(from.by).name}</b><small>See everything {own ? "you’ve" : "they’ve"} made public</small></span>
+          <IconChevron size={16} />
+        </button>
+      ) : (
+        <button className={x.fromCard} onClick={() => nav.openCollection(from.id)}>
+          <Mosaic pc={from} size="small" />
+          <span><small>From</small><b>{from.name}</b><small>by {creator(from.by).name} · {things(from.items.length)}</small></span>
+          <IconChevron size={16} />
+        </button>
+      )}
 
       <h2 className={x.moreTitle}>More to explore</h2>
       <MoreWall key={item.id} item={item} from={from} nav={nav} holdThing={holdThing} />
@@ -1049,9 +1120,10 @@ export function SimilarPage({ item, from, nav, leaving, holdThing }: { item: Pub
 }
 
 /** Someone who publishes: their face, how many follow them, Follow, and everything they've made public. */
-export function CreatorPage({ who, nav, leaving }: { who: string; nav: ExploreNav; leaving: boolean }) {
+export function CreatorPage({ who, nav, leaving, holdThing }: { who: string; nav: ExploreNav; leaving: boolean; holdThing?: (t: WallThing) => Record<string, unknown> }) {
   const c = creator(who);
   const list = collectionsBy(who);
+  const singles: WallEntry[] = publishedThings(who).filter((s) => onWall(s.items[0])).map((s) => ({ kind: "thing", item: s.items[0], collection: s }));
   const me = who === nav.me;
   return (
     <Page title={c.name} leaving={leaving} onBack={nav.back} right={<button className={`${styles.iconBtn} ${styles.glass}`} onClick={() => nav.share(c.name)} aria-label="Share"><IconShare size={18} /></button>}>
@@ -1066,7 +1138,8 @@ export function CreatorPage({ who, nav, leaving }: { who: string; nav: ExploreNa
           </button>
         )}
       </div>
-      <p className={x.label}>Collections</p>
+      {singles.length > 0 && <><p className={x.label}>Things</p><div className={x.creatorThings}><Wall entries={singles} nav={nav} holdThing={holdThing} /></div></>}
+      {(list.length > 0 || !singles.length) && <p className={x.label}>Collections</p>}
       <div className={x.creatorGrid}>
         {list.map((pc) => (
           <button key={pc.id} className={x.creatorCol} onClick={() => nav.openCollection(pc.id)}>
@@ -1075,7 +1148,7 @@ export function CreatorPage({ who, nav, leaving }: { who: string; nav: ExploreNa
             <small>{things(pc.items.length)}{pc.saves ? ` · ${count(pc.saves)} saves` : ""}</small>
           </button>
         ))}
-        {!list.length && <p className={styles.emptyInbox}>No published collections yet.</p>}
+        {!list.length && !singles.length && <p className={styles.emptyInbox}>No published collections yet.</p>}
       </div>
     </Page>
   );

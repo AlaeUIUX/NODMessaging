@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { locale, useSay } from "@/lib/chat/words";
 import { initials } from "@/lib/chat/avatar";
+import { isMedia } from "@/lib/chat/media";
 import { isGrouped, typingLine, typingNames, userById } from "@/lib/chat/store";
 import type { AvatarTone, Message } from "@/lib/chat/types";
 import Avatar from "./Avatar";
 import { IconArrowUp, IconLock } from "./Icons";
 import type { BubblePos } from "./MessageRow";
+import { FoldedMessages } from "./Safety";
 import { smooth } from "./ui";
 import styles from "./chat.module.css";
 
@@ -34,8 +37,12 @@ interface Props {
   onLoadEarlier: () => void;
   /** Lines in the thread between messages, at their time ("Charles pinned a message"). */
   notes?: { id: string; at: number; text: string; onTap?: () => void }[];
+  /** Messages kept folded away (from someone you blocked) until you ask to see them. */
+  folded?: (m: Message) => boolean;
   children: (args: RowArgs) => React.ReactNode;
 }
+
+const NO_FOLD = () => false;
 
 function dayLabel(ts: number) {
   const date = new Date(ts);
@@ -44,14 +51,14 @@ function dayLabel(ts: number) {
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   if (same(date, today)) return "Today";
   if (same(date, yesterday)) return "Yesterday";
-  return date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  return date.toLocaleDateString(locale(), { weekday: "long", month: "short", day: "numeric" });
 }
 
 const dayKey = (ts: number) => new Date(ts).toDateString();
 
 /** Cards, photos and posts are objects, not lines of text: they never sit flush, even in a run. */
 const isBlock = (m: Message) =>
-  !m.deletedAt && (m.kind === "card" || m.attachments.some((a) => a.kind === "image") || /^# /.test(m.body));
+  !m.deletedAt && (m.kind === "card" || m.kind === "sticker" || m.attachments.some(isMedia) || /^# /.test(m.body));
 
 /**
  * The gap above a message, the way iMessage, WhatsApp and Telegram space a
@@ -65,11 +72,15 @@ function gapBefore(prev: Message | undefined, message: Message, joinPrev: boolea
   return prev.authorId === message.authorId ? 12 : 18;
 }
 
-const clock = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const clock = (ts: number) => new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export default function MessageList({
-  chatId, messages, meId, isGroupChat, intro, firstUnreadId, typingUsers, hasEarlier, onLoadEarlier, notes = [], children,
+  chatId, messages, meId, isGroupChat, intro, firstUnreadId, typingUsers, hasEarlier, onLoadEarlier, notes = [], folded = NO_FOLD, children,
 }: Props) {
+  const say = useSay();
+  /** Folded messages opened again, for as long as the chat is on screen. */
+  const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
+  const away2 = (m: Message | undefined) => !!m && folded(m) && !unfolded.has(m.id);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Fresh thread on open: what's already there is "seen" from the first
   // render, so nothing animates in. (Seeding it in an effect ran too late:
@@ -187,6 +198,9 @@ export default function MessageList({
         </div>
       )}
 
+      {/* Notes from before the first message (a group just made: who joined). */}
+      {!hasEarlier && notes.filter((n) => !messages.length || n.at < messages[0].createdAt).map((n) => <Note key={n.id} n={n} />)}
+
       {/* `seenIds` is read during render to decide which rows animate in — a
           render-phase heuristic; the worst case is a replayed entrance. */}
       {/* eslint-disable-next-line react-hooks/refs */}
@@ -196,6 +210,11 @@ export default function MessageList({
         const showDay = !prev || days[i - 1] !== days[i];
         const breakBefore = showDay || firstUnreadId === message.id;
         const joinPrev = !breakBefore && isGrouped(prev, message) && !prev?.deletedAt;
+        // A run of folded messages is one line, where it starts.
+        const hidden = away2(message);
+        if (hidden && away2(prev) && !breakBefore) return null;
+        const run: string[] = [];
+        for (let j = i; hidden && away2(messages[j]) && (j === i || days[j - 1] === days[j]); j++) run.push(messages[j].id);
         const nextBreaks = !next || days[i + 1] !== days[i] || firstUnreadId === next.id;
         const joinNext = !nextBreaks && isGrouped(message, next) && !next?.deletedAt;
         const pos: BubblePos = joinPrev ? (joinNext ? "middle" : "last") : joinNext ? "first" : "single";
@@ -208,11 +227,11 @@ export default function MessageList({
           <div key={message.id} style={{ paddingTop: gapBefore(prev, message, joinPrev, breakBefore) }}>
             {showDay && (
               <div className={styles.dayLabel}>
-                <span><b>{dayLabel(message.createdAt)}</b> {clock(message.createdAt)}</span>
+                <span><b>{say(dayLabel(message.createdAt))}</b> {clock(message.createdAt)}</span>
               </div>
             )}
-            {firstUnreadId === message.id && <div className={styles.newDivider}>New</div>}
-            {children({
+            {firstUnreadId === message.id && <div className={styles.newDivider}>{say("New")}</div>}
+            {hidden ? <FoldedMessages count={run.length} onShow={() => setUnfolded((s) => new Set([...s, ...run]))} /> : children({
               message,
               quoted,
               isMine,
@@ -225,11 +244,7 @@ export default function MessageList({
               showStatus: i === lastOwnIndex && (message.status === "failed" || messages.length - 1 - i < 3),
               isNew,
             })}
-            {notes.filter((n) => n.at >= message.createdAt && (!next || n.at < next.createdAt)).map((n) => (
-              <div key={n.id} className={styles.threadNote}>
-                {n.onTap ? <button onClick={n.onTap}>{n.text}</button> : <span>{n.text}</span>}
-              </div>
-            ))}
+            {notes.filter((n) => n.at >= message.createdAt && (!next || n.at < next.createdAt)).map((n) => <Note key={n.id} n={n} />)}
           </div>
         );
       })}
@@ -239,12 +254,20 @@ export default function MessageList({
       <div className={styles.threadSpacer} />
     </div>
     {away && (
-      <button className={`${styles.jumpLatest} ${styles.glassStrong}`} onClick={jumpToLatest} aria-label="Jump to latest messages">
+      <button className={`${styles.jumpLatest} ${styles.glassStrong}`} onClick={jumpToLatest} aria-label={unseen > 0 ? `Jump to latest messages, ${unseen} new` : "Jump to latest messages"}>
         {unseen > 0 && <span className={styles.jumpCount}>{unseen} new</span>}
         <span className={styles.jumpArrow}><IconArrowUp size={18} /></span>
       </button>
     )}
     </>
+  );
+}
+
+function Note({ n }: { n: NonNullable<Props["notes"]>[number] }) {
+  return (
+    <div className={styles.threadNote}>
+      {n.onTap ? <button onClick={n.onTap}>{n.text}</button> : <span>{n.text}</span>}
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Outfit } from "next/font/google";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic, Outfit } from "next/font/google";
 import "./globals.css";
 
 const geist = Geist({
@@ -16,6 +16,18 @@ const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
 });
+// Geist has no Arabic: those letters come from this one, downloaded the first time some are on screen.
+const arabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600"],
+  variable: "--font-arabic",
+  preload: false,
+  adjustFontFallback: false,
+});
+// The app's font: Geist, then the Arabic one, then Geist's stand-in. The stand-in is Arial, which
+// has Arabic letters of its own and would take them if it came second.
+const only = (f: { style: { fontFamily: string } }) => f.style.fontFamily.split(",")[0];
+const appFont = { "--font-app": `${only(geist)}, ${only(arabic)}, ${geist.style.fontFamily}` } as React.CSSProperties;
 
 export const metadata: Metadata = {
   // Makes the generated link-preview image an absolute URL.
@@ -42,7 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // The theme script (components/brand/theme) paints the page before React loads, so the
     // html and body styles it sets aren't a mismatch.
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${outfit.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${outfit.variable} ${arabic.variable}`} style={appFont} suppressHydrationWarning>
       <body suppressHydrationWarning>{children}</body>
     </html>
   );

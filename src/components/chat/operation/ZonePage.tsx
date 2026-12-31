@@ -2,7 +2,7 @@
 
 import { stripFormatting } from "@/lib/chat/markdown";
 import { can, canSee } from "@/lib/chat/groups";
-import { canManageZones, clock, staffing, zoneById, zoneStatus } from "@/lib/chat/operation";
+import { canManageZones, clock, needsDecision, staffing, zoneById, zoneStatus } from "@/lib/chat/operation";
 import { useChat, userById } from "@/lib/chat/store";
 import { IconAlert, IconChevron, IconLocation, IconPlus, IconQr, IconUserGroup } from "../Icons";
 import { useChatUi, useNow } from "../ui";
@@ -47,7 +47,7 @@ export function ZonePage({ groupId, zoneId, onClose }: { groupId: string; zoneId
   const requests = live.requests
     .filter((r) => r.zoneId === z.id && r.status !== "declined" && (r.status !== "done" || now - (r.decidedAt ?? r.at) < DONE_STAYS))
     .reverse();
-  const pendingCount = requests.filter((r) => r.status === "pending").length;
+  const pendingCount = requests.filter(needsDecision).length;
   const channel = info.channels.find((c) => c.id === z.channelId);
   const last = [...(state.data.messages[z.channelId] ?? [])].reverse().find((m) => !m.deletedAt);
   const act = o.act;

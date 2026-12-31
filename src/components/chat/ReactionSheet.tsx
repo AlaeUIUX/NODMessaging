@@ -50,11 +50,11 @@ export default function ReactionSheet({ message, meId, onRemove, onClose }: Prop
         <div className={styles.grabber} />
         <h3>Reactions</h3>
         <div className={styles.sheetTabs}>
-          <button className={`${styles.segment} ${tab === "all" ? styles.segmentOn : ""}`} onClick={() => setTab("all")}>
+          <button aria-pressed={tab === "all"} className={`${styles.segment} ${tab === "all" ? styles.segmentOn : ""}`} onClick={() => setTab("all")}>
             All<em>{entries.length}</em>
           </button>
           {message.reactions.map((r) => (
-            <button
+            <button aria-pressed={tab === r.emoji}
               key={r.emoji}
               className={`${styles.segment} ${tab === r.emoji ? styles.segmentOn : ""}`}
               onClick={() => setTab(r.emoji)}

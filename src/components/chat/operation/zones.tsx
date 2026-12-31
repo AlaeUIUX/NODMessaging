@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { flow, fromEdge } from "@/lib/chat/layout";
 import { initials } from "@/lib/chat/avatar";
 import { can, canSee } from "@/lib/chat/groups";
 import { RequestSheet } from "./OpCards";
 import {
-  agoText, ago, audienceOf, canManageZones, clock, crewOf, currentDay, emptyLive, here, isCommand, onSite, openRequestsIn, readRate,
+  agoText, ago, audienceOf, canManageZones, clock, crewOf, currentDay, emptyLive, here, isCommand, isShort, needsDecision, onSite, openRequestsIn, readRate,
   staffing, suggestions, zoneById, zoneStatus,
   type FeedEvent, type OpBroadcast, type OpLive, type OpRequest, type RequestKind, type ZoneStatus,
 } from "@/lib/chat/operation";
@@ -59,10 +60,17 @@ export function badgeText(name: string) {
 
 export const openTasks = (o: Op, zoneId?: string) => o.tasks(zoneId).filter((t) => t.column !== o.doneColumn);
 
+/** Who a move is about: the ones who haven't said no (or everyone asked, when they all have). */
+export const going = (r: Pick<OpRequest, "people" | "accepts">) => {
+  const all = r.people ?? [];
+  const still = all.filter((u) => r.accepts[u] !== "declined");
+  return still.length ? still : all;
+};
+
 export function requestTitle(op: OperationInfo, r: OpRequest, me: string) {
   const code = zoneById(op, r.zoneId)?.code ?? "?";
   if (r.kind === "staff") return `${r.count ?? 1} ${r.count === 1 ? "person" : "people"} for ${code}`;
-  if (r.kind === "move") return `Move ${(r.people ?? []).map((u) => nameOf(u, me)).join(", ")} to ${code}`;
+  if (r.kind === "move") return `Move ${going(r).map((u) => nameOf(u, me)).join(", ") || "someone"} to ${code}`;
   if (r.kind === "supplies") return `Supplies for ${code}`;
   return `Issue at ${code}`;
 }
@@ -123,9 +131,9 @@ export function PageLayer({ label, back = "Back", title, end, onClose, children 
   const onPointerDown = (e: React.PointerEvent) => {
     const el = rootRef.current;
     if (!el || e.button !== 0 || closing.current) return;
-    if (e.clientX - el.getBoundingClientRect().left > EDGE) return;
+    if (fromEdge(e, el) > EDGE) return;
     e.stopPropagation();
-    drag.current = { x: e.clientX, dx: 0, t: performance.now() };
+    drag.current = { x: flow() * e.clientX, dx: 0, t: performance.now() };
     el.setPointerCapture(e.pointerId);
     el.style.animation = "none";
     el.style.transition = "none";
@@ -134,8 +142,8 @@ export function PageLayer({ label, back = "Back", title, end, onClose, children 
     const d = drag.current;
     const el = rootRef.current;
     if (!d || !el) return;
-    d.dx = Math.max(0, e.clientX - d.x);
-    el.style.transform = `translateX(${d.dx}px)`;
+    d.dx = Math.max(0, flow() * e.clientX - d.x);
+    el.style.transform = `translateX(${flow() * d.dx}px)`;
   };
   const onPointerUp = () => {
     const d = drag.current;
@@ -147,7 +155,7 @@ export function PageLayer({ label, back = "Back", title, end, onClose, children 
     const out = d.dx > width * 0.35 || (velocity > 0.5 && d.dx > 24);
     const ms = reducedMotion() ? 0 : 280;
     el.style.transition = `transform ${ms}ms cubic-bezier(.22, 1, .36, 1)`;
-    el.style.transform = out ? "translateX(100%)" : "";
+    el.style.transform = out ? `translateX(${flow() * 100}%)` : "";
     if (out) {
       closing.current = true;
       timer.current = setTimeout(onClose, ms);
@@ -201,7 +209,7 @@ export function ZoneTile({ o, zone: z, variant = "row" }: { o: Op; zone: Operati
   const st = staffing(o.live, z);
   const status = zoneStatus(o.live, z.id);
   const tasks = openTasks(o, z.id).length;
-  const reqs = openRequestsIn(o.live, z.id).filter((r) => r.status === "pending");
+  const reqs = openRequestsIn(o.live, z.id).filter(needsDecision);
   const hold = useHold(() => ui.openSheet(<ZoneMenu groupId={o.group.id} zoneId={z.id} onClose={ui.closeSheet} />));
   const fill = Math.min(1, st.n / Math.max(1, st.target));
   const gap = st.target - st.n;
@@ -497,7 +505,7 @@ function Pin({ o, z, picked, onPick, style }: { o: Op; z: OperationZone; picked?
 export function FloorMap({ o, onPick, picked }: { o: Op; onPick: (zoneId: string) => void; picked?: string | null }) {
   if (o.op.map === "ewc") {
     return (
-      <div className={p.map}>
+      <div className={p.map} data-ltr="">
         <svg viewBox="0 0 1000 640" className={p.mapSvg} aria-hidden="true">
           <rect x="20" y="20" width="960" height="600" rx="28" className={p.mapGround} />
           <rect x="50" y="50" width="300" height="370" rx="20" className={p.mapHall} />
@@ -758,6 +766,23 @@ function FeedRow({ o, e, now }: { o: Op; e: FeedEvent; now: number }) {
       body = <>{name(e.by)} {e.approved ? "approved" : "declined"} {requestTitle(o.op, r, o.me)} <span className={p.feedMeta}>in {ago(e.at - r.at)}</span></>;
       break;
     }
+    case "short": {
+      const r = o.live.requests.find((x) => x.id === e.requestId);
+      if (!r) break;
+      icon = <IconAlert size={11} />;
+      bad = true;
+      const need = Math.max(1, r.count ?? 1);
+      body = <>{e.coming ? `Only ${e.coming} of ${need} coming` : "No one can come"}: {requestTitle(o.op, r, o.me)}</>;
+      break;
+    }
+    case "ask": {
+      const r = o.live.requests.find((x) => x.id === e.requestId);
+      if (!r) break;
+      actor = e.by;
+      icon = <IconUserGroup size={11} />;
+      body = <>{name(e.by)} asked {e.count} more for {zl(r.zoneId)}</>;
+      break;
+    }
     case "broadcast": {
       const b = o.live.broadcasts.find((x) => x.id === e.broadcastId);
       if (!b) break;
@@ -887,7 +912,7 @@ export function DayReport({ groupId, onClose }: { groupId: string; onClose: () =
           <ol className={p.slow}>
             {slow.map(({ r, m }) => (
               <li key={r.id}>
-                <span><b>{requestTitle(op, r, o.me)}</b><small>{zoneById(op, r.zoneId)?.name ?? ""} · {r.status === "pending" ? "still pending" : r.status}</small></span>
+                <span><b>{requestTitle(op, r, o.me)}</b><small>{zoneById(op, r.zoneId)?.name ?? ""} · {r.status === "pending" ? "still pending" : isShort(r) ? "still short of people" : r.status}</small></span>
                 <em className={m > 5 ? p.late : undefined}>{ago(m * 60_000)}</em>
               </li>
             ))}
