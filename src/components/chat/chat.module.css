@@ -3043,8 +3043,12 @@
 .cardFoot { font: var(--t-footnote); }
 .cardLink { font: var(--t-footnote); font-weight: var(--w-emph); }
 .pillBtn { font: var(--t-footnote); font-weight: var(--w-control); height: 32px; padding: 0 14px; }
-.pollOption { font: var(--t-callout); min-height: 44px; }
-.pollPct { font: var(--t-footnote); font-weight: var(--w-control); }
+/* An option grows with what's written in it. The mark, the faces and the share stay on its first line. */
+.pollOption { --first: calc(21px * var(--ts, 1)); font: var(--t-callout); min-height: 44px; align-items: flex-start; padding-block: 11.5px; }
+.pollOption .pollMark { margin-top: calc((var(--first) - 20px) / 2); }
+.pollOption .faces { position: relative; flex-shrink: 0; height: var(--first); }
+.pollLabel, .checkLabel, .cardTitle { overflow-wrap: anywhere; }
+.pollPct { flex-shrink: 0; font: var(--t-footnote); font-weight: var(--w-control); line-height: var(--first); }
 .pollWinner .pollLabel { font-weight: var(--w-emph); }
 .checkItem { font: var(--t-callout); min-height: 44px; }
 .checkAdd input { font: var(--t-callout); }
@@ -4305,7 +4309,8 @@ div.actionRow:hover { background: transparent; }
 .sharedFaces { display: flex; flex-shrink: 0; padding-inline-start: 4px; }
 .sharedFaces > * { margin-inline-start: -9px; box-shadow: 0 0 0 2px var(--surface); border-radius: var(--r-pill); }
 .sharedFaces > :first-child { margin-inline-start: 0; }
-.sharedCount { min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-2); font: var(--t-caption1); font-style: normal; font-weight: var(--w-emph); line-height: calc(22px * var(--ts, 1)); text-align: center; }
+/* Named with its row, or the row's own style for small text wins and the number sits high and thin. */
+.mindPageSide .sharedCount { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: var(--t-footnote); font-weight: 700; line-height: 1; }
 .sharedList { display: grid; gap: 8px; margin-bottom: 18px; }
 .sharedList .folderRowIcon img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .sharedIn { padding: 3px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--ok, #2f8f5b) 12%, transparent); color: var(--ok, #2f8f5b); font: var(--t-caption1); font-weight: var(--w-control); white-space: nowrap; }

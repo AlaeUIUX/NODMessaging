@@ -1,7 +1,7 @@
 "use client";
 
-import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { askChat, askMind, suggestedQuestions, type AskAnswer, type AskContext, type AskHit, type AskLine } from "@/lib/chat/ask";
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
+import { askChat, askChats, askMind, isQuestion, suggestedQuestions, type AskAnswer, type AskContext, type AskHit, type AskLine } from "@/lib/chat/ask";
 import { initials } from "@/lib/chat/avatar";
 import { goToChat } from "@/lib/chat/goto";
 import { stripFormatting } from "@/lib/chat/markdown";
@@ -121,6 +121,29 @@ export function AskInChat({ question, chat, always, onJump }: { question: string
       <Answer answer={answer} onBlock={() => {}} onMessage={(m) => (m.chatId === chat.id ? onJump(m.id) : goToChat(m.chatId, m.id))} />
     </div>
   );
+}
+
+/**
+ * Search chats, answering above its rows: any question, and a few words nothing
+ * contains (`empty`) when there's an answer to them. `fallback` is what shows
+ * when there is none ("No results").
+ */
+export function AskInInbox({ question, only, empty, onOpen, fallback }: {
+  question: string;
+  /** The chats of the filter that's on. */
+  only?: string[];
+  empty: boolean;
+  onOpen: (blockId: string) => void;
+  fallback?: ReactNode;
+}) {
+  const ctx = useAskContext();
+  const q = useDeferredValue(question.trim());
+  const asks = isQuestion(q);
+  const key = only?.join(" ");
+  const answer = useMemo(() => (ctx && (asks || (empty && /\S\s+\S/.test(q))) ? askChats(q, ctx, key === undefined ? undefined : key.split(" ")) : null), [ctx, q, asks, empty, key]);
+  const found = !!answer && (answer.hits.length > 0 || !!answer.lines?.length);
+  if (!answer || !(asks || (found && answer.sure))) return <>{fallback}</>;
+  return <div className={a.inInbox} aria-live="polite"><Answer key={answer.lead} answer={answer} onBlock={onOpen} onMessage={(m) => goToChat(m.chatId, m.id)} /></div>;
 }
 
 export default function AskMind({ question = "", onClose, onOpen }: {

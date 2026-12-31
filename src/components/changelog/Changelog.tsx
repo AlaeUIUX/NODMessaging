@@ -10,7 +10,7 @@ import chat from "@/components/chat/chat.module.css";
 import PlayInView from "@/components/updates/PlayInView";
 import { CopyLink, People, Stage } from "./parts";
 import WeekSheet from "./WeekSheet";
-import { WEEKS, weekBySlug, weekRange, type Week } from "./weeks";
+import { WEEKS, weekBySlug, weekLabel, weekRange, type Week } from "./weeks";
 import s from "./changelog.module.css";
 
 const PATH = /^\/changelog\/([^/]+)\/?$/;
@@ -115,24 +115,24 @@ function Entry({ week, onOpen }: { week: Week; onOpen: (slug: string, section?: 
       </div>
       <div className={s.body}>
         <div className={s.side}>
-          <span className={s.weekNo}>Week {week.n}</span>
+          <span className={s.weekNo}>{weekLabel(week)}</span>
           <h2 id={`t-${week.slug}`}>
             <button type="button" onClick={() => onOpen(week.slug)}>{week.title}</button>
           </h2>
           <People names={week.people} />
         </div>
         <div className={s.main}>
-          <button type="button" className={s.coverBtn} onClick={() => onOpen(week.slug)} aria-label={`Open week ${week.n}: ${week.title}`}>
+          <button type="button" className={s.coverBtn} onClick={() => onOpen(week.slug)} aria-label={`Open ${weekLabel(week).toLowerCase()}: ${week.title}`}>
             <Stage media={week.cover} week={week} />
           </button>
           {week.summary.map((p, i) => <p key={i}>{p}</p>)}
-          <ul className={s.toc} aria-label={`In week ${week.n}`}>
+          <ul className={s.toc} aria-label={`In ${weekLabel(week).toLowerCase()}`}>
             {week.sections.map((x) => (
               <li key={x.id}><button type="button" onClick={() => onOpen(week.slug, x.id)}>{x.title}</button></li>
             ))}
           </ul>
           <button type="button" className={s.read} onClick={() => onOpen(week.slug)}>
-            Read week {week.n} <IconArrowRight size={16} />
+            Read {week.n === undefined ? "the article" : `week ${week.n}`} <IconArrowRight size={16} />
           </button>
         </div>
       </div>

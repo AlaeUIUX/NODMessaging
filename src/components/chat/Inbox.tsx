@@ -20,6 +20,7 @@ import {
   IconPlus, IconShare, IconUnarchive, IconUserGroup,
 } from "./Icons";
 import Logo from "./Logo";
+import { AskInInbox } from "./AskMind";
 import MindTab from "./Mind";
 import Onboarding from "./Onboarding";
 import { InviteSheet } from "./Invite";
@@ -134,6 +135,8 @@ export default function Inbox({ onOpen, pushed }: {
   const { state, me, setMe, isOnline, lastReadAt, typingUsers, markRead } = useChat();
   const say = useSay();
   const [query, setQuery] = useState("");
+  /** An item from Mind that answered a question here: Mind opens on it. */
+  const [mindItem, setMindItem] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [tab, setTab] = useState<Tab>("chats");
   // "Related on Explore" in Mind, or an Explore link, switches here to Explore (which opens the collection).
@@ -536,7 +539,7 @@ export default function Inbox({ onOpen, pushed }: {
     <div className={`${styles.screen} ${styles.inboxScreen} ${pushed ? styles.pushed : ""}`} data-inbox-screen inert={pushed}>
       <StatusBar />
 
-      {tab === "mind" ? <MindTab onOpenChat={onOpen} onSettings={openSettings} /> : tab === "analytics" ? (
+      {tab === "mind" ? <MindTab onOpenChat={onOpen} onSettings={openSettings} openItem={mindItem} onItemOpened={() => setMindItem(null)} /> : tab === "analytics" ? (
         <AnalyticsTab onOpenChat={onOpen} onSettings={openSettings} />
       ) : tab === "explore" ? (
         <ExploreTab onOpenChat={onOpen} onSettings={openSettings} />
@@ -607,6 +610,16 @@ export default function Inbox({ onOpen, pushed }: {
                 </button>
               )}
 
+              {ready && query.trim() && rows.length > 0 && (
+                <AskInInbox
+                  question={query}
+                  only={filter === "all" ? undefined : live.filter((r) => inFilter(r, filter)).map((r) => r.chat.id)}
+                  empty={visible.length === 0 && !found.length}
+                  onOpen={(id) => { setMindItem(id); setTab("mind"); }}
+                  fallback={visible.length === 0 && !found.length ? <p className={styles.emptyInbox}>No results for “{query}”.</p> : null}
+                />
+              )}
+
               {visible.map((r, i) => renderRow(r, i, "list"))}
 
               {!ready && [0, 1, 2, 3].map((i) => (
@@ -668,7 +681,7 @@ export default function Inbox({ onOpen, pushed }: {
                   <button className={styles.primaryWide} onClick={() => setNewChat(true)}><IconUserGroup size={18} /> Find people</button>
                   <button className={styles.secondaryWide} onClick={() => setInviting(true)}><IconShare size={18} /> Invite friends</button>
                 </div>
-              ) : (
+              ) : query.trim() && rows.length > 0 ? null : (
                 <p className={styles.emptyInbox}>
                   {query ? `No results for “${query}”.` : filter === "unread" ? "No unread chats." : "No chats yet."}
                 </p>

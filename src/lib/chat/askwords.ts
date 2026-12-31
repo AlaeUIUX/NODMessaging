@@ -32,7 +32,7 @@ const SAME = [
   "boss manager lead", "client customer", "deck slide presentation keynote", "design mockup figma layout", "colour color palette shade", "font typeface type typography", "picture photo image moodboard", "launch release ship shipping",
   "bug issue problem error", "deadline due", "contract lease agreement", "car van taxi uber lyft", "workout gym exercise run running fitness", "medicine pill tablet prescription", "plant monstera flower", "teacher tutor lesson class course",
   "grammar case dative accusative", "vocabulary vocab", "language german english french spanish", "partner tandem exchange", "deposit payment", "ticket booking reservation", "book read", "buy purchase shopping shop", "quick fast", "idea inspiration",
-  "wall paint", "table desk", "chair stool armchair seat", "cake torte dessert strudel pastry sweet", "decision decide agree agreed vote", "update status progress", "headcount guests attendees people",
+  "approve approved approval signoff sign confirm confirmed greenlight", "late delayed", "wall paint", "table desk", "chair stool armchair seat", "cake torte dessert strudel pastry sweet", "decision decide agree agreed vote", "update status progress", "headcount guests attendees people",
 ].map((l) => l.split(" "));
 const NEAR = new Map<string, Set<string>>();
 for (const group of SAME) for (const w of group) {

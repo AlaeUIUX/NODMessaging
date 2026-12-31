@@ -507,13 +507,12 @@ const away = (t: number, now: number) => {
 };
 const isBirthday = (t: Topic) => ["birthday", "bday"].includes(t.stem);
 
-function engine(question: string, ctx: AskContext, docs: Doc[], where: "mind" | "chat", nameOf: (id: string) => string, chatIds: string[], strict = false): AskAnswer | null {
+function engine(question: string, ctx: AskContext, docs: Doc[], where: "mind" | "chat", nameOf: (id: string) => string, chatIds: string[], strict = false, here = where === "mind" ? "your Mind" : chatIds.length > 1 ? "this group" : "this chat"): AskAnswer | null {
   const now = ctx.now ?? Date.now();
   const inMind = where === "mind";
   const asked = read(question, ctx, inMind, now);
   const { who, topics, form } = asked;
   const finder = new Finder(docs);
-  const here = inMind ? "your Mind" : "this chat";
   const none = (lead: string, hint?: string): AskAnswer => ({ lead, hits: [], sure: false, hint });
   if (!asked.word && !who && !asked.kind && !asked.when && !asked.due && !topics.length && !asked.order && !asked.state && !asked.collection && form !== "agenda" && form !== "howmuch" && !asked.missing) {
     return none("That’s a bit too open to look up.", inMind ? "Say what it’s about, who sent it, or when. For example, “links from last week”." : "Say what it’s about, who said it, or when.");
@@ -678,7 +677,7 @@ function engine(question: string, ctx: AskContext, docs: Doc[], where: "mind" | 
       const seen = new Set<string>();
       return { lead, hits: options.filter((o) => o.score >= top.score * .6 && (seen.has(o.d.same) ? false : (seen.add(o.d.same), true))).slice(0, 3).map((o) => hit(o.d)), sure: true };
     }
-    if (birthday && !polled) return none(who ? `${here[0].toUpperCase()}${here.slice(1)} doesn’t say when ${who.id === ctx.me ? "your" : `${who.name}’s`} birthday is.` : `There’s no birthday in ${here}.`, "Once someone mentions the day, or you save it as a date, it’s found.");
+    if (birthday && !polled) return none(who ? `${here[0].toUpperCase()}${here.slice(1)} ${/chats$/.test(here) ? "don’t" : "doesn’t"} say when ${who.id === ctx.me ? "your" : `${who.name}’s`} birthday is.` : `There’s no birthday in ${here}.`, "Once someone mentions the day, or you save it as a date, it’s found.");
   }
 
   /* ---- What's left, what's coming up ---- */
@@ -927,6 +926,90 @@ function engine(question: string, ctx: AskContext, docs: Doc[], where: "mind" | 
 }
 const birthdayless = (t: Topic[]) => !t.some(isBirthday);
 
+/* ---------------------------------------------------------------------------
+   What's in the way: "Is anything blocking Charles?"
+--------------------------------------------------------------------------- */
+
+const IN_THE_WAY = /\b(blockers?|blocking|blocked|blocks|stuck|held up|on hold|in the way|(hold|holding|held) .{0,24}\b(up|back)|(stopping|preventing|delaying)|slowing .{0,24}\bdown|waiting (on|for))\b/;
+const NOT_ABOUT_WORK = /\b(did|do|can|should|how) i (un)?block\b|\bblocked (people|contacts|users|list)\b|\bcalendar\b/;
+/** Said and it's fine: "no blockers for now", "that unblocks the build", "nothing's holding us up". */
+const CLEAR = /\b(no|zero|without|0) ((more|current|new|real|big|major|other|open) )*(blockers?|blocks?)\b|\bnothing( is|'s|s)?( really| currently)? (blocking|holding|stopping|in (the|my|our) way|stuck)\b|\b(not|isn'?t|aren'?t|no longer|never|wasn'?t)( really| currently| being)? (blocked|blocking|stuck|held up|on hold|waiting (on|for))\b|\bunblock(s|ed)\b|\b(blockers?|blocks?) (is|are|has been|have been|got|was|were)( all| now)? (gone|fixed|solved|resolved|cleared|sorted)\b|\b(fixed|solved|resolved|cleared|sorted|removed) (the|that|my|our|all|every) ([\p{L}]+ )?blockers?\b/u;
+const BLOCKED = /\b(blocked|blocking|blockers?|stuck|held up|on hold)\b|\b(holding|slowing) (me|us|them|him|her|it|this|that|things|everything|everyone)( all)? (up|back|down)\b|\bin (the|my|our) way\b|\b(?<!can't |cant |cannot )wait(ing)? (on|for)\b|\bdepends on\b|\bunblock\b|\bcan'?t (start|continue|move|ship|go|finish|build|merge|send|launch|test|do)\b.*\b(until|till|without|before|yet)\b/;
+const NOPE = /^(no|nope|nah|none|nothing|not (really|right now|at the moment|today|yet|for now)|all (good|clear|fine)|we'?re (good|fine)|i'?m (good|fine))\b/;
+
+/** Finds what people last said about being held up, and tells "I'm stuck" from "no blockers for now". Null: that isn't the question. */
+function inTheWay(question: string, ctx: AskContext, docs: Doc[], nameOf: (id: string) => string, chatIds: string[], here: string): AskAnswer | null {
+  const q = plain(question);
+  if (!IN_THE_WAY.test(q) || NOT_ABOUT_WORK.test(q)) return null;
+  const now = ctx.now ?? Date.now();
+  const asked = read(question, ctx, false, now);
+  // "Am I blocking anyone?", "who's waiting on me?": the other way round.
+  const onMe = /\bam i (blocking|holding|stopping|in)\b|\bi'?m blocking\b|\bwaiting (on|for) me\b|\bblocked (by|on) me\b/.test(q);
+  const me = !onMe && !asked.who && /\b(blocking|stopping|holding|slowing|delaying|preventing) me\b|\bin my way\b|\bam i\b|\bi (am|'m)?\b.*\b(stuck|blocked|waiting)\b|\bmy blockers?\b/.test(q);
+  const who = me ? { id: ctx.me, name: "You" } : onMe ? undefined : asked.who;
+  const topics = asked.topics.filter((t) => !/^(block|blocker|blocking|blocked|unblock|stuck|hold|holding|held|stop|stopping|way|wait|waiting|prevent|preventing|slow|slowing|delay|delaying|down|team|work|progress|nothing|today|current)$/.test(t.stem));
+  const finder = new Finder(docs);
+  const names = who ? ctx.people.filter((p) => p.id === who.id).flatMap((p) => [stem(words(p.name)[0]), stem(words(p.fullName)[0])]) : [];
+
+  interface Said { d: Doc; line: string; clear: boolean; task?: boolean }
+  const said: Said[] = [];
+  for (const d of docs) {
+    // A board column called "Blocked", and what's still in it.
+    if (d.card?.type === "project") {
+      const cols = new Set(d.card.columns.filter((c) => /\b(blocked|on hold|waiting|stuck)\b/i.test(c.name)).map((c) => c.id));
+      for (const t of Object.values(d.card.tasks)) if (!t.deleted && cols.has(t.column) && (!who || t.assignee === who.id)) said.push({ d, line: t.title, clear: false, task: true });
+      continue;
+    }
+    if (d.card || d.asks) continue;
+    const toBlocker = d.answers !== undefined && docs.some((o) => o.key === d.answers && IN_THE_WAY.test(plain(o.name)));
+    for (const line of d.lines) {
+      const l = plain(line);
+      if (/\?$/.test(l.trim())) continue;
+      const clear = CLEAR.test(l) || (toBlocker && NOPE.test(l));
+      if (!clear && !BLOCKED.test(l) && !(toBlocker && /^(yes|yeah|yep|still)\b/.test(l))) continue;
+      if (onMe && !clear && !/\b(you|your)\b/.test(l)) continue;
+      if (onMe && clear) continue;
+      if (who) {
+        const about = stems(line).some((s) => names.includes(s));
+        const two = d.chat?.kind === "dm" && d.chat.memberIds.includes(who.id) && who.id !== ctx.me && clear && !/\b(i|i'm|im|my|me)\b/.test(l);
+        // "Charles is blocked by the API" is about Charles; "I'm waiting on Charles" is about whoever wrote it.
+        const waiting = about && new RegExp(`(on|for|by|from) (${names.join("|")})\\b`).test(l);
+        if (!(d.who === who.id || (about && !waiting) || two)) continue;
+      }
+      said.push({ d, line: d.lines.length > 1 && line.length < 40 ? d.lines.join(" ") : line, clear });
+      break;
+    }
+  }
+  const fits = topics.length ? said.filter((x) => finder.score(x.d, topics).hit > 0) : said;
+  fits.sort((a, b) => b.d.at - a.d.at);
+  const hit = (d: Doc): AskHit => ({ key: d.key, block: d.block, message: d.block ? undefined : d.message, name: clip(d.name, 90), reason: [d.who ? nameOf2(d.who) : "Your note", shortDay(d.at, now), chatIds.length > 1 && d.chat ? chatLabel(d.chat, ctx, nameOf) : null].filter(Boolean).join(" · ") });
+  const nameOf2 = (id: string) => (id === ctx.me ? "You" : nameOf(id));
+  const unique = (list: Said[]) => { const seen = new Set<string>(); return list.filter((x) => (seen.has(x.d.same) ? false : (seen.add(x.d.same), true))).slice(0, MAX_HITS).map((x) => hit(x.d)); };
+  const spoke = (x: Said) => `${x.d.who ? `${nameOf2(x.d.who)} said` : "Your note says"} ${stop(quoted(x.line, 150)).replace(/\.$/, "")} ${longDay(x.d.at, now)}.`;
+  // Still in the way: nobody has said since that it's clear (the same person, or anyone in that chat unblocking it).
+  const open = fits.filter((x) => !x.clear && (x.task || !fits.some((o) => o.clear && o.d.at > x.d.at && (o.d.who === x.d.who || o.d.chat?.id === x.d.chat?.id))));
+  const about = topics.length ? ` “${topics.map((t) => words(question).find((w) => stem(w) === t.stem) ?? t.stem).join(" ")}”` : "";
+  if (open.length) {
+    const people = new Set(open.map((x) => x.d.who));
+    const lead = open.length === 1 ? (open[0].task ? `${quoted(open[0].line)} is blocked, on ${stop(open[0].d.name)}` : spoke(open[0]))
+      : open.every((x) => x.task) ? `${many(open.length, ["task is", "tasks are"])} blocked.` : `${open.length} things${who ? ` for ${who.id === ctx.me ? "you" : who.name}` : people.size > 1 ? `, from ${joined([...people].map((id) => (id ? nameOf2(id) : "you")))}` : ""}. The latest: ${spoke(open[0])}`;
+    return { lead, hits: unique(open), sure: true, full: true };
+  }
+  const clear = fits.find((x) => x.clear);
+  if (clear) return { lead: `${who ? `Nothing is blocking ${who.id === ctx.me ? "you" : who.name}, as far as ${here} ${/chats$/.test(here) ? "say" : "says"}.` : about ? `Nothing is blocking${about}, as far as ${here} ${/chats$/.test(here) ? "say" : "says"}.` : `No open blockers in ${here}.`}`, hits: unique([clear]), sure: true, full: true };
+
+  /* Nobody said a word about it: say so, and show what's still open there. */
+  const mineOnly = who && docs.filter((d) => d.card?.type === "project").flatMap((d) => d.steps.filter((s) => !s.done && s.by === who.id).map((s) => ({ d, s })));
+  const list = topics.length ? docs.filter((d) => d.steps.length && topics.some((t) => stems(d.name).some((s) => likeness(t.stem, s) >= .9))).flatMap((d) => d.steps.filter((s) => !s.done).map((s) => ({ d, s }))) : mineOnly || [];
+  const seen = new Set<string>();
+  const lines: AskLine[] = list.filter(({ s }) => (seen.has(plain(s.text)) ? false : (seen.add(plain(s.text)), true))).slice(0, 5).map(({ d, s }) => ({ key: `${d.key}:${s.id}`, text: s.text, sub: [d.name, s.due ? shortDay(s.due, now) : null].filter(Boolean).join(" · "), done: false, block: d.block, message: d.block ? undefined : d.message }));
+  return {
+    lead: onMe ? `Nobody in ${here} says they’re waiting for you.` : `Nobody in ${here} has mentioned ${who ? `anything blocking ${who.id === ctx.me ? "you" : who.name}` : about ? `anything blocking${about}` : "a blocker"}.`,
+    hits: [], lines: lines.length ? lines : undefined, sure: true, full: true,
+    hint: lines.length ? `Still open${who ? ` for ${who.id === ctx.me ? "you" : who.name}` : ""}:` : undefined,
+  };
+}
+
 const chatLabel = (c: Chat, ctx: AskContext, nameOf: (id: string) => string) => (c.kind === "dm" ? `chat with ${nameOf(c.memberIds.find((id) => id !== ctx.me) ?? ctx.me)}` : c.name.replace(" · #", " #"));
 const naming = (ctx: AskContext) => (id: string) => ctx.people.find((p) => p.id === id)?.name ?? "Someone";
 const works = (a: AskAnswer | null) => !!a && (a.hits.length > 0 || !!a.lines?.length);
@@ -937,6 +1020,8 @@ export function askMind(question: string, ctx: AskContext): AskAnswer | null {
   const nameOf = naming(ctx);
   const docs = Object.values(ctx.mind.blocks).map((b) => blockDoc(b, ctx, nameOf));
   const mine = ctx.chats.filter((c) => c.memberIds.includes(ctx.me) && !c.removedAt).map((c) => c.id);
+  const held = inTheWay(question, ctx, [...chatDocs(ctx, mine, nameOf), ...docs.filter((d) => !d.message && d.block?.kind === "note")], nameOf, mine, "your chats");
+  if (held) return held;
   const inChats = () => engine(question, ctx, chatDocs(ctx, mine, nameOf), "chat", nameOf, mine, true);
   const own = engine(question, ctx, docs, "mind", nameOf, mine);
   const asked = read(question, ctx, true, ctx.now ?? Date.now());
@@ -959,7 +1044,30 @@ export function askChat(question: string, ctx: AskContext, chat: Chat): AskAnswe
   const root = chat.groupId ? ctx.chats.find((c) => c.id === chat.groupId) ?? chat : chat;
   const ids = root.kind === "group" ? [...new Set([chat.id, ...visibleChannels(root, ctx.me).map((c) => c.id)])] : [chat.id];
   const people = ctx.people.filter((p) => root.memberIds.includes(p.id));
-  return engine(question, { ...ctx, people }, chatDocs(ctx, ids, nameOf), "chat", nameOf, ids);
+  const docs = chatDocs(ctx, ids, nameOf);
+  return inTheWay(question, { ...ctx, people }, docs, nameOf, ids, root.kind === "group" ? "this group" : "this chat") ?? engine(question, { ...ctx, people }, docs, "chat", nameOf, ids);
+}
+
+/** It asks something, rather than being a name or a word to look up. */
+export const isQuestion = (s: string) => /\S\s+\S/.test(s.trim()) && (/\?\s*$/.test(s) || /^\W*(so |and |hey )?(when|what|which|who|whos|whose|where|how|why|is|are|was|were|am|do|does|did|has|have|can|could|will|should|any|anything|anyone|whens|whats|wheres|show me|find|list|tell me)(['’]s|['’]re)?\s/i.test(s));
+
+/** Answers a question from all your chats (or the ones in `only`), and from your Mind when they don't say. */
+export function askChats(question: string, ctx: AskContext, only?: string[]): AskAnswer | null {
+  if (!question.trim()) return null;
+  const nameOf = naming(ctx);
+  const ids = [...new Set((only ? ctx.chats.filter((c) => only.includes(c.id) || (c.groupId && only.includes(c.groupId))) : ctx.chats).filter((c) => c.memberIds.includes(ctx.me) && !c.removedAt)
+    .flatMap((c) => (c.kind === "group" && !c.groupId ? [c.id, ...visibleChannels(c, ctx.me).map((x) => x.id)] : [c.id])))];
+  const docs = chatDocs(ctx, ids, nameOf);
+  const here = only ? "these chats" : "your chats";
+  const held = inTheWay(question, ctx, docs, nameOf, ids, here);
+  if (held) return held;
+  // "What did I save last" is about Mind, wherever it's asked.
+  if (!only && /\b(i|ive) (have )?(just )?(saved?|kept)\b|\bmy mind\b/.test(plain(question).replace("'", ""))) { const kept = askMind(question, ctx); if (works(kept)) return { ...kept!, hint: kept!.hint ?? "This is from your Mind." }; }
+  const said = engine(question, ctx, docs, "chat", nameOf, ids, false, here);
+  if (only || (works(said) && said!.sure && said!.full !== false)) return said;
+  const own = engine(question, ctx, Object.values(ctx.mind.blocks).map((b) => blockDoc(b, ctx, nameOf)), "mind", nameOf, ids);
+  if (works(own) && own!.sure && own!.full !== false) return { ...own!, hint: own!.hint ?? "This is from your Mind." };
+  return said;
 }
 
 /* ---------------------------------------------------------------------------

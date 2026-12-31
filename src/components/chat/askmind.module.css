@@ -58,5 +58,6 @@
 /* Above a search's own results. */
 .inline { margin-block: 0 20px; }
 .inChat { margin-block-end: 16px; }
+.inInbox { padding-block-end: 8px; }
 
 @media (prefers-reduced-motion: reduce) { .said { animation: none; } }

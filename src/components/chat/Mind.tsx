@@ -138,13 +138,20 @@ interface Ctx {
   openChat?: (chatId: string) => void;
 }
 
-export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat: Chat) => void; onSettings: () => void }) {
+export default function MindTab({ onOpenChat, onSettings, openItem, onItemOpened }: {
+  onOpenChat: (chat: Chat) => void;
+  onSettings: () => void;
+  /** Opened from an answer in Search chats: this item comes up first. */
+  openItem?: string | null;
+  onItemOpened?: () => void;
+}) {
   const { me, state } = useChat();
   const { mind, update } = useMind(me);
   const meUser = userById(me);
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState<{ id: string; leaving: boolean } | null>(null);
   const [sheet, setSheet] = useState<React.ReactNode>(null);
+  const [arrived, setArrived] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; id: number; leaving?: boolean; actions?: ToastAction[] } | null>(null);
   const flash = useCallback((text: string, actions?: ToastAction[]) => {
     const id = nowMs();
@@ -163,6 +170,8 @@ export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat:
     window.addEventListener(MIND_FAILED, failed);
     return () => window.removeEventListener(MIND_FAILED, failed);
   }, [me, flash]);
+
+  useEffect(() => { if (openItem) onItemOpened?.(); }, [openItem, onItemOpened]);
 
   // What others shared with you, in one place on Mind home.
   const shared = useSharedWithMe(me);
@@ -211,6 +220,12 @@ export default function MindTab({ onOpenChat, onSettings }: { onOpenChat: (chat:
     setToast((t) => (t ? { ...t, leaving: true } : t));
     setTimeout(() => setToast((t) => (t?.leaving ? null : t)), 220);
   };
+
+  // Come from an answer in Search chats: that item, once, on the way in.
+  if (openItem && openItem !== arrived) {
+    setArrived(openItem);
+    if (mind.blocks[openItem]) setSheet(<BlockSheet ctx={ctx} id={openItem} />);
+  }
 
   const itemCount = Object.keys(mind.blocks).length;
   // Unassigned is a queue, not a collection: it isn't counted as one.

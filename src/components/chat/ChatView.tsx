@@ -571,11 +571,20 @@ export default function ChatView({ chat: opened, leaving, onBack, focusMessageId
   };
 
   const jumpTo = useCallback((messageId: string) => {
-    const el = screenRef.current?.querySelector(`[data-message-id="${messageId}"]`);
-    el?.scrollIntoView({ behavior: smooth(), block: "center" });
-    setHighlighted(messageId);
-    setTimeout(() => setHighlighted(null), 1200);
-  }, []);
+    const find = () => screenRef.current?.querySelector(`[data-message-id="${messageId}"]`);
+    const go = () => {
+      find()?.scrollIntoView({ behavior: smooth(), block: "center" });
+      setHighlighted(messageId);
+      setTimeout(() => setHighlighted(null), 1200);
+    };
+    if (find()) { go(); return; }
+    // Further back than what's loaded (an answer from Ask, a search result): earlier pages first, then there.
+    const back = (tries: number) => {
+      if (find()) setTimeout(go, 80);
+      else if (tries && screenRef.current) { loadEarlier(chat.id); setTimeout(() => back(tries - 1), 60); }
+    };
+    back(12);
+  }, [chat.id, loadEarlier]);
 
   // A notification about a card in this chat, tapped while the chat is open (see ChatApp's banner).
   useEffect(() => {

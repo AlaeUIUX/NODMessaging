@@ -5,7 +5,7 @@ import { IconArrowRight, IconBack, IconClose } from "@/components/chat/Icons";
 import PlayInView from "@/components/updates/PlayInView";
 import { animateSpring, SPRINGS, VelocityTracker } from "@/lib/chat/motion";
 import { People, Stage } from "./parts";
-import { WEEKS, weekRange, type Week } from "./weeks";
+import { WEEKS, weekLabel, weekRange, type Week } from "./weeks";
 import s from "./changelog.module.css";
 
 /** A flick this fast (px/s), or a drag past half the sheet, lets it go (the case studies' numbers). */
@@ -135,10 +135,11 @@ export default function WeekSheet({ week, section, leaving, onClosed, onGo }: {
 
           <PlayInView key={week.slug} className={s.story}>
             <header className={s.storyHead}>
-              <span className={s.weekNo}>Week {week.n} · {weekRange(week)}{week.open && <span className={s.now}>This week</span>}</span>
+              <span className={s.weekNo}>{weekLabel(week)} · {weekRange(week)}{week.open && <span className={s.now}>This week</span>}</span>
               <h1 id="sheet-title">{week.title}</h1>
               {week.summary.map((p, n) => <p key={n} className={s.storyLede}>{p}</p>)}
               <People names={week.people} />
+              {week.link && <a className={s.read} href={week.link.href}>{week.link.label} <IconArrowRight size={16} /></a>}
             </header>
 
             {week.sections.map((x) => (
@@ -153,12 +154,12 @@ export default function WeekSheet({ week, section, leaving, onClosed, onGo }: {
             <nav className={s.pager} aria-label="Other weeks">
               {older ? (
                 <button type="button" onClick={() => { onGo(older.slug); scroller.current?.scrollTo({ top: 0 }); }}>
-                  <small><IconBack size={14} /> Week {older.n}</small>{older.title}
+                  <small><IconBack size={14} /> {weekLabel(older)}</small>{older.title}
                 </button>
               ) : <span />}
               {newer && (
                 <button type="button" className={s.pagerNext} onClick={() => { onGo(newer.slug); scroller.current?.scrollTo({ top: 0 }); }}>
-                  <small>Week {newer.n} <IconArrowRight size={14} /></small>{newer.title}
+                  <small>{weekLabel(newer)} <IconArrowRight size={14} /></small>{newer.title}
                 </button>
               )}
             </nav>

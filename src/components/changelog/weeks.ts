@@ -1,6 +1,7 @@
 /**
  * The changelog, a week at a time (weeks start on Monday). Newest first.
  * Each week has a short summary for the list and sections for its sheet.
+ * An article sits among the weeks, on its own day: one piece of work told on its own.
  * Media lives in public/changelog (this project's recordings and stills) and
  * public/updates (the clips made for the week of 2 November).
  */
@@ -30,9 +31,10 @@ export type Section = {
 };
 
 export type Week = {
-  /** The Monday it starts on; also its address, /changelog/<slug>. */
+  /** The Monday it starts on (an article: its name); also its address, /changelog/<slug>. */
   slug: string;
-  n: number;
+  /** The week's number. An article has none. */
+  n?: number;
   from: string;
   to: string;
   title: string;
@@ -40,6 +42,8 @@ export type Week = {
   people: string[];
   /** Still being built: the work isn't all live yet. */
   open?: boolean;
+  /** A page with more: the report behind an article. */
+  link?: { href: string; label: string };
   cover?: Media[];
   sections: Section[];
 };
@@ -51,11 +55,68 @@ const page = (name: string, alt: string): Media => ({ kind: "image", src: `/chan
 
 export const WEEKS: Week[] = [
   {
+    slug: "gaps-applied",
+    from: "2026-12-31",
+    to: "2026-12-31",
+    title: "Gaps applied: 29 missing pieces, now in the prototype",
+    summary: [
+      "We listed what nod still lacked next to the messaging apps people already use, then built it: what's needed before launch, the basics people expect, features that were only half finished, and a few new ideas.",
+    ],
+    people: ["Alae"],
+    link: { href: "/gaps-applied/index.html", label: "See all 29, with pictures" },
+    cover: [
+      shot("gaps-ask", "Ask Mind: “What are a few tasks that I have from work?”, answered with the seven things left to do in Work.", undefined, .6),
+      shot("gaps-chats", "Search chats: “What is blocking Charles?”, answered with what Charles said.", undefined, .3),
+    ],
+    sections: [
+      {
+        id: "launch",
+        title: "Needed before launch",
+        text: [
+          "Report, block and delete account. Terms, privacy and licences in plain words. Deleting a message asks first and can be undone, and a group always keeps an admin.",
+          "The main screens work in Arabic, right to left. When something breaks, only that piece says so, and the rest keeps working.",
+        ],
+        media: [shot("gaps-arabic", "A group chat in Arabic: the back button is at the top right and the bubbles are mirrored.", undefined, .4)],
+      },
+      {
+        id: "basics",
+        title: "Basics people expect",
+        text: [
+          "Voice messages with waves drawn from the real sound, forwarding and selecting several, links with a preview, video, photo zoom, stickers and GIFs, @all, and messages that resend themselves.",
+        ],
+        media: [shot("gaps-voice", "A voice message from Charles playing, its waves following the sound.", undefined, .5)],
+      },
+      {
+        id: "finished",
+        title: "Started, now finished",
+        text: [
+          "Every amount keeps its own currency. Bills, events, requests and reminders can be edited or cancelled, and reminders snoozed. You can share on Explore and have a page of your own.",
+        ],
+      },
+      {
+        id: "ideas",
+        title: "New ideas",
+        text: [
+          "Ask in your own words, in Mind, in Search chats or inside one chat, and get a sentence back with where it came from. “What is blocking Charles?” tells a real blocker from “no blockers for now”.",
+          "Also new: Catch me up, suggested cards, a private reminder on any message, Settle up, things that repeat, and Trip mode.",
+        ],
+        media: [shot("gaps-chats", "Search chats: “What is blocking Charles?”, answered with what Charles said.", undefined, .3)],
+        try: "Chats, in the search field at the top.",
+      },
+      {
+        id: "left",
+        title: "What's left",
+        text: [
+          "The legal texts need a lawyer and the Arabic a native speaker. Reports, payments and calls need a developer. Ask follows rules on the phone, in English only.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "2026-12-07",
     n: 12,
     from: "2026-12-07",
     to: "2026-12-13",
-    open: true,
     title: "A welcome for invited friends, invite emails, and the design system's components",
     summary: [
       "Open nod from a friend's invite and it now starts with that friend: their face, what they wrote, and one button in. The emails around an invite are designed too: the invite, one reminder, and a note back to your friend once you've joined.",
@@ -905,9 +966,13 @@ export const weekBySlug = (slug: string) => WEEKS.find((w) => w.slug === slug);
 const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
 const parts = (iso: string) => { const d = new Date(iso + "T00:00:00Z"); return { d: d.getUTCDate(), m: MONTH.format(d), y: d.getUTCFullYear() }; };
 
+/** "Week 12", or "Article". */
+export const weekLabel = (w: Week) => (w.n === undefined ? "Article" : `Week ${w.n}`);
+
 /** "9 – 15 November 2026", or "28 September – 4 October 2026". */
 export function weekRange(w: Week) {
   const a = parts(w.from), b = parts(w.to);
+  if (w.from === w.to) return `${a.d} ${a.m} ${a.y}`;
   if (a.m === b.m) return `${a.d} – ${b.d} ${b.m} ${b.y}`;
   return `${a.d} ${a.m} – ${b.d} ${b.m} ${b.y}`;
 }
